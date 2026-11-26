@@ -1588,3 +1588,43 @@ def build_b_route_e2e_matrix_cmd(args) -> list[str]:
             raise ValueError("b-route-e2e-matrix optional --report must be a nonempty string")
         cmd += ["--report", str(report)]
     return cmd
+
+
+REWARD_SCOPE_FORBIDDEN_FLAGS = (
+    "apply", "switch_default_b", "retire_a", "write_tasks", "publish",
+    "refresh_knowledge", "write", "commit", "mutate_tasks", "set_status",
+    "create_tasks", "create_readiness",
+)
+
+
+def build_b_route_reward_scope_cmd(args) -> list[str]:
+    for flag in REWARD_SCOPE_FORBIDDEN_FLAGS:
+        if getattr(args, flag, False):
+            raise ValueError("b-route-reward-scope is strictly read-only and forbids mutation/switch/write flags")
+    cmd = [
+        sys.executable,
+        "-B",
+        str(Path(__file__).resolve().with_name("inventory_b_route_reward_scope.py")),
+    ]
+    root = getattr(args, "root", ".")
+    if root is None or type(root) is bool or not str(root).strip():
+        raise ValueError("b-route-reward-scope requires nonempty --root")
+    cmd += ["--root", str(root)]
+    if getattr(args, "verify_committed", False):
+        cmd.append("--verify-committed")
+    baseline = getattr(args, "baseline", None)
+    if baseline is not None:
+        if type(baseline) is bool or not str(baseline).strip():
+            raise ValueError("b-route-reward-scope optional --baseline must be a nonempty string")
+        cmd += ["--baseline", str(baseline)]
+    proposal = getattr(args, "proposal", None)
+    if proposal is not None:
+        if type(proposal) is bool or not str(proposal).strip():
+            raise ValueError("b-route-reward-scope optional --proposal must be a nonempty string")
+        cmd += ["--proposal", str(proposal)]
+    report = getattr(args, "report", None)
+    if report is not None:
+        if type(report) is bool or not str(report).strip():
+            raise ValueError("b-route-reward-scope optional --report must be a nonempty string")
+        cmd += ["--report", str(report)]
+    return cmd

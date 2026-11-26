@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 # The read-only command must not create bytecode even without Python -B.
-if len(sys.argv) > 1 and sys.argv[1] in {"b-route-preflight", "b-route-sources", "b-route-adoption", "b-route-task-preview", "b-route-task-compile", "b-route-task-origin", "b-route-chapter4-binding", "b-route-input-set", "b-route-stage5-obligations", "b-route-chapter5-readiness", "b-route-chapter6-gate", "b-route-defect-routing", "b-route-chapter7-slice", "b-route-entrypoint-parity", "b-route-impact-closure", "b-route-verification-scope", "b-route-completion-verdict", "b-route-knowledge-projection", "b-route-planning-page", "b-route-observability", "b-route-consumer-alignment", "b-route-e2e-matrix", "run-mvg-acceptance"}:
+if len(sys.argv) > 1 and sys.argv[1] in {"b-route-preflight", "b-route-sources", "b-route-adoption", "b-route-task-preview", "b-route-task-compile", "b-route-task-origin", "b-route-chapter4-binding", "b-route-input-set", "b-route-stage5-obligations", "b-route-chapter5-readiness", "b-route-chapter6-gate", "b-route-defect-routing", "b-route-chapter7-slice", "b-route-entrypoint-parity", "b-route-impact-closure", "b-route-verification-scope", "b-route-completion-verdict", "b-route-knowledge-projection", "b-route-planning-page", "b-route-observability", "b-route-consumer-alignment", "b-route-e2e-matrix", "b-route-reward-scope", "run-mvg-acceptance"}:
     sys.dont_write_bytecode = True
 
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "b-route-sources":
@@ -107,6 +107,10 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "b-route-e2e-
     from verify_b_route_e2e_fault_matrix import main as e2e_matrix_main
     raise SystemExit(e2e_matrix_main(sys.argv[2:]))
 
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "b-route-reward-scope":
+    from inventory_b_route_reward_scope import main as reward_scope_main
+    raise SystemExit(reward_scope_main(sys.argv[2:]))
+
 from dev_cli_builders import (
     DEFAULT_GATE_BUNDLE_TASK_FILES,
     build_check_directory_boundaries_cmd,
@@ -149,6 +153,7 @@ from dev_cli_builders import (
     build_b_route_observability_cmd,
     build_b_route_consumer_alignment_cmd,
     build_b_route_e2e_matrix_cmd,
+    build_b_route_reward_scope_cmd,
     build_run_mvg_acceptance_cmd,
     build_quality_gates_cmd,
     build_run_dotnet_cmd,
@@ -929,6 +934,13 @@ def cmd_b_route_e2e_matrix(args: argparse.Namespace) -> int:
     return e2e_matrix_main(build_b_route_e2e_matrix_cmd(args)[3:])
 
 
+def cmd_b_route_reward_scope(args: argparse.Namespace) -> int:
+    """Run the read-only Story 5.1 Reward scope, reuse, and pre-Task boundary CLI."""
+    from inventory_b_route_reward_scope import main as reward_scope_main
+
+    return reward_scope_main(build_b_route_reward_scope_cmd(args)[3:])
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Dev CLI for Godot+C# template (AI-friendly entrypoint)",
@@ -1041,6 +1053,11 @@ def build_parser() -> argparse.ArgumentParser:
     from verify_b_route_e2e_fault_matrix import register_arguments as register_e2e_matrix_arguments
     register_e2e_matrix_arguments(e2e_matrix_parser)
     e2e_matrix_parser.set_defaults(func=cmd_b_route_e2e_matrix)
+
+    reward_scope_parser = sub.add_parser("b-route-reward-scope", help="Read-only Story 5.1 Reward real-change gap, reuse boundary, pre-Task proof, and committed baseline verifier")
+    from inventory_b_route_reward_scope import register_arguments as register_reward_scope_arguments
+    register_reward_scope_arguments(reward_scope_parser)
+    reward_scope_parser.set_defaults(func=cmd_b_route_reward_scope)
 
     # run-ci-basic
     p_ci = sub.add_parser(
@@ -1683,6 +1700,10 @@ def main(argv: list[str] | None = None) -> int:
         sys.dont_write_bytecode = True
         from verify_b_route_e2e_fault_matrix import main as e2e_matrix_main
         return e2e_matrix_main(arguments[1:])
+    if arguments and arguments[0] == "b-route-reward-scope":
+        sys.dont_write_bytecode = True
+        from inventory_b_route_reward_scope import main as reward_scope_main
+        return reward_scope_main(arguments[1:])
     parser = build_parser()
     args = parser.parse_args(arguments)
     func = getattr(args, "func", None)

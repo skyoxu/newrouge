@@ -1,7 +1,8 @@
 {
   "schema_version": "chapter3.source-set.v1",
   "active_patterns": [
-    "docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md"
+    "docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md",
+    "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md"
   ],
   "retirements": [
     {"path": "_bmad-output/gdd.md", "reason": "historical-reference-only"},
@@ -9,6 +10,7 @@
     {"path": "docs/gdd/ui-gdd-flow.md", "reason": "historical-reference-only"}
   ],
   "active_sources": [
-    "docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md"
+    "docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md",
+    "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md"
   ]
 }
