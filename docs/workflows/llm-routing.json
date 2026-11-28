@@ -14,7 +14,7 @@
         "provider": "google",
         "model": "gemini-4-carbon-high",
         "reasoning_effort": "high",
-        "system_instruction": "Return ONLY a single valid JSON value matching the requested JSON Schema. Do not wrap output in Markdown code fences, commentary, or prose. Do not invoke any filesystem, shell, web, browser, MCP, or subagent tools."
+        "system_instruction": "Return ONLY a single valid JSON value matching the requested JSON Schema. Do not wrap output in Markdown code fences, commentary, or prose. All required source files, governed inputs, and schemas are already provided inline inside the prompt; the working directory is an empty sandbox and tools are strictly forbidden. NEVER invoke or attempt any filesystem, read_file, grep, search, shell, web, browser, MCP, or subagent tool call."
       }
     }
   },

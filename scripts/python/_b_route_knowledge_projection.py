@@ -712,14 +712,99 @@ def _owned_files(value: Any) -> list[dict[str, Any]]:
     return files
 
 
+def _walk_predecessor_receipts(
+    ctx: _Context, root_path: str | None, root_receipt: Any
+) -> tuple[list[dict[str, Any]], bool]:
+    """Walk predecessor docs/planning/b-route/commits/*.json entries sealed in receipt.authority."""
+    if not isinstance(root_receipt, dict) or type(root_path) is not str:
+        return [], False
+    receipts: list[dict[str, Any]] = [root_receipt]
+    queue: list[tuple[str, dict[str, Any]]] = [(root_path, root_receipt)]
+    visited: set[str] = {root_path}
+    blocked = False
+    commits_prefix = B_ROUTE_BASE + "commits/"
+    while queue and len(visited) < 256:
+        cur_path, cur_receipt = queue.pop(0)
+        for pin in _as_list(cur_receipt.get("authority")):
+            if not isinstance(pin, dict):
+                continue
+            p_rel = _clean_rel(pin.get("path"))
+            p_dg = pin.get("after_digest")
+            if (
+                type(p_rel) is not str
+                or not p_rel.startswith(commits_prefix)
+                or not p_rel.endswith(".json")
+                or type(p_dg) is not str
+            ):
+                continue
+            if p_rel in visited:
+                continue
+            visited.add(p_rel)
+            pred_ref = {
+                "path": p_rel,
+                "digest": p_dg,
+                "schema_version": RECORD_SCHEMAS["commit"],
+                "verification_mode": "raw",
+            }
+            pred_doc = _resolve_ref(ctx, pred_ref, "commit", cur_path, "/authority")
+            if pred_doc is None:
+                blocked = True
+                continue
+            receipts.append(pred_doc)
+            queue.append((p_rel, pred_doc))
+    return receipts, blocked
+
+
+def _sealed_log_digests(ctx: _Context, target_path: str, receipts: Any) -> frozenset[tuple[str, str]]:
+    """Return (logs/... path, after_digest) pairs sealed by intact committed head or predecessor receipts."""
+    rec_meta = ctx.records.get(target_path)
+    target_rel = _clean_rel(target_path)
+    if not isinstance(rec_meta, dict) or rec_meta.get("status") != "valid" or target_rel is None:
+        return frozenset()
+    target_digest = rec_meta.get("digest")
+    receipt_list = receipts if isinstance(receipts, list) else ([receipts] if isinstance(receipts, dict) else [])
+    sealed: set[tuple[str, str]] = set()
+    for receipt in receipt_list:
+        if not isinstance(receipt, dict) or receipt.get("schema_version") != RECORD_SCHEMAS["commit"]:
+            continue
+        in_targets = any(
+            isinstance(t, dict)
+            and _clean_rel(t.get("path")) == target_rel
+            and t.get("verification_mode") == "immutable_bytes"
+            and t.get("after_digest") == target_digest
+            for t in _as_list(receipt.get("targets"))
+        )
+        in_authority = any(
+            isinstance(pin, dict)
+            and _clean_rel(pin.get("path")) == target_rel
+            and pin.get("after_digest") == target_digest
+            for pin in _as_list(receipt.get("authority"))
+        )
+        if not (in_targets or in_authority):
+            continue
+        for pin in _as_list(receipt.get("authority")):
+            if not isinstance(pin, dict):
+                continue
+            p_rel = _clean_rel(pin.get("path"))
+            p_dg = pin.get("after_digest")
+            if type(p_rel) is str and p_rel.startswith("logs/") and type(p_dg) is str:
+                sealed.add((p_rel, p_dg))
+    return frozenset(sealed)
+
+
 def _check_freshness(ctx: _Context, owned: list[Any], entity: str, locator: str,
-                     subject: dict[str, Any]) -> bool:
+                     subject: dict[str, Any], *,
+                     sealed_logs: frozenset[tuple[str, str]] = frozenset()) -> bool:
     fresh = True
     for ref in owned:
         for item in _owned_files(ref):
             expected = item.get("raw_digest") or item.get("sha256") or item.get("digest")
             raw = ctx.read_any(item["path"])
             actual = _sha256(raw) if raw is not None else None
+            if raw is None and type(expected) is str and sealed_logs:
+                clean_p = _clean_rel(item["path"])
+                if clean_p is not None and clean_p.startswith("logs/") and (clean_p, expected) in sealed_logs:
+                    continue
             if expected and actual != expected:
                 fresh = False
                 ctx.issue("stale", codec.ReasonCode.INPUT_STALE, codec.Stage.TARGET, entity,
@@ -790,12 +875,18 @@ def _load_catalog_chain(ctx: _Context, scope_filter: str | None) -> dict[str, An
         scope = {"scope_id": scope_id, "status": "valid", "plans": [], "bindings": [], "receipt": None,
                  "plan_ids": []}
         receipt = None
+        scope_receipts: list[dict[str, Any]] = []
+        pred_blocked = False
         if head.get("receipt_ref") is not None:
             receipt = _resolve_ref(ctx, head.get("receipt_ref"), "commit", CATALOG_PATH, pointer + "/receipt_ref")
             receipt_ref = head.get("receipt_ref")
             scope["receipt"] = receipt_ref.get("path") if isinstance(receipt_ref, dict) else None
             if receipt is None:
                 scope["status"] = "blocked"
+            else:
+                scope_receipts, pred_blocked = _walk_predecessor_receipts(ctx, scope["receipt"], receipt)
+                if pred_blocked:
+                    scope["status"] = "blocked"
         else:
             scope["status"] = "blocked"
             ctx.issue("blocked", codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING, codec.Stage.REFERENCE, scope_id,
@@ -814,8 +905,15 @@ def _load_catalog_chain(ctx: _Context, scope_filter: str | None) -> dict[str, An
                 scope["status"] = "blocked"
                 continue
             scope["plan_ids"].append(_id(plan.get("plan_id")))
+            existing_plan = chain["plans"].get(path)
+            merged_receipts = list(scope_receipts)
+            if isinstance(existing_plan, dict):
+                for r_item in existing_plan.get("receipts") or []:
+                    if r_item not in merged_receipts:
+                        merged_receipts.append(r_item)
             chain["plans"][path] = {"plan": plan, "scope_id": scope_id, "path": path,
-                                    "scope_blocked": receipt is None}
+                                    "scope_blocked": receipt is None or pred_blocked,
+                                    "receipt": receipt, "receipts": merged_receipts}
         for b_index, ref in enumerate(_as_list(head.get("binding_refs"))):
             binding = _resolve_ref(ctx, ref, "binding", CATALOG_PATH, f"{pointer}/binding_refs/{b_index}")
             path = ref.get("path") if isinstance(ref, dict) else None
@@ -826,7 +924,14 @@ def _load_catalog_chain(ctx: _Context, scope_filter: str | None) -> dict[str, An
             plan_ref = binding.get("plan_ref")
             if plan_ref is not None and _resolve_ref(ctx, plan_ref, "plan", path, "/plan_ref") is None:
                 scope["status"] = "blocked"
-            chain["bindings"][path] = {"binding": binding, "scope_id": scope_id, "path": path}
+            existing_bind = chain["bindings"].get(path)
+            merged_b_receipts = list(scope_receipts)
+            if isinstance(existing_bind, dict):
+                for r_item in existing_bind.get("receipts") or []:
+                    if r_item not in merged_b_receipts:
+                        merged_b_receipts.append(r_item)
+            chain["bindings"][path] = {"binding": binding, "scope_id": scope_id, "path": path,
+                                       "receipt": receipt, "receipts": merged_b_receipts}
         chain["scopes"].append(scope)
     if scope_filter is not None and not chain["scopes"]:
         chain["scope_found"] = False
@@ -839,10 +944,13 @@ def _load_catalog_chain(ctx: _Context, scope_filter: str | None) -> dict[str, An
 # Local recovery, pending journals and Chapter 6 reopen markers
 # ---------------------------------------------------------------------------
 
-def _pending_operations(ctx: _Context) -> list[dict[str, Any]]:
+def _pending_operations(
+    ctx: _Context, committed_ops: frozenset[tuple[str, str]] = frozenset()
+) -> list[dict[str, Any]]:
     """Scan the real pending locations (bounded, never a recursive rglob)."""
     result: list[dict[str, Any]] = []
     seen: set[str] = set()
+    pending_op_ids: set[str] = set()
 
     def flag(rel: str, reason: str, *, doc: Any = None, damaged: dict[str, Any] | None = None) -> None:
         if rel in seen:
@@ -860,37 +968,129 @@ def _pending_operations(ctx: _Context) -> list[dict[str, Any]]:
         result.append({"path": rel, "status": "blocked", "operation_id": operation, "pending_status": reason,
                        "resume_ref": resume_ref, "diagnostic": entry["diagnostic"]})
 
-    def check(rel: str, *, require_status: bool, local: bool = False) -> None:
+    def check_pending_marker(rel: str) -> str | None:
+        raw_p = ctx.logs.read(rel)
+        if raw_p is None:
+            return None
+        p_doc = _strict_parse(ctx, raw_p, rel)
+        if p_doc is _CORRUPT or not isinstance(p_doc, dict):
+            if p_doc is not _CORRUPT:
+                ctx.issue("blocked", codec.ReasonCode.INVALID_TYPE, codec.Stage.DECODE, rel,
+                          "pending journal JSON object", type(p_doc).__name__, rel)
+            flag(rel, "damaged", damaged=ctx.issues[-1])
+            return None
+        p_op_id = _id(p_doc.get("operation_id"))
+        if p_op_id:
+            pending_op_ids.add(p_op_id)
+        p_state = p_doc.get("status", p_doc.get("state", p_doc.get("phase")))
+        reason = str(p_state).strip().lower() if p_state is not None and str(p_state).strip() else "pending_cleanup"
+        flag(rel, reason, doc=p_doc)
+        return p_op_id
+
+    def check(rel: str, *, require_status: bool, local: bool = False) -> dict[str, Any] | None:
         reader = ctx.local if local else ctx.logs
         raw = reader.read(rel)
         if raw is None:
-            return
+            return None
         doc = _strict_parse(ctx, raw, rel)
         if doc is _CORRUPT or not isinstance(doc, dict):
             if doc is not _CORRUPT:
                 ctx.issue("blocked", codec.ReasonCode.INVALID_TYPE, codec.Stage.DECODE, rel,
                           "pending journal JSON object", type(doc).__name__, rel)
             flag(rel, "damaged", damaged=ctx.issues[-1])
-            return
+            return None
         state = doc.get("status", doc.get("state", doc.get("phase")))
         if state is None:
             if require_status:
                 flag(rel, "status_missing", doc=doc)
-            return
+            return doc
         normalized = str(state).strip().lower()
         if normalized not in TERMINAL_JOURNAL_STATES:
             flag(rel, normalized or "pending", doc=doc)
+        return doc
 
     files, _dirs = ctx.logs.children(OPERATIONS_STORE)
     for name in files:
-        if name.endswith(".json"):
-            check(f"{OPERATIONS_STORE}/{name}", require_status=False)
+        if not name.endswith(".json"):
+            continue
+        rel = f"{OPERATIONS_STORE}/{name}"
+        if name.endswith(".pending.json"):
+            check_pending_marker(rel)
+        else:
+            check(rel, require_status=False)
     _files, op_dirs = ctx.logs.children(f"{OPERATIONS_STORE}/operations")
     for directory in op_dirs:
         files, _sub = ctx.logs.children(f"{OPERATIONS_STORE}/operations/{directory}")
+        dir_has_pending = False
         for name in files:
-            if name.endswith(".json"):
-                check(f"{OPERATIONS_STORE}/operations/{directory}/{name}", require_status=False)
+            if name.endswith(".pending.json"):
+                dir_has_pending = True
+                check_pending_marker(f"{OPERATIONS_STORE}/operations/{directory}/{name}")
+        completed_intent: tuple[str, str, str | None] | None = None
+        has_commit_intent = False
+        if "commit.json" in files:
+            commit_rel = f"{OPERATIONS_STORE}/operations/{directory}/commit.json"
+            commit_doc = check(commit_rel, require_status=True)
+            if isinstance(commit_doc, dict) and commit_doc.get("schema_version") == "newrouge.b-route-commit-intent.v1":
+                has_commit_intent = True
+                c_phase = str(commit_doc.get("phase", "")).strip().lower()
+                c_op_id = _id(commit_doc.get("operation_id"))
+                c_digest = _id(commit_doc.get("frozen_digest"))
+                c_intent_dg = _id(commit_doc.get("intent_digest"))
+                if (not dir_has_pending
+                        and c_phase == "complete"
+                        and c_op_id
+                        and c_digest
+                        and c_op_id not in pending_op_ids
+                        and (c_op_id, c_digest) in committed_ops):
+                    completed_intent = (c_op_id, c_digest, c_intent_dg)
+        for name in files:
+            if not name.endswith(".json") or name == "commit.json" or name.endswith(".pending.json"):
+                continue
+            rel = f"{OPERATIONS_STORE}/operations/{directory}/{name}"
+            if name == "operation.json":
+                op_raw = ctx.logs.read(rel)
+                if op_raw is None:
+                    continue
+                op_doc = _strict_parse(ctx, op_raw, rel)
+                if op_doc is _CORRUPT or not isinstance(op_doc, dict):
+                    if op_doc is not _CORRUPT:
+                        ctx.issue("blocked", codec.ReasonCode.INVALID_TYPE, codec.Stage.DECODE, rel,
+                                  "pending journal JSON object", type(op_doc).__name__, rel)
+                    flag(rel, "damaged", damaged=ctx.issues[-1])
+                    continue
+                if completed_intent is not None:
+                    c_op_id, c_digest, c_intent_dg = completed_intent
+                    op_schema = op_doc.get("schema_version")
+                    op_id_val = _id(op_doc.get("operation_id"))
+                    op_frozen = op_doc.get("frozen_digest")
+                    op_op_dg = op_doc.get("operation_digest")
+                    op_intent_dg = op_doc.get("intent_digest")
+                    frozen_ok = op_frozen is None or _id(op_frozen) == c_digest
+                    op_dg_ok = op_op_dg is None or _id(op_op_dg) == c_digest
+                    intent_dg_ok = op_intent_dg is None or (
+                        (c_intent_dg is not None and _id(op_intent_dg) == c_intent_dg)
+                        or _id(op_intent_dg) == c_digest
+                    )
+                    if (type(op_schema) is str
+                            and bool(op_schema.strip())
+                            and op_id_val == c_op_id
+                            and (op_frozen is not None or op_op_dg is not None)
+                            and frozen_ok
+                            and op_dg_ok
+                            and intent_dg_ok):
+                        continue
+                op_state = op_doc.get("status", op_doc.get("state", op_doc.get("phase")))
+                if op_state is None:
+                    flag(rel, "status_missing", doc=op_doc)
+                else:
+                    norm_state = str(op_state).strip().lower()
+                    if norm_state not in TERMINAL_JOURNAL_STATES:
+                        flag(rel, norm_state or "pending", doc=op_doc)
+                    elif has_commit_intent or dir_has_pending:
+                        flag(rel, "pending_verification_failed", doc=op_doc)
+                continue
+            check(rel, require_status=True)
     for marker in PENDING_MARKERS:
         if ctx.local.exists(marker):
             raw = ctx.local.read(marker)
@@ -1582,7 +1782,10 @@ def _build_layers(ctx: _Context, chain: dict[str, Any], provenance: dict[str, An
         plan_id = _id(binding.get("plan_id"))
         subject = {"kind": "binding", "id": path}
         owned = _as_list(binding.get("manifest_refs")) + _as_list(binding.get("other_verification_refs"))
-        if not _check_freshness(ctx, owned, path, path, subject) and plan_id is not None:
+        if not _check_freshness(
+            ctx, owned, path, path, subject,
+            sealed_logs=_sealed_log_digests(ctx, path, info.get("receipts") or info.get("receipt")),
+        ) and plan_id is not None:
             stale_plans.add(plan_id)
         for mapping in _as_list(binding.get("task_mappings")):
             tid = _id(mapping.get("task_id")) if isinstance(mapping, dict) else None
@@ -1613,7 +1816,10 @@ def _build_layers(ctx: _Context, chain: dict[str, Any], provenance: dict[str, An
         source_identity = plan.get("source_identity") if isinstance(plan.get("source_identity"), dict) else {}
         owned = [source_identity.get("manifest_ref"), source_identity.get("ledger_ref")]
         owned += _as_list(plan.get("adoption_proof_refs")) + _as_list(plan.get("evidence_source_refs"))
-        fresh = _check_freshness(ctx, owned, plan_id, path, subject) and plan_id not in stale_plans
+        fresh = _check_freshness(
+            ctx, owned, plan_id, path, subject,
+            sealed_logs=_sealed_log_digests(ctx, path, info.get("receipts") or info.get("receipt")),
+        ) and plan_id not in stale_plans
         blocked = bool(info.get("scope_blocked"))
         for ref in owned:
             for item in _owned_files(ref):
@@ -2322,7 +2528,16 @@ def build_b_route_knowledge_projection(root: Path, *, mode: str = "main", scope_
     ctx = _Context(root, mode, reader, logs_reader)
 
     chain = _load_catalog_chain(ctx, filters["scope_id"])
-    pending = _pending_operations(ctx)
+    committed_ops_set: set[tuple[str, str]] = set()
+    for rec_path, rec in ctx.records.items():
+        if rec.get("kind") == "commit" and rec.get("status") == "valid":
+            rcpt_doc = ctx.values.get(rec_path)
+            if isinstance(rcpt_doc, dict):
+                op_id = _id(rcpt_doc.get("operation_id"))
+                op_dg = _id(rcpt_doc.get("operation_digest"))
+                if op_id and op_dg:
+                    committed_ops_set.add((op_id, op_dg))
+    pending = _pending_operations(ctx, committed_ops=frozenset(committed_ops_set))
     recovery, clears = _local_recovery(ctx)
     reopen = _reopen_markers(ctx)
     progress = _planning_progress(ctx, recovery)

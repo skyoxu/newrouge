@@ -944,15 +944,18 @@ def _validate_id(name: str, value: Any, pattern: re.Pattern[str] = _ID_RE) -> st
 def inspect_planning_page_state(root: Path, *, mode: str = "workspace_preview", scope_id: str | None = None,
                                 flow_id: str | None = None, capability_id: str | None = None,
                                 task_id: str | None = None, run_id: str | None = None,
-                                operation_id: str | None = None) -> dict[str, Any]:
+                                operation_id: str | None = None,
+                                _projection: dict[str, Any] | None = None) -> dict[str, Any]:
     """Read-only stage-true page state; raises CodecError only for invalid arguments."""
     mode = projection.validate_mode(mode)
     run_id = _validate_id("run_id", run_id, _RUN_ID_RE)
     operation_id = _validate_id("operation_id", operation_id)
     task_filter = None if task_id is None else str(task_id) if type(task_id) is int and type(task_id) is not bool else task_id
     root_path = _validate_root(root)
-    proj = projection.build_b_route_knowledge_projection(root_path, mode=mode, scope_id=scope_id, flow_id=flow_id,
-                                                         capability_id=capability_id, task_id=task_filter)
+    proj = (_projection if _projection is not None else projection.build_b_route_knowledge_projection(
+        root_path, mode=mode, scope_id=scope_id, flow_id=flow_id,
+        capability_id=capability_id, task_id=task_filter, compute_impact=False,
+    ))
     gate3a = gate_3a_sources(root_path, mode=mode)
     gate3b = gate_3b_planning(root_path, gate3a)
     gate3c = gate_3c_tasks(proj)

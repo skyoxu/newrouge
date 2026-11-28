@@ -1628,3 +1628,45 @@ def build_b_route_reward_scope_cmd(args) -> list[str]:
             raise ValueError("b-route-reward-scope optional --report must be a nonempty string")
         cmd += ["--report", str(report)]
     return cmd
+
+
+REWARD_ADOPTION_VERIFY_FORBIDDEN_FLAGS = (
+    "apply", "switch_default_b", "retire_a", "write_tasks", "publish",
+    "refresh_knowledge", "write", "commit", "mutate_tasks", "set_status",
+    "create_tasks", "create_readiness", "draft", "allow_unready",
+)
+
+
+def build_b_route_reward_adoption_verify_cmd(args) -> list[str]:
+    for flag in REWARD_ADOPTION_VERIFY_FORBIDDEN_FLAGS:
+        if getattr(args, flag, False):
+            raise ValueError("b-route-reward-adoption-verify is strictly read-only and forbids mutation/switch/draft flags")
+    cmd = [
+        sys.executable,
+        "-B",
+        str(Path(__file__).resolve().with_name("verify_b_route_reward_no_task_adoption.py")),
+    ]
+    root = getattr(args, "root", ".")
+    if root is None or type(root) is bool or not str(root).strip():
+        raise ValueError("b-route-reward-adoption-verify requires nonempty --root")
+    cmd += ["--root", str(root)]
+    operation_id = getattr(args, "operation_id", None)
+    if operation_id is not None:
+        if type(operation_id) is bool or not str(operation_id).strip():
+            raise ValueError("b-route-reward-adoption-verify optional --operation-id must be a nonempty string")
+        cmd += ["--operation-id", str(operation_id)]
+    plan_id = getattr(args, "plan_id", None)
+    if plan_id is not None:
+        if type(plan_id) is bool or not str(plan_id).strip():
+            raise ValueError("b-route-reward-adoption-verify optional --plan-id must be a nonempty string")
+        cmd += ["--plan-id", str(plan_id)]
+    if getattr(args, "strict_pre_3c", False):
+        cmd.append("--strict-pre-3c")
+    if getattr(args, "skip_contract_probes", False):
+        cmd.append("--skip-contract-probes")
+    report = getattr(args, "report", None)
+    if report is not None:
+        if type(report) is bool or not str(report).strip():
+            raise ValueError("b-route-reward-adoption-verify optional --report must be a nonempty string")
+        cmd += ["--report", str(report)]
+    return cmd

@@ -86,6 +86,9 @@ on:
       - 'scripts/python/_b_route_reward_scope_inventory.py'
       - 'scripts/python/inventory_b_route_reward_scope.py'
       - 'scripts/python/tests/test_b_route_reward_scope_inventory.py'
+      - 'scripts/python/_b_route_reward_no_task_adoption.py'
+      - 'scripts/python/verify_b_route_reward_no_task_adoption.py'
+      - 'scripts/python/tests/test_b_route_reward_no_task_adoption.py'
       - 'scripts/python/project_health_planning.js'
       - 'scripts/python/project_health_topology.js'
       - 'scripts/python/project_health_topology.html'
@@ -147,6 +150,7 @@ on:
       - 'docs/workflows/script-entrypoints-index.md'
       - 'docs/workflows/mvg-integration-acceptance.md'
       - 'docs/workflows/chapter3-source-set.json'
+      - 'docs/workflows/b-route-reward-source-set.json'
       - 'docs/gdd/**'
       - '.taskmaster/tasks/*.json'
       - 'docs/testing/mvg/**'
@@ -226,6 +230,7 @@ jobs:
           $env:ADOPTION_TEST_TEMP = $env:BR_TEST_TEMP
           $selectors = @(
             'scripts.python.tests.test_b_route_runtime_ci',
+            'scripts.python.tests.test_b_route_reward_no_task_adoption',
             'scripts.python.tests.test_b_route_gemini_isolated_runner',
             'scripts.python.tests.test_b_route_3b_70k_segmented',
             'scripts.python.tests.test_codex_isolated_model_runner',

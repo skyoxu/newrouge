@@ -792,6 +792,17 @@ class GeminiCliProtocolReplayTests(unittest.TestCase):
                     },
                 }
             ),
+            make_agy_transcript(
+                extra_step={
+                    "event": "step_update",
+                    "step_update": {
+                        "conversation_id": conv_id,
+                        "step_index": 1,
+                        "state": "DONE",
+                        "step_type": "error_message",
+                    },
+                }
+            ),
             make_agy_transcript(permission_mode="auto"),
             make_agy_transcript(num_turns=4),
         ):
@@ -1437,6 +1448,438 @@ class GeminiIsolatedModelRunnerTests(unittest.TestCase):
             self.assertIn("gemini:system_md_sha256", tools)
             self.assertIn("gemini:thinking_config", tools)
             self.assertIn(str(FAKE_GEMINI_CLI.resolve()), tools)
+
+    def test_transient_pre_turn_oauth_eof_retries_cleanly_with_single_session_sidecar(self) -> None:
+        self.assertTrue(
+            gemini_protocol._is_transient_pre_turn_transport_error(
+                ValueError(
+                    'gemini_cli_protocol_process_failed:rc=1:error: Eligibility check failed: '
+                    'Get "https://www.googleapis.com/oauth2/v2/userinfo": EOF'
+                ),
+                saw_assistant_output=False,
+            )
+        )
+        self.assertFalse(
+            gemini_protocol._is_transient_pre_turn_transport_error(
+                ValueError(
+                    'gemini_cli_protocol_process_failed:rc=1:error: Eligibility check failed: '
+                    'Get "https://www.googleapis.com/oauth2/v2/userinfo": EOF'
+                ),
+                saw_assistant_output=True,
+            )
+        )
+        for non_retryable in (
+            ValueError("gemini_cli_protocol_model_tools_observed"),
+            ValueError("gemini_cli_protocol_markdown_fence_forbidden"),
+            ValueError("gemini_cli_protocol_invalid_json_output:bad"),
+            ValueError("gemini_cli_protocol_schema_validation_failed:bad"),
+            ValueError("gemini_cli_protocol_init_model_mismatch"),
+            ValueError("gemini_cli_protocol_error_event"),
+            ValueError("gemini_cli_protocol_process_failed:rc=1:permission denied"),
+            TimeoutError("Gemini CLI timed out waiting for stream-json completion"),
+        ):
+            self.assertFalse(
+                gemini_protocol._is_transient_pre_turn_transport_error(
+                    non_retryable,
+                    saw_assistant_output=False,
+                )
+            )
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            fake_auth_home = base / "host_user"
+            fake_dot_gemini = fake_auth_home / ".gemini"
+            fake_dot_gemini.mkdir(parents=True)
+            (fake_dot_gemini / "oauth_creds.json").write_text('{"refresh_token":"tok"}', encoding="utf-8")
+            (fake_dot_gemini / "google_accounts.json").write_text('{"active":"u@example.com"}', encoding="utf-8")
+
+            counter_path = base / "attempt_counter.txt"
+            fake_agy = base / "agy_transient_oauth.py"
+            fake_agy.write_text(
+                "\n".join(
+                    [
+                        "import json, os, pathlib, sys",
+                        "counter_path = pathlib.Path(os.environ['FAKE_AGY_COUNTER_PATH'])",
+                        "attempt = int(counter_path.read_text(encoding='utf-8').strip()) + 1 if counter_path.exists() else 1",
+                        "counter_path.write_text(str(attempt), encoding='utf-8')",
+                        "if attempt == 1:",
+                        "    sys.stderr.write('error: Eligibility check failed: Get \"https://www.googleapis.com/oauth2/v2/userinfo\": EOF\\n')",
+                        "    sys.stderr.flush()",
+                        "    raise SystemExit(1)",
+                        "argv = sys.argv[1:]",
+                        "model = argv[argv.index('--model') + 1]",
+                        "schema_obj = None",
+                        "if '--json-schema' in argv:",
+                        "    schema_obj = json.loads(pathlib.Path(argv[argv.index('--json-schema') + 1]).read_text(encoding='utf-8'))",
+                        "_ = sys.stdin.read()",
+                        "conv_id = '9f1c5e8f-7a86-4474-ae7b-7ae852d4c399'",
+                        "payload = {'verdict': 'viable', 'count': 3}",
+                        "payload_text = json.dumps(payload, separators=(',', ':')) + '\\n'",
+                        "events = [",
+                        "    {'event': 'init', 'conversation_id': conv_id, 'init': {'model': model, 'permission_mode': 'request-review', 'json_schema': schema_obj}},",
+                        "    {'event': 'step_update', 'step_update': {'conversation_id': conv_id, 'step_index': 0, 'state': 'DONE', 'step_type': 'user_input'}},",
+                        "    {'event': 'step_update', 'step_update': {'conversation_id': conv_id, 'step_index': 1, 'state': 'DONE', 'step_type': 'agent_response', 'text_delta': payload_text}},",
+                        "    {'event': 'step_update', 'step_update': {'conversation_id': conv_id, 'step_index': 2, 'state': 'DONE', 'step_type': 'finish'}},",
+                        "    {'event': 'result', 'result': {'conversation_id': conv_id, 'status': 'SUCCESS', 'response': payload_text, 'num_turns': 1, 'structured_output': payload}},",
+                        "]",
+                        "for ev in events:",
+                        "    sys.stdout.write(json.dumps(ev, separators=(',', ':')) + '\\n')",
+                        "sys.stdout.flush()",
+                        "raise SystemExit(0)",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            self.assertEqual("agy", gemini_protocol.cli_flavor(str(fake_agy)))
+
+            workspace = base / "workspace"
+            workspace.mkdir()
+            prompt_path = workspace / "prompt.md"
+            schema_path = workspace / "schema.json"
+            output_path = workspace / "output.json"
+
+            prompt_path.write_text("Evaluate transient OAuth retry candidate.", encoding="utf-8")
+            schema_obj = {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                    "verdict": {"type": "string", "enum": ["viable", "blocked"]},
+                    "count": {"type": "integer", "minimum": 1},
+                },
+                "required": ["verdict", "count"],
+                "additionalProperties": False,
+            }
+            schema_path.write_text(json.dumps(schema_obj), encoding="utf-8")
+
+            env = self._runner_subprocess_env(
+                {
+                    "NEWROGUE_GEMINI_BIN": str(fake_agy),
+                    "NEWROGUE_GEMINI_AUTH_SRC": str(fake_auth_home),
+                    "NEWROGUE_CODEX_REASONING_EFFORT": "high",
+                    "FAKE_AGY_COUNTER_PATH": str(counter_path),
+                }
+            )
+            full_payload = gemini_runner.workspace_payload(
+                workspace,
+                prompt_path=prompt_path,
+                output_path=output_path,
+                max_bytes=gemini_runner.DEFAULT_MAX_BYTES,
+            )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(GEMINI_RUNNER_PATH),
+                    "--workspace",
+                    str(workspace),
+                    "--prompt-file",
+                    str(prompt_path),
+                    "--output",
+                    str(output_path),
+                    "--output-schema",
+                    str(schema_path),
+                ],
+                env=env,
+                text=True,
+                capture_output=True,
+                check=False,
+                timeout=30,
+            )
+            self.assertEqual(0, proc.returncode, msg=proc.stdout + proc.stderr)
+            self.assertEqual(2, int(counter_path.read_text(encoding="utf-8").strip()))
+
+            stream_files = sorted(workspace.glob("output.json.*.gemini-stream.jsonl"))
+            stderr_files = sorted(workspace.glob("output.json.*.gemini-stream.stderr.txt"))
+            self.assertEqual(1, len(stream_files))
+            self.assertEqual(1, len(stderr_files))
+            self.assertEqual(0, stderr_files[0].stat().st_size)
+
+            stream_records = [
+                json.loads(line)
+                for line in stream_files[0].read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            init_events = [
+                row
+                for row in stream_records
+                if row.get("direction") == "stdout"
+                and isinstance(row.get("line"), dict)
+                and row["line"].get("event") == "init"
+            ]
+            self.assertEqual(1, len(init_events))
+
+            receipt = json.loads(proc.stdout.strip().splitlines()[-1])
+            host_exec = {
+                "status": "completed",
+                "returncode": 0,
+                "runner_dispatch_count": 1,
+                "active_elapsed_seconds": 2.15,
+                "stdout": proc.stdout,
+                "stdout_base64": base64.b64encode(proc.stdout.encode("utf-8")).decode("ascii"),
+            }
+            execution_binding.validate_execution(
+                workspace,
+                host_exec,
+                receipt,
+                "gemini-4-carbon-high",
+                output_path.read_bytes(),
+                prompt=full_payload,
+                schema=schema_obj,
+                require_runtime=True,
+                expected_reasoning_effort="high",
+            )
+
+    def test_agy_mid_thinking_error_message_retries_without_misclassifying_as_tools(self) -> None:
+        self.assertNotIn("error_message", gemini_protocol.AGY_ALLOWED_STEP_TYPES)
+        self.assertTrue(
+            gemini_protocol._is_transient_pre_turn_transport_error(
+                ValueError("gemini_cli_protocol_agy_upstream_stream_error"),
+                saw_assistant_output=False,
+            )
+        )
+        self.assertFalse(
+            gemini_protocol._is_transient_pre_turn_transport_error(
+                ValueError("gemini_cli_protocol_agy_upstream_stream_error"),
+                saw_assistant_output=True,
+            )
+        )
+        self.assertFalse(
+            gemini_protocol._is_transient_pre_turn_transport_error(
+                ValueError("gemini_cli_protocol_model_tools_observed"),
+                saw_assistant_output=False,
+            )
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            fake_auth_home = base / "host_user"
+            fake_dot_gemini = fake_auth_home / ".gemini"
+            fake_dot_gemini.mkdir(parents=True)
+            (fake_dot_gemini / "oauth_creds.json").write_text('{"refresh_token":"tok"}', encoding="utf-8")
+            (fake_dot_gemini / "google_accounts.json").write_text('{"active":"u@example.com"}', encoding="utf-8")
+
+            counter_path = base / "stream_drop_counter.txt"
+            fake_agy_drop = base / "agy_stream_drop.py"
+            fake_agy_drop.write_text(
+                "\n".join(
+                    [
+                        "import json, os, pathlib, sys",
+                        "counter_path = pathlib.Path(os.environ['FAKE_AGY_COUNTER_PATH'])",
+                        "attempt = int(counter_path.read_text(encoding='utf-8').strip()) + 1 if counter_path.exists() else 1",
+                        "counter_path.write_text(str(attempt), encoding='utf-8')",
+                        "argv = sys.argv[1:]",
+                        "model = argv[argv.index('--model') + 1]",
+                        "schema_obj = None",
+                        "if '--json-schema' in argv:",
+                        "    schema_obj = json.loads(pathlib.Path(argv[argv.index('--json-schema') + 1]).read_text(encoding='utf-8'))",
+                        "_ = sys.stdin.read()",
+                        "if attempt == 1:",
+                        "    conv_id = '11111111-2222-4333-8444-555555555555'",
+                        "    events = [",
+                        "        {'event': 'init', 'conversation_id': conv_id, 'init': {'model': model, 'permission_mode': 'request-review', 'json_schema': schema_obj}},",
+                        "        {'event': 'step_update', 'step_update': {'conversation_id': conv_id, 'step_index': 0, 'state': 'DONE', 'step_type': 'user_input'}},",
+                        "        {'event': 'step_update', 'step_update': {'conversation_id': conv_id, 'step_index': 1, 'state': 'ERROR', 'step_type': 'agent_response', 'usage': {'thinking_tokens': 12000, 'output_tokens': 12000}}},",
+                        "        {'event': 'step_update', 'step_update': {'conversation_id': conv_id, 'step_index': 2, 'state': 'DONE', 'step_type': 'error_message'}},",
+                        "    ]",
+                        "    for ev in events:",
+                        "        sys.stdout.write(json.dumps(ev, separators=(',', ':')) + '\\n')",
+                        "    sys.stdout.flush()",
+                        "    raise SystemExit(1)",
+                        "conv_id = '9f1c5e8f-7a86-4474-ae7b-7ae852d4c3aa'",
+                        "payload = {'verdict': 'viable', 'count': 4}",
+                        "payload_text = json.dumps(payload, separators=(',', ':')) + '\\n'",
+                        "events = [",
+                        "    {'event': 'init', 'conversation_id': conv_id, 'init': {'model': model, 'permission_mode': 'request-review', 'json_schema': schema_obj}},",
+                        "    {'event': 'step_update', 'step_update': {'conversation_id': conv_id, 'step_index': 0, 'state': 'DONE', 'step_type': 'user_input'}},",
+                        "    {'event': 'step_update', 'step_update': {'conversation_id': conv_id, 'step_index': 1, 'state': 'DONE', 'step_type': 'agent_response', 'text_delta': payload_text}},",
+                        "    {'event': 'step_update', 'step_update': {'conversation_id': conv_id, 'step_index': 2, 'state': 'DONE', 'step_type': 'finish'}},",
+                        "    {'event': 'result', 'result': {'conversation_id': conv_id, 'status': 'SUCCESS', 'response': payload_text, 'num_turns': 1, 'structured_output': payload}},",
+                        "]",
+                        "for ev in events:",
+                        "    sys.stdout.write(json.dumps(ev, separators=(',', ':')) + '\\n')",
+                        "sys.stdout.flush()",
+                        "raise SystemExit(0)",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            self.assertEqual("agy", gemini_protocol.cli_flavor(str(fake_agy_drop)))
+
+            workspace = base / "workspace_retry"
+            workspace.mkdir()
+            prompt_path = workspace / "prompt.md"
+            schema_path = workspace / "schema.json"
+            output_path = workspace / "output.json"
+
+            prompt_path.write_text("Evaluate mid-thinking agy stream drop retry.", encoding="utf-8")
+            schema_obj = {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                    "verdict": {"type": "string", "enum": ["viable", "blocked"]},
+                    "count": {"type": "integer", "minimum": 1},
+                },
+                "required": ["verdict", "count"],
+                "additionalProperties": False,
+            }
+            schema_path.write_text(json.dumps(schema_obj), encoding="utf-8")
+
+            env = self._runner_subprocess_env(
+                {
+                    "NEWROGUE_GEMINI_BIN": str(fake_agy_drop),
+                    "NEWROGUE_GEMINI_AUTH_SRC": str(fake_auth_home),
+                    "NEWROGUE_CODEX_REASONING_EFFORT": "high",
+                    "FAKE_AGY_COUNTER_PATH": str(counter_path),
+                }
+            )
+            full_payload = gemini_runner.workspace_payload(
+                workspace,
+                prompt_path=prompt_path,
+                output_path=output_path,
+                max_bytes=gemini_runner.DEFAULT_MAX_BYTES,
+            )
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(GEMINI_RUNNER_PATH),
+                    "--workspace",
+                    str(workspace),
+                    "--prompt-file",
+                    str(prompt_path),
+                    "--output",
+                    str(output_path),
+                    "--output-schema",
+                    str(schema_path),
+                ],
+                env=env,
+                text=True,
+                capture_output=True,
+                check=False,
+                timeout=30,
+            )
+            self.assertEqual(0, proc.returncode, msg=proc.stdout + proc.stderr)
+            self.assertEqual(2, int(counter_path.read_text(encoding="utf-8").strip()))
+
+            stream_files = sorted(workspace.glob("output.json.*.gemini-stream.jsonl"))
+            stderr_files = sorted(workspace.glob("output.json.*.gemini-stream.stderr.txt"))
+            self.assertEqual(1, len(stream_files))
+            self.assertEqual(1, len(stderr_files))
+            self.assertEqual(0, stderr_files[0].stat().st_size)
+
+            stream_records = [
+                json.loads(line)
+                for line in stream_files[0].read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            init_events = [
+                row
+                for row in stream_records
+                if row.get("direction") == "stdout"
+                and isinstance(row.get("line"), dict)
+                and row["line"].get("event") == "init"
+            ]
+            self.assertEqual(1, len(init_events))
+
+            receipt = json.loads(proc.stdout.strip().splitlines()[-1])
+            host_exec = {
+                "status": "completed",
+                "returncode": 0,
+                "runner_dispatch_count": 1,
+                "active_elapsed_seconds": 2.25,
+                "stdout": proc.stdout,
+                "stdout_base64": base64.b64encode(proc.stdout.encode("utf-8")).decode("ascii"),
+            }
+            execution_binding.validate_execution(
+                workspace,
+                host_exec,
+                receipt,
+                "gemini-4-carbon-high",
+                output_path.read_bytes(),
+                prompt=full_payload,
+                schema=schema_obj,
+                require_runtime=True,
+                expected_reasoning_effort="high",
+            )
+
+            tool_counter_path = base / "tool_counter.txt"
+            fake_agy_tool = base / "agy_tool_step.py"
+            fake_agy_tool.write_text(
+                "\n".join(
+                    [
+                        "import json, os, pathlib, sys",
+                        "counter_path = pathlib.Path(os.environ['FAKE_AGY_COUNTER_PATH'])",
+                        "attempt = int(counter_path.read_text(encoding='utf-8').strip()) + 1 if counter_path.exists() else 1",
+                        "counter_path.write_text(str(attempt), encoding='utf-8')",
+                        "argv = sys.argv[1:]",
+                        "model = argv[argv.index('--model') + 1]",
+                        "schema_obj = None",
+                        "if '--json-schema' in argv:",
+                        "    schema_obj = json.loads(pathlib.Path(argv[argv.index('--json-schema') + 1]).read_text(encoding='utf-8'))",
+                        "_ = sys.stdin.read()",
+                        "conv_id = '22222222-3333-4444-8555-666666666666'",
+                        "events = [",
+                        "    {'event': 'init', 'conversation_id': conv_id, 'init': {'model': model, 'permission_mode': 'request-review', 'json_schema': schema_obj}},",
+                        "    {'event': 'step_update', 'step_update': {'conversation_id': conv_id, 'step_index': 0, 'state': 'DONE', 'step_type': 'user_input'}},",
+                        "    {'event': 'step_update', 'step_update': {'conversation_id': conv_id, 'step_index': 1, 'state': 'DONE', 'step_type': 'view_file'}},",
+                        "]",
+                        "for ev in events:",
+                        "    sys.stdout.write(json.dumps(ev, separators=(',', ':')) + '\\n')",
+                        "sys.stdout.flush()",
+                        "raise SystemExit(0)",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            self.assertEqual("agy", gemini_protocol.cli_flavor(str(fake_agy_tool)))
+
+            tool_workspace = base / "workspace_tool"
+            tool_workspace.mkdir()
+            tool_prompt = tool_workspace / "prompt.md"
+            tool_schema = tool_workspace / "schema.json"
+            tool_output = tool_workspace / "output.json"
+            tool_prompt.write_text("Evaluate genuine agy tool step fail-closed.", encoding="utf-8")
+            tool_schema.write_text(json.dumps(schema_obj), encoding="utf-8")
+
+            tool_env = self._runner_subprocess_env(
+                {
+                    "NEWROGUE_GEMINI_BIN": str(fake_agy_tool),
+                    "NEWROGUE_GEMINI_AUTH_SRC": str(fake_auth_home),
+                    "NEWROGUE_CODEX_REASONING_EFFORT": "high",
+                    "FAKE_AGY_COUNTER_PATH": str(tool_counter_path),
+                }
+            )
+            tool_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(GEMINI_RUNNER_PATH),
+                    "--workspace",
+                    str(tool_workspace),
+                    "--prompt-file",
+                    str(tool_prompt),
+                    "--output",
+                    str(tool_output),
+                    "--output-schema",
+                    str(tool_schema),
+                ],
+                env=tool_env,
+                text=True,
+                capture_output=True,
+                check=False,
+                timeout=30,
+            )
+            self.assertEqual(2, tool_proc.returncode, msg=tool_proc.stdout + tool_proc.stderr)
+            self.assertEqual(1, int(tool_counter_path.read_text(encoding="utf-8").strip()))
+            self.assertIn(
+                "gemini_cli_protocol_model_tools_observed",
+                tool_proc.stdout + tool_proc.stderr,
+            )
 
 
 class PlaneALlmBackendMultiModelTests(unittest.TestCase):

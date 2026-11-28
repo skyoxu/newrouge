@@ -35,7 +35,7 @@ class RuntimeCITests(unittest.TestCase):
                      'adoption_projection', 'adoption_r10_capture', 'adoption_r10_reader',
                      'adoption_r19_reader', 'adoption_review', 'operation_leases',
                      'operation_scope', 'public_context', 'qualified_public_context', 'task_preview',
-                     'task_compilation', 'task_resolver', 'chapter4_binding', 'input_set', 'stage5_obligations', 'chapter5_readiness', 'chapter6_gate', 'chapter6_recovery', 'defect_routing', 'chapter7_slice', 'entrypoint_parity', 'impact_closure', 'verification_scope', 'scope_runner', 'evidence_reuse', 'completion_verdict', 'knowledge_projection', 'planning_page', 'observability', 'consumer_alignment', 'e2e_fault_matrix', 'reward_scope_inventory'):
+                     'task_compilation', 'task_resolver', 'chapter4_binding', 'input_set', 'stage5_obligations', 'chapter5_readiness', 'chapter6_gate', 'chapter6_recovery', 'defect_routing', 'chapter7_slice', 'entrypoint_parity', 'impact_closure', 'verification_scope', 'scope_runner', 'evidence_reuse', 'completion_verdict', 'knowledge_projection', 'planning_page', 'observability', 'consumer_alignment', 'e2e_fault_matrix', 'reward_scope_inventory', 'reward_no_task_adoption'):
             selector = 'scripts.python.tests.test_b_route_' + name
             self.assertEqual(1, selected.count(selector))
             self.assertFalse(any(value.startswith(selector + '.') for value in selected))
@@ -310,6 +310,8 @@ class RuntimeCITests(unittest.TestCase):
             'scripts/python/verify_b_route_e2e_fault_matrix.py',
             'scripts/python/_b_route_reward_scope_inventory.py',
             'scripts/python/inventory_b_route_reward_scope.py',
+            'scripts/python/_b_route_reward_no_task_adoption.py',
+            'scripts/python/verify_b_route_reward_no_task_adoption.py',
             'scripts/python/project_health_planning.js',
             'scripts/python/project_health_topology.js',
             'scripts/python/project_health_topology.html',
@@ -367,11 +369,16 @@ class RuntimeCITests(unittest.TestCase):
             'docs/workflows/b-route-consumer-alignment.md',
             'docs/workflows/b-route-e2e-fault-matrix.md',
             'docs/workflows/b-route-reward-scope-inventory.md',
+            'docs/workflows/b-route-reward-no-task-adoption.md',
+            'docs/workflows/b-route-reward-source-set.json',
             'docs/workflows/stable-public-entrypoints.md',
             'docs/workflows/script-entrypoints-index.md',
             'docs/workflows/mvg-integration-acceptance.md',
             'docs/workflows/chapter3-source-set.json',
             'docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md',
+            'docs/planning/b-route/catalog.v1.json',
+            'docs/planning/b-route/policy.v1.json',
+            'docs/planning/b-route/task-origins.v1.json',
             'docs/planning/b-route/reward-scope-baseline.v1.json',
             '.taskmaster/tasks/tasks.json',
             'docs/testing/mvg/m1-full.json',

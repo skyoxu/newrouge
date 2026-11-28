@@ -826,54 +826,58 @@ def _build_child_env(
     return source_env
 
 
-def run_request(
+_TRANSIENT_PRE_TURN_MAX_ATTEMPTS = 4
+_TRANSIENT_PRE_TURN_BACKOFF_SECONDS = (2.0, 4.0, 8.0)
+_TRANSIENT_PRE_TURN_MIN_REMAINING_SEC = 5.0
+_TRANSIENT_PRE_TURN_TRANSPORT_SIGNATURES = (
+    "eligibility check failed",
+    "googleapis.com/oauth2",
+    ": eof",
+    "unexpected eof",
+    "connection reset",
+    "tls handshake timeout",
+    "502 bad gateway",
+    "503 service unavailable",
+    "504 gateway timeout",
+)
+
+
+def _is_transient_pre_turn_transport_error(
+    exc: BaseException,
+    *,
+    saw_assistant_output: bool,
+) -> bool:
+    if saw_assistant_output or not isinstance(exc, ValueError):
+        return False
+    message = str(exc)
+    if message == "gemini_cli_protocol_agy_upstream_stream_error":
+        return True
+    if not message.startswith("gemini_cli_protocol_process_failed:"):
+        return False
+    lowered = message.lower()
+    return any(sig in lowered for sig in _TRANSIENT_PRE_TURN_TRANSPORT_SIGNATURES)
+
+
+def _run_request_once(
     executable: str,
     *,
     prompt: str,
+    prompt_bytes: bytes,
     schema: dict[str, Any] | None,
-    timeout_sec: int,
-    model: str | None = None,
-    system_instruction: str | None = None,
-    default_reasoning_effort: str = "high",
-    journal_path: Path | None = None,
-    root: Path | None = None,
-    env: Mapping[str, str] | None = None,
+    deadline: float,
+    exact_model: str,
+    is_agy: bool,
+    cmd: list[str],
+    settings_bytes: bytes,
+    system_md_bytes: bytes,
+    system_md_text: str,
+    header_record: dict[str, Any],
+    journal_path: Path | None,
+    source_env: Mapping[str, str],
+    attempt_state: dict[str, bool],
 ) -> tuple[str, dict[str, Any]]:
-    """Execute one physical zero-tools ephemeral Gemini/Antigravity CLI turn outside workspace."""
+    """Execute one clean isolated Gemini/Antigravity CLI attempt outside workspace."""
     from _planning_skill_common import _stop_owned_pipe_workers
-
-    source_env = os.environ if env is None else env
-    if model is None or system_instruction is None:
-        routing = load_llm_routing(root, env=source_env)
-        gemini_cfg = routing["plane_b"]["runners"]["gemini"]
-        if model is None:
-            model = str(gemini_cfg["model"])
-        if system_instruction is None:
-            system_instruction = str(gemini_cfg["system_instruction"])
-        default_reasoning_effort = str(gemini_cfg.get("reasoning_effort") or default_reasoning_effort)
-
-    exact_model = _valid_exact_model(model)
-    is_agy = cli_flavor(executable) == "agy"
-    cmd = gemini_command(executable, exact_model, has_schema=(schema is not None))
-    req_effort = requested_reasoning_effort(source_env)
-    run_effort = req_effort if req_effort is not None else default_reasoning_effort
-    _require(run_effort in ("low", "high"), "unsupported_runtime_reasoning_effort")
-
-    settings_obj = build_isolated_settings(run_effort)
-    settings_bytes = _canonical_bytes(settings_obj) + b"\n"
-    isolated_settings_sha = digest(settings_bytes)
-    system_settings_sha = digest(settings_bytes)
-    system_md_bytes = build_system_markdown(system_instruction, schema)
-    system_md_text = system_md_bytes.decode("utf-8")
-    if is_agy:
-        _require(
-            AGY_SYSTEM_PROMPT_BOUNDARY not in system_md_text,
-            "system_instruction_boundary_collision",
-        )
-    system_md_sha = digest(system_md_bytes)
-    prompt_bytes = prompt.encode("utf-8")
-    prompt_sha = digest(prompt_bytes)
-    expected_schema_sha = schema_digest(schema)
 
     records: list[dict[str, Any]] = []
     stderr_chunks: list[str] = []
@@ -895,23 +899,6 @@ def run_request(
     if journal_path is not None:
         journal_path.parent.mkdir(parents=True, exist_ok=True)
         journal = journal_path.open("w", encoding="utf-8", newline="\n")
-
-    header_record = {
-        "direction": "host",
-        "event": "gemini_cli_launch",
-        "executable": executable,
-        "command": cmd,
-        "model": exact_model,
-        "model_provider": "google",
-        "requested_reasoning_effort": req_effort,
-        "runtime_reasoning_effort": run_effort,
-        "isolated_settings_sha256": isolated_settings_sha,
-        "system_settings_sha256": system_settings_sha,
-        "system_md_sha256": system_md_sha,
-        "prompt_sha256": prompt_sha,
-        "schema_sha256": expected_schema_sha,
-        "model_tools": [],
-    }
 
     proc: subprocess.Popen[Any] | None = None
     workers: list[threading.Thread] = []
@@ -971,7 +958,9 @@ def run_request(
                 base_env=source_env,
             )
 
-            deadline = time.monotonic() + max(1, int(timeout_sec))
+            if deadline - time.monotonic() <= 0:
+                raise TimeoutError("Gemini CLI timed out waiting for stream-json completion")
+
             with req_file_path.open("rb") as req_stdin:
                 proc = subprocess.Popen(
                     cmd,
@@ -1066,8 +1055,30 @@ def run_request(
                     elif agy_ev == "step_update":
                         su = payload.get("step_update")
                         st = su.get("step_type") if isinstance(su, dict) else None
+                        step_state = su.get("state") if isinstance(su, dict) else None
+                        if (
+                            st == "agent_response"
+                            and isinstance(su, dict)
+                            and isinstance(su.get("text_delta"), str)
+                            and bool(su.get("text_delta"))
+                        ):
+                            attempt_state["saw_assistant_output"] = True
+                        if st == "error_message" or (
+                            st == "agent_response" and step_state == "ERROR"
+                        ):
+                            raise ValueError("gemini_cli_protocol_agy_upstream_stream_error")
                         if not isinstance(st, str) or st not in AGY_ALLOWED_STEP_TYPES:
                             raise ValueError("gemini_cli_protocol_model_tools_observed")
+                    elif agy_ev == "result":
+                        res_obj = payload.get("result")
+                        if isinstance(res_obj, dict) and (
+                            (
+                                isinstance(res_obj.get("response"), str)
+                                and bool(res_obj.get("response"))
+                            )
+                            or res_obj.get("structured_output") not in (None, "", [], {})
+                        ):
+                            attempt_state["saw_assistant_output"] = True
                     elif agy_ev == "error":
                         raise ValueError("gemini_cli_protocol_error_event")
                 else:
@@ -1076,6 +1087,10 @@ def run_request(
                         raise ValueError("gemini_cli_protocol_model_tools_observed")
                     if event_type == "error" and payload.get("severity") != "warning":
                         raise ValueError("gemini_cli_protocol_error_event")
+                    if (
+                        event_type == "message" and payload.get("role") == "assistant"
+                    ) or event_type == "result":
+                        attempt_state["saw_assistant_output"] = True
 
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -1146,6 +1161,113 @@ def run_request(
                 stderr_sidecar.write_text("".join(stderr_chunks), encoding="utf-8")
             except OSError:
                 pass
+
+
+def run_request(
+    executable: str,
+    *,
+    prompt: str,
+    schema: dict[str, Any] | None,
+    timeout_sec: int,
+    model: str | None = None,
+    system_instruction: str | None = None,
+    default_reasoning_effort: str = "high",
+    journal_path: Path | None = None,
+    root: Path | None = None,
+    env: Mapping[str, str] | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Execute one physical zero-tools ephemeral Gemini/Antigravity CLI turn outside workspace."""
+    source_env = os.environ if env is None else env
+    if model is None or system_instruction is None:
+        routing = load_llm_routing(root, env=source_env)
+        gemini_cfg = routing["plane_b"]["runners"]["gemini"]
+        if model is None:
+            model = str(gemini_cfg["model"])
+        if system_instruction is None:
+            system_instruction = str(gemini_cfg["system_instruction"])
+        default_reasoning_effort = str(gemini_cfg.get("reasoning_effort") or default_reasoning_effort)
+
+    exact_model = _valid_exact_model(model)
+    is_agy = cli_flavor(executable) == "agy"
+    cmd = gemini_command(executable, exact_model, has_schema=(schema is not None))
+    req_effort = requested_reasoning_effort(source_env)
+    run_effort = req_effort if req_effort is not None else default_reasoning_effort
+    _require(run_effort in ("low", "high"), "unsupported_runtime_reasoning_effort")
+
+    settings_obj = build_isolated_settings(run_effort)
+    settings_bytes = _canonical_bytes(settings_obj) + b"\n"
+    isolated_settings_sha = digest(settings_bytes)
+    system_settings_sha = digest(settings_bytes)
+    system_md_bytes = build_system_markdown(system_instruction, schema)
+    system_md_text = system_md_bytes.decode("utf-8")
+    if is_agy:
+        _require(
+            AGY_SYSTEM_PROMPT_BOUNDARY not in system_md_text,
+            "system_instruction_boundary_collision",
+        )
+    system_md_sha = digest(system_md_bytes)
+    prompt_bytes = prompt.encode("utf-8")
+    prompt_sha = digest(prompt_bytes)
+    expected_schema_sha = schema_digest(schema)
+
+    header_record = {
+        "direction": "host",
+        "event": "gemini_cli_launch",
+        "executable": executable,
+        "command": cmd,
+        "model": exact_model,
+        "model_provider": "google",
+        "requested_reasoning_effort": req_effort,
+        "runtime_reasoning_effort": run_effort,
+        "isolated_settings_sha256": isolated_settings_sha,
+        "system_settings_sha256": system_settings_sha,
+        "system_md_sha256": system_md_sha,
+        "prompt_sha256": prompt_sha,
+        "schema_sha256": expected_schema_sha,
+        "model_tools": [],
+    }
+
+    overall_deadline = time.monotonic() + max(1, int(timeout_sec))
+    for attempt_idx in range(_TRANSIENT_PRE_TURN_MAX_ATTEMPTS):
+        attempt_state = {"saw_assistant_output": False}
+        try:
+            return _run_request_once(
+                executable,
+                prompt=prompt,
+                prompt_bytes=prompt_bytes,
+                schema=schema,
+                deadline=overall_deadline,
+                exact_model=exact_model,
+                is_agy=is_agy,
+                cmd=cmd,
+                settings_bytes=settings_bytes,
+                system_md_bytes=system_md_bytes,
+                system_md_text=system_md_text,
+                header_record=header_record,
+                journal_path=journal_path,
+                source_env=source_env,
+                attempt_state=attempt_state,
+            )
+        except BaseException as exc:
+            can_retry = (
+                attempt_idx + 1 < _TRANSIENT_PRE_TURN_MAX_ATTEMPTS
+                and _is_transient_pre_turn_transport_error(
+                    exc,
+                    saw_assistant_output=attempt_state["saw_assistant_output"],
+                )
+            )
+            if not can_retry:
+                raise
+            remaining = overall_deadline - time.monotonic()
+            if remaining < _TRANSIENT_PRE_TURN_MIN_REMAINING_SEC:
+                raise
+            backoff = _TRANSIENT_PRE_TURN_BACKOFF_SECONDS[
+                min(attempt_idx, len(_TRANSIENT_PRE_TURN_BACKOFF_SECONDS) - 1)
+            ]
+            sleep_sec = min(backoff, max(0.0, remaining - _TRANSIENT_PRE_TURN_MIN_REMAINING_SEC))
+            if sleep_sec > 0.0:
+                time.sleep(sleep_sec)
+    raise AssertionError("unreachable")
 
 
 run = run_request

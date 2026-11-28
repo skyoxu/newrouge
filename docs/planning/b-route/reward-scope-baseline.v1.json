@@ -246,7 +246,7 @@
       },
       {
         "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
-        "normalized_digest": "sha256:7dc3c4224932d6960669f9007728b36042f3a058d7d01cd2c35e76c0a4fd134b"
+        "normalized_digest": "sha256:01c086e865ce84ab79aa0e0399e3ab26345affa509d95fcf00764f609f225f8d"
       },
       {
         "path": "docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md",
@@ -765,5 +765,5 @@
     "second_state_machine_created": false,
     "implicit_global_refresh_performed": false
   },
-  "content_digest": "sha256:80c8d06f1ee6747dc2387a333a6ed1f352d4e1a5087d6cea7a53eec21772c186"
+  "content_digest": "sha256:560822f3aa62001fc2fad31b1e307041f84c85a9377fd36fc4fac0672bdf8251"
 }

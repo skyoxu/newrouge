@@ -41,7 +41,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-03-2026 17:10
-last_updated: '2026-11-26'
+last_updated: '2026-11-28'
 project: newrouge
 project_key: newrouge-b-route
 tracking_system: taskmaster-authoritative-planning-view
@@ -126,7 +126,7 @@ development_status:
 
   epic-5: in-progress
   5-1-固定奖励真实变更与存量复用边界: done
-  5-2-在无变更task时正式采纳奖励规划: backlog
+  5-2-在无变更task时正式采纳奖励规划: done
   5-3-以存量增量路径承接真实任务和实施绑定: backlog
   5-4-实现奖励受控生产命令与只读状态边界: backlog
   5-5-将原生reward场景接入必要c-薄适配: backlog

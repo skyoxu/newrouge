@@ -1,0 +1,18 @@
+{
+  "schema_version": "newrouge.b-route-origins.v1",
+  "origins_id": "task-origins",
+  "revision": 1,
+  "tasks": [],
+  "frozen_legacy_refs": [
+    {
+      "owner": "frozen_a_inventory",
+      "ref": "logs/ci/2026-11-26/b-route-protection/reward-52-prot/snapshot.json#/tasks",
+      "files": [
+        {
+          "path": "logs/ci/2026-11-26/b-route-protection/reward-52-prot/snapshot.json",
+          "raw_digest": "sha256:ded83f2cfeb0ca721d2c454b1b959008a83060a79865efdb893f14abe2142ffa"
+        }
+      ]
+    }
+  ]
+}
