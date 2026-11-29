@@ -45,9 +45,17 @@ public class RelicContractsBoundaryTests
         var root = FindRepositoryRoot();
         var sourceFiles = Directory
             .EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
-            .Where(path => !path.Contains("\\bin\\", StringComparison.OrdinalIgnoreCase))
-            .Where(path => !path.Contains("\\obj\\", StringComparison.OrdinalIgnoreCase))
-            .Where(path => !path.Contains("\\.godot\\", StringComparison.OrdinalIgnoreCase))
+            .Where(path =>
+            {
+                var rel = NormalizePath(path, root);
+                return !rel.StartsWith("logs/", StringComparison.OrdinalIgnoreCase)
+                    && !rel.StartsWith("bin/", StringComparison.OrdinalIgnoreCase)
+                    && !rel.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
+                    && !rel.StartsWith("obj/", StringComparison.OrdinalIgnoreCase)
+                    && !rel.Contains("/obj/", StringComparison.OrdinalIgnoreCase)
+                    && !rel.StartsWith(".godot/", StringComparison.OrdinalIgnoreCase)
+                    && !rel.Contains("/.godot/", StringComparison.OrdinalIgnoreCase);
+            })
             .ToArray();
 
         var declarationPattern = new Regex(

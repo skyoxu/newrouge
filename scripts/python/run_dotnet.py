@@ -51,7 +51,13 @@ def _best_effort_cleanup_testhosts(cwd: str) -> None:
         "-NoProfile",
         "-Command",
         (
-            "$targets = Get-Process testhost -ErrorAction SilentlyContinue; "
+            "$ancestors = @{}; $cur = $PID; "
+            "while ($cur -and $cur -gt 0 -and -not $ancestors.ContainsKey($cur)) { "
+            "$ancestors[$cur] = $true; "
+            "$proc = Get-CimInstance Win32_Process -Filter \"ProcessId = $cur\" -ErrorAction SilentlyContinue; "
+            "$cur = if ($proc) { [int]$proc.ParentProcessId } else { 0 } "
+            "}; "
+            "$targets = Get-Process testhost -ErrorAction SilentlyContinue | Where-Object { -not $ancestors.ContainsKey($_.Id) }; "
             "if ($targets) { $targets | Stop-Process -Force -ErrorAction SilentlyContinue }"
         ),
     ]
