@@ -24,6 +24,7 @@ from typing import Any, Callable
 import _b_route_codec as codec
 import _b_route_commit as commit
 import _b_route_inventory as inventory
+import _b_route_operation_scope as op_scope
 import _b_route_preflight as preflight
 import _b_route_protection as protection
 import _b_route_records as records
@@ -240,6 +241,32 @@ def _resolve_plan_flows(
     return flows
 
 
+def _resolve_catalog_scope_id(root: Path, *, plan_id: str, scope_id: str) -> str:
+    """Resolve human scope_id directly or via Story 2.7 canonical plan:<sha256> scope head."""
+    try:
+        cat_raw = codec.read_reference_bytes(root, records.CATALOG_PATH)
+        cat_doc = codec.strict_json_loads(cat_raw)
+    except (codec.CodecError, OSError):
+        return scope_id
+    if type(cat_doc) is not dict or type(cat_doc.get("scope_heads")) is not list:
+        return scope_id
+    heads = cat_doc["scope_heads"]
+    if any(isinstance(row, dict) and row.get("scope_id") == scope_id for row in heads):
+        return scope_id
+    try:
+        canonical_plan_scope = op_scope.resource_scopes(plan_ids=[plan_id])[0]
+    except codec.CodecError:
+        return scope_id
+    for row in heads:
+        if (
+            isinstance(row, dict)
+            and row.get("scope_id") == canonical_plan_scope
+            and any(isinstance(p, dict) and p.get("entity_id") == plan_id for p in row.get("plan_refs") or [])
+        ):
+            return canonical_plan_scope
+    return scope_id
+
+
 def _load_committed_plan(
     root: Path,
     obs: preflight.Observations,
@@ -247,8 +274,9 @@ def _load_committed_plan(
     plan_id: str,
     scope_id: str,
 ) -> dict[str, Any]:
+    catalog_scope_id = _resolve_catalog_scope_id(root, plan_id=plan_id, scope_id=scope_id)
     try:
-        committed = commit.read_committed(root, scope_ids=[scope_id])
+        committed = commit.read_committed(root, scope_ids=[catalog_scope_id])
     except codec.CodecError as error:
         raise codec.CodecError(
             codec.Diagnostic(
@@ -278,7 +306,7 @@ def _load_committed_plan(
     origins = obs.json(catalog["origins_ref"]["path"])
 
     scope_head = next(
-        (row for row in catalog["scope_heads"] if row["scope_id"] == scope_id),
+        (row for row in catalog["scope_heads"] if row["scope_id"] == catalog_scope_id),
         None,
     )
     if scope_head is None:
@@ -1413,6 +1441,21 @@ def _validate_change_intents(
                 check_roles(op["roles"], f"operations[{idx}].roles")
             if "part_kinds" in op:
                 check_part_kinds(op["part_kinds"], f"operations[{idx}].part_kinds")
+            if "proposed_fields" in op and op["proposed_fields"] is not None:
+                if type(op["proposed_fields"]) is not dict:
+                    _fail(
+                        codec.ReasonCode.INVALID_TYPE,
+                        owning_stage="3C",
+                        entity_id=f"operations[{idx}]",
+                        expected="proposed_fields object",
+                        actual=type(op["proposed_fields"]).__name__,
+                        resume_ref=ci_path,
+                        path=ci_path,
+                    )
+                if "id" in op["proposed_fields"]:
+                    check_not_story_like(op["proposed_fields"]["id"], "proposed_fields.id")
+                if "taskmaster_id" in op["proposed_fields"]:
+                    check_not_story_like(op["proposed_fields"]["taskmaster_id"], "proposed_fields.taskmaster_id")
 
         elif action in ("reuse", "update", "retire"):
             tid = op.get("task_id")
@@ -1808,6 +1851,7 @@ def _normalize_create_proposal(
     scope: Any = None,
     source_diff_evidence: list[Any] | None = None,
     rationale: str | None = None,
+    proposed_fields: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     anchors = []
     for rid in sorted(set(requirement_ids)):
@@ -1901,6 +1945,8 @@ def _normalize_create_proposal(
         delta["source_diff_evidence"] = copy.deepcopy(source_diff_evidence)
     if rationale is not None:
         delta["rationale"] = rationale
+    if proposed_fields is not None:
+        delta["proposed_fields"] = copy.deepcopy(proposed_fields)
     return delta
 
 
@@ -2788,6 +2834,7 @@ def _inventory_and_plan_deltas(
                         ledger_blocks=ledger_blocks,
                         title_override=op.get("title"),
                         rationale=op.get("rationale"),
+                        proposed_fields=op.get("proposed_fields"),
                     )
                 )
             elif action == "split":

@@ -1670,3 +1670,45 @@ def build_b_route_reward_adoption_verify_cmd(args) -> list[str]:
             raise ValueError("b-route-reward-adoption-verify optional --report must be a nonempty string")
         cmd += ["--report", str(report)]
     return cmd
+
+
+REWARD_BINDING_VERIFY_FORBIDDEN_FLAGS = (
+    "apply", "switch_default_b", "retire_a", "write_tasks", "publish",
+    "refresh_knowledge", "write", "commit", "mutate_tasks", "set_status",
+    "create_tasks", "create_readiness", "draft", "allow_unready",
+)
+
+
+def build_b_route_reward_binding_verify_cmd(args) -> list[str]:
+    for flag in REWARD_BINDING_VERIFY_FORBIDDEN_FLAGS:
+        if getattr(args, flag, False):
+            raise ValueError("b-route-reward-binding-verify is strictly read-only and forbids mutation/switch/draft flags")
+    cmd = [
+        sys.executable,
+        "-B",
+        str(Path(__file__).resolve().with_name("verify_b_route_reward_incremental_binding.py")),
+    ]
+    root = getattr(args, "root", ".")
+    if root is None or type(root) is bool or not str(root).strip():
+        raise ValueError("b-route-reward-binding-verify requires nonempty --root")
+    cmd += ["--root", str(root)]
+    for attr_name, flag_name in (
+        ("plan_id", "--plan-id"),
+        ("adoption_operation_id", "--adoption-operation-id"),
+        ("compile_operation_id", "--compile-operation-id"),
+        ("chapter4_operation_id", "--chapter4-operation-id"),
+        ("stage5_operation_id", "--stage5-operation-id"),
+    ):
+        val = getattr(args, attr_name, None)
+        if val is not None:
+            if type(val) is bool or not str(val).strip():
+                raise ValueError(f"b-route-reward-binding-verify optional {flag_name} must be a nonempty string")
+            cmd += [flag_name, str(val)]
+    if getattr(args, "skip_contract_probes", False):
+        cmd.append("--skip-contract-probes")
+    report = getattr(args, "report", None)
+    if report is not None:
+        if type(report) is bool or not str(report).strip():
+            raise ValueError("b-route-reward-binding-verify optional --report must be a nonempty string")
+        cmd += ["--report", str(report)]
+    return cmd

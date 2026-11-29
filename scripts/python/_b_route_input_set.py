@@ -71,10 +71,10 @@ _POS_INT_STR_RE = re.compile(r"^[1-9][0-9]*$")
 _STAGE5_OBL_PREFIX = "stage5:obl:v1|"
 
 
-def _parse_stage5_non_catalog_flows(responsibility: Any) -> list[str]:
-    """Extract non_catalog_flow_ids from a Stage-5 obligation tag if present."""
+def _parse_stage5_obl_tag(responsibility: Any) -> dict[str, Any]:
+    """Extract parsed Stage-5 obligation metadata object if present."""
     if type(responsibility) is not str:
-        return []
+        return {}
     s4_marker = " | " + ch4_binding.STAGE4_OBL_PREFIX
     s4_idx = responsibility.find(s4_marker)
     before_s4 = responsibility[:s4_idx] if s4_idx >= 0 else responsibility
@@ -85,17 +85,34 @@ def _parse_stage5_non_catalog_flows(responsibility: Any) -> list[str]:
     elif before_s4.startswith(_STAGE5_OBL_PREFIX):
         payload = before_s4[len(_STAGE5_OBL_PREFIX) :].strip()
     else:
-        return []
+        return {}
     try:
         parsed = codec.strict_json_loads(payload)
     except codec.CodecError:
-        return []
-    if type(parsed) is not dict:
-        return []
+        return {}
+    return parsed if type(parsed) is dict else {}
+
+
+def _parse_stage5_non_catalog_flows(responsibility: Any) -> list[str]:
+    """Extract non_catalog_flow_ids from a Stage-5 obligation tag if present."""
+    parsed = _parse_stage5_obl_tag(responsibility)
     raw_flows = parsed.get("non_catalog_flow_ids")
     if type(raw_flows) is not list:
         return []
     return [fid for fid in raw_flows if type(fid) is str and fid.strip()]
+
+
+def _parse_stage5_flow_aliases(responsibility: Any) -> dict[str, str]:
+    """Extract flow_manifest_aliases from a Stage-5 obligation tag if present."""
+    parsed = _parse_stage5_obl_tag(responsibility)
+    raw_aliases = parsed.get("flow_manifest_aliases")
+    if type(raw_aliases) is not dict:
+        return {}
+    return {
+        k: v
+        for k, v in raw_aliases.items()
+        if type(k) is str and k.strip() and type(v) is str and v.strip()
+    }
 
 _ITEM_REQUIRED_KEYS = frozenset(
     {
@@ -713,11 +730,35 @@ def _build_receipt_seal_index(
     """Map normalized paths to receipt-sealed after_digests transitively across committed receipts."""
     sealed: dict[str, set[str]] = {}
     scope_set = set(applicable_scope_ids)
+    applicable_plan_ids: set[str] = set()
+    if scope_set:
+        for head in catalog.get("scope_heads", []):
+            if head.get("scope_id") not in scope_set:
+                continue
+            for pref in head.get("plan_refs", []):
+                if type(pref) is dict and pref.get("entity_id"):
+                    applicable_plan_ids.add(str(pref["entity_id"]))
+            for bref in head.get("binding_refs", []):
+                if type(bref) is dict and bref.get("entity_id"):
+                    applicable_plan_ids.add(str(bref["entity_id"]))
     seen_receipts: set[tuple[str, str]] = set()
     queue: deque[tuple[str, str, str]] = deque()
+    active_target_digests: dict[str, str] = {}
     for head in catalog.get("scope_heads", []):
         if scope_set and head["scope_id"] not in scope_set:
-            continue
+            shares_plan = any(
+                type(pref) is dict and pref.get("entity_id") in applicable_plan_ids
+                for pref in head.get("plan_refs", [])
+            ) or any(
+                type(bref) is dict and bref.get("entity_id") in applicable_plan_ids
+                for bref in head.get("binding_refs", [])
+            )
+            if not shares_plan:
+                continue
+        for ref_list_key in ("plan_refs", "binding_refs"):
+            for fref in head.get(ref_list_key, []):
+                if type(fref) is dict and type(fref.get("path")) is str and type(fref.get("digest")) is str:
+                    active_target_digests[preflight.path(fref["path"])] = fref["digest"]
         rref = head["receipt_ref"]
         rpath = preflight.path(rref["path"])
         rdigest = rref["digest"]
@@ -726,6 +767,32 @@ def _build_receipt_seal_index(
         if rkey not in seen_receipts:
             seen_receipts.add(rkey)
             queue.append((rpath, rdigest, rmode))
+
+    commits_dir = observations.root / "docs/planning/b-route/commits"
+    if active_target_digests and commits_dir.is_dir():
+        for rcpt_file in sorted(commits_dir.glob("*.json")):
+            rel_rcpt = f"docs/planning/b-route/commits/{rcpt_file.name}"
+            raw_rcpt = observations.read(rel_rcpt, optional=True)
+            if raw_rcpt is None:
+                continue
+            dg_rcpt = codec.raw_digest(raw_rcpt)
+            if (rel_rcpt, dg_rcpt) in seen_receipts:
+                continue
+            try:
+                doc_rcpt = codec.strict_json_loads(raw_rcpt)
+            except codec.CodecError:
+                continue
+            if type(doc_rcpt) is not dict or doc_rcpt.get("schema_version") != "newrouge.b-route-commit.v1":
+                continue
+            matched_target = any(
+                type(t) is dict
+                and type(t.get("path")) is str
+                and active_target_digests.get(preflight.path(t["path"])) == t.get("after_digest")
+                for t in (doc_rcpt.get("targets") or [])
+            )
+            if matched_target:
+                seen_receipts.add((rel_rcpt, dg_rcpt))
+                queue.append((rel_rcpt, dg_rcpt, "raw"))
 
     while queue:
         rpath, expected_dg, mode = queue.popleft()
@@ -1439,21 +1506,27 @@ def _collect_task_adrs_overlays_contracts(
             details={"path": ov_rel},
         )
 
-    # 2. ADRs (resolve both ADR-XXXX IDs and direct docs/adr/*.md paths).
+    # 2. ADRs (resolve ADR-XXXX IDs, bare ADR-XXXX-slug tokens, and direct docs/adr/*.md paths).
     adr_dir_files: list[str] | None = None
     seen_adrs: set[str] = set()
+    adr_slug_re = re.compile(r"^(ADR-\d{3,5})(?:-[A-Za-z0-9._-]+)?(?:\.md)?$", re.IGNORECASE)
     for adr_ref in sorted(set(adr_refs)):
-        if _ADR_ID_RE.fullmatch(adr_ref):
+        slug_match = adr_slug_re.fullmatch(adr_ref) if "/" not in adr_ref else None
+        if _ADR_ID_RE.fullmatch(adr_ref) or slug_match is not None:
             if adr_dir_files is None:
                 adr_dir_files = [
                     p for p in observations.scan("docs/adr") if p.endswith(".md")
                 ]
-            prefix = f"docs/adr/{adr_ref}".casefold()
-            matches = [
-                p
-                for p in adr_dir_files
-                if p.casefold() == prefix + ".md" or p.casefold().startswith(prefix + "-")
-            ]
+            stem = adr_ref[:-3] if adr_ref.lower().endswith(".md") else adr_ref
+            exact_cand = f"docs/adr/{stem}.md".casefold()
+            id_prefix = f"docs/adr/{slug_match.group(1) if slug_match else adr_ref}".casefold()
+            matches = [p for p in adr_dir_files if p.casefold() == exact_cand]
+            if not matches:
+                matches = [
+                    p
+                    for p in adr_dir_files
+                    if p.casefold() == id_prefix + ".md" or p.casefold().startswith(id_prefix + "-")
+                ]
             if not matches:
                 _fail(
                     codec.ReasonCode.UNRESOLVED_REFERENCE,
@@ -2806,6 +2879,41 @@ def _resolve_once(
                     manifest_committed_by_rel.setdefault(m_rel, []).append(bool(is_committed))
                     binding_manifest_paths_by_plan.setdefault(m_pid, set()).add(m_rel)
 
+            # Resolve canonical single-flow plan IDs (FLOW-<hex>) to human manifest flow IDs
+            # via Stage-5 obligation tags or unique single-flow catalog scope heads.
+            plan_flow_aliases_by_plan: dict[str, dict[str, str]] = {}
+            for pid in sorted(effective_bindings):
+                _bref_a, _braw_a, bdoc_a, mapping_a, _isc_a = effective_bindings[pid]
+                obl_map_a = {o["id"]: o for o in bdoc_a["obligations"]}
+                aliases_for_pid: dict[str, str] = {}
+                for oid_a in mapping_a["obligation_ids"]:
+                    aliases_for_pid.update(_parse_stage5_flow_aliases(obl_map_a[oid_a].get("responsibility", "")))
+                if pid in loaded_plans:
+                    p_flows_a = loaded_plans[pid][2].get("definitions", {}).get("flows", [])
+                    if len(p_flows_a) == 1:
+                        sole_fid = p_flows_a[0]["id"]
+                        if sole_fid not in aliases_for_pid:
+                            human_scopes = [
+                                sh["scope_id"]
+                                for sh in catalog.get("scope_heads", [])
+                                if ":" not in sh["scope_id"]
+                                and any(
+                                    r.get("entity_id") == pid
+                                    for r in sh.get("plan_refs", []) + sh.get("binding_refs", [])
+                                )
+                            ]
+                            if len(human_scopes) == 1:
+                                aliases_for_pid[sole_fid] = human_scopes[0]
+                if aliases_for_pid:
+                    plan_flow_aliases_by_plan[pid] = aliases_for_pid
+
+            aliased_manifest_flows = {
+                mfid
+                for pid, amap in plan_flow_aliases_by_plan.items()
+                for pfid, mfid in amap.items()
+                if pfid in binding_flows_by_plan.get(pid, set())
+            }
+
             covered_manifest_flows: set[str] = set()
             manifest_flows_by_rel: dict[str, set[str]] = {}
             for m_rel in sorted(manifest_obs_by_rel):
@@ -2844,7 +2952,7 @@ def _resolve_once(
                 for flow in m_doc["flows"]:
                     m_flow_set.add(flow["id"])
                     covered_manifest_flows.add(flow["id"])
-                    if flow["id"] in applicable_flows_from_bindings:
+                    if flow["id"] in applicable_flows_from_bindings or flow["id"] in aliased_manifest_flows:
                         for ftid in flow["task_ids"]:
                             if ftid != task_id:
                                 flow_peer_task_ids.add(ftid)
@@ -2877,7 +2985,12 @@ def _resolve_once(
                     )
                 if b_mpaths and b_flows:
                     b_covered = set().union(*(manifest_flows_by_rel.get(p, set()) for p in b_mpaths))
-                    missing_flows = sorted(b_flows - b_covered)
+                    pid_aliases = plan_flow_aliases_by_plan.get(pid, {})
+                    missing_flows = sorted(
+                        fid
+                        for fid in b_flows
+                        if fid not in b_covered and pid_aliases.get(fid) not in b_covered
+                    )
                     if missing_flows:
                         _fail(
                             codec.ReasonCode.MAPPING_MISMATCH,

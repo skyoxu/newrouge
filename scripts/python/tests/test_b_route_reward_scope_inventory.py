@@ -57,7 +57,7 @@ def _remove_dir_reparse(link_path: Path) -> None:
         link_path.unlink(missing_ok=True)
 
 
-def _materialize_isolated_repo(dst_root: Path) -> None:
+def _materialize_isolated_repo(dst_root: Path, *, include_b_route_governance: bool = True) -> None:
     """Copy tracked Reward scope inventory files, mapped tests, and baseline into a temp workspace."""
     m1_doc = codec.strict_json_loads((REPO_ROOT / "docs/testing/mvg/m1-full.json").read_bytes())
     target_flow = next(
@@ -71,10 +71,16 @@ def _materialize_isolated_repo(dst_root: Path) -> None:
     mapped_test_paths = [
         tests_by_id[tid] for tid in target_flow.get("test_ids", []) if tid in tests_by_id
     ]
+    gov_rels: list[str] = []
+    if include_b_route_governance:
+        for grel in (scope_inv.CATALOG_PATH, scope_inv.ORIGINS_PATH, scope_inv.ADOPTION_RECEIPT_PATH):
+            if (REPO_ROOT / grel).is_file():
+                gov_rels.append(grel)
     rels = (
         *scope_inv.TRACKED_INVENTORY_FILES,
         scope_inv.DEFAULT_BASELINE_PATH,
         *mapped_test_paths,
+        *gov_rels,
     )
     for rel in dict.fromkeys(rels):
         src = REPO_ROOT / rel
@@ -290,8 +296,15 @@ class RewardScopeInventoryTests(unittest.TestCase):
 
     def test_ac4_pre_task_proof_and_negative_deleted_mature_tasks_or_fake_witness_rejection(self) -> None:
         proof = self.live["pre_task_proof"]
-        self.assertEqual(proof["master_task_count"], 133)
-        self.assertEqual(proof["master_status_counts"], {"cancelled": 6, "done": 127})
+        if proof.get("post_adoption_mode"):
+            gov_ids = proof.get("post_adoption_governed_b_task_ids", [])
+            self.assertEqual(proof["master_task_count"], 133 + len(gov_ids))
+            self.assertGreaterEqual(proof["master_status_counts"].get("done", 0), 127)
+            self.assertGreaterEqual(proof["master_status_counts"].get("cancelled", 0), 6)
+            self.assertTrue(proof.get("historical_zero_task_receipt_verified"))
+        else:
+            self.assertEqual(proof["master_task_count"], 133)
+            self.assertEqual(proof["master_status_counts"], {"cancelled": 6, "done": 127})
         self.assertEqual(proof["reference_task_ids_preserved"], [61, 83, 84, 85, 114, 115, 128])
         self.assertTrue(proof["reference_tasks_preserved"])
         self.assertFalse(proof["mature_tasks_deleted"])
@@ -317,20 +330,21 @@ class RewardScopeInventoryTests(unittest.TestCase):
         # Negative fixture 2: creating a fake witness task and premature Chapter 5 readiness before planning.
         with tempfile.TemporaryDirectory(prefix="nr-5-1-witness-") as tmp:
             ws = Path(tmp) / "repo"
-            _materialize_isolated_repo(ws)
+            _materialize_isolated_repo(ws, include_b_route_governance=False)
             tpath = ws / ".taskmaster/tasks/tasks.json"
             tdoc = codec.strict_json_loads(tpath.read_bytes())
+            witness_id = max(r["id"] for r in tdoc["master"]["tasks"]) + 1
             tdoc["master"]["tasks"].append({
-                "id": 134,
+                "id": witness_id,
                 "title": "Fake witness task for GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1",
                 "status": "pending",
                 "is_witness_task": True,
             })
             tpath.write_text(json.dumps(tdoc, indent=2) + "\n", encoding="utf-8")
-            ch5_file = ws / "logs/ci/chapter5/readiness/task-134.json"
+            ch5_file = ws / f"logs/ci/chapter5/readiness/task-{witness_id}.json"
             ch5_file.parent.mkdir(parents=True, exist_ok=True)
             ch5_file.write_text(
-                json.dumps({"task_id": 134, "source": "GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md"}) + "\n",
+                json.dumps({"task_id": witness_id, "source": "GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md"}) + "\n",
                 encoding="utf-8",
             )
             wit_res = scope_inv.run_reward_scope_inventory(ws)
@@ -587,14 +601,15 @@ class RewardScopeInventoryTests(unittest.TestCase):
             self.assertFalse(res["pre_task_proof"]["reference_tasks_preserved"])
             self.assertTrue(any(d["reason_code"] == codec.ReasonCode.CONFLICT.value for d in res["diagnostics"]))
 
-        # 4. Master task id=134 without "reward" in title -> premature_task_hits CONFLICT
+        # 4. Master task id > 133 without governance or "reward" in title -> premature_task_hits CONFLICT
         with tempfile.TemporaryDirectory(prefix="nr-5-1-id134-") as tmp:
             ws = Path(tmp) / "repo"
             _materialize_isolated_repo(ws)
             tpath = ws / ".taskmaster/tasks/tasks.json"
             tdoc = codec.strict_json_loads(tpath.read_bytes())
+            unreg_id = max(r["id"] for r in tdoc["master"]["tasks"]) + 1
             tdoc["master"]["tasks"].append({
-                "id": 134,
+                "id": unreg_id,
                 "title": "Unrelated silent task addition",
                 "status": "pending",
             })
@@ -602,7 +617,7 @@ class RewardScopeInventoryTests(unittest.TestCase):
             res = scope_inv.run_reward_scope_inventory(ws)
             self.assertFalse(res["ok"])
             self.assertTrue(res["pre_task_proof"]["dedicated_change_task_exists"])
-            self.assertTrue(any(h["task_id"] == 134 for h in res["pre_task_proof"]["premature_task_hits"]))
+            self.assertTrue(any(h["task_id"] == unreg_id for h in res["pre_task_proof"]["premature_task_hits"]))
             self.assertTrue(any(d["reason_code"] == codec.ReasonCode.CONFLICT.value for d in res["diagnostics"]))
 
     def test_p05_corrupt_utf8_in_gd_and_cs_returns_invalid_utf8(self) -> None:
@@ -751,6 +766,106 @@ class RewardScopeInventoryTests(unittest.TestCase):
             direct_pad = scope_inv.run_reward_scope_inventory(ws, verify_committed=True, baseline_rel=" foo ")
             self.assertFalse(direct_pad["ok"])
             self.assertEqual(direct_pad["reason_code"], codec.ReasonCode.INVALID_ARGUMENT.value)
+
+    def test_post_adoption_string_task_id_reconciliation_latest_and_decoupled_scripts(self) -> None:
+        # (a) Post-adoption mode accepts string task_id in reconciliation/latest.json for governed B task 135
+        #     and still rejects non-governed string task_id "999".
+        with tempfile.TemporaryDirectory(prefix="reward_scope_str_tid_") as td:
+            ws = Path(td)
+            _materialize_isolated_repo(ws, include_b_route_governance=True)
+            cat_doc = codec.strict_json_loads((ws / scope_inv.CATALOG_PATH).read_bytes())
+            cat_doc["revision"] = max(int(cat_doc.get("revision", 1)), 4)
+            (ws / scope_inv.CATALOG_PATH).write_text(
+                json.dumps(cat_doc, ensure_ascii=True, indent=2) + "\n", encoding="utf-8"
+            )
+            origins_doc = codec.strict_json_loads((ws / scope_inv.ORIGINS_PATH).read_bytes())
+            existing_origin_tids = {
+                r.get("task_id") for r in (origins_doc.get("tasks") or []) if isinstance(r, dict)
+            }
+            for gov_tid in (134, 135):
+                if gov_tid not in existing_origin_tids:
+                    origins_doc.setdefault("tasks", []).append(
+                        {
+                            "task_id": gov_tid,
+                            "origin": "B",
+                            "plan_refs": [{"entity_id": scope_inv.EXPECTED_PLAN_ID}],
+                        }
+                    )
+            (ws / scope_inv.ORIGINS_PATH).write_text(
+                json.dumps(origins_doc, ensure_ascii=True, indent=2) + "\n", encoding="utf-8"
+            )
+            rec_latest = ws / "logs/ci/chapter5/reconciliation/latest.json"
+            rec_latest.parent.mkdir(parents=True, exist_ok=True)
+            rec_latest.write_text(
+                json.dumps(
+                    {
+                        "task_id": "135",
+                        "route": "B",
+                        "source": scope_inv.INCREMENTAL_SOURCE_PATH,
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            res_ok = scope_inv.run_reward_scope_inventory(ws, verify_committed=True)
+            self.assertTrue(res_ok["ok"], res_ok.get("diagnostics"))
+            self.assertTrue(res_ok["committed_baseline_verification"]["matched"])
+
+            # Non-governed string task_id must still fail closed.
+            rec_latest.write_text(
+                json.dumps(
+                    {
+                        "task_id": "999",
+                        "route": "B",
+                        "source": scope_inv.INCREMENTAL_SOURCE_PATH,
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            res_bad_tid = scope_inv.run_reward_scope_inventory(ws, verify_committed=True)
+            self.assertFalse(res_bad_tid["ok"])
+
+            # Restore governed latest.json, then decouple RewardScene.gd & Main.gd as in Story 5.5+.
+            rec_latest.write_text(
+                json.dumps(
+                    {
+                        "task_id": "135",
+                        "route": "B",
+                        "source": scope_inv.INCREMENTAL_SOURCE_PATH,
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (ws / "Game.Godot/Scripts/RewardScene.gd").write_text(
+                "extends Control\nfunc _ready() -> void:\n\tpass\n", encoding="utf-8"
+            )
+            (ws / "Game.Godot/Scripts/Main.gd").write_text(
+                "extends Node\nfunc _ready() -> void:\n\tpass\n", encoding="utf-8"
+            )
+            res_decoupled = scope_inv.run_reward_scope_inventory(ws, verify_committed=True)
+            self.assertTrue(res_decoupled["ok"], res_decoupled.get("diagnostics"))
+            self.assertTrue(res_decoupled["committed_baseline_verification"]["matched"])
+            self.assertEqual(
+                res_decoupled["committed_baseline_verification"]["verification_mode"],
+                "post_adoption_governed_evolution",
+            )
+
+        # (b) Pre-adoption mode (no governed B tasks) MUST still fail closed when scripts are decoupled.
+        with tempfile.TemporaryDirectory(prefix="reward_scope_pre_decouple_") as td_pre:
+            ws_pre = Path(td_pre)
+            _materialize_isolated_repo(ws_pre, include_b_route_governance=False)
+            (ws_pre / "Game.Godot/Scripts/RewardScene.gd").write_text(
+                "extends Control\nfunc _ready() -> void:\n\tpass\n", encoding="utf-8"
+            )
+            (ws_pre / "Game.Godot/Scripts/Main.gd").write_text(
+                "extends Node\nfunc _ready() -> void:\n\tpass\n", encoding="utf-8"
+            )
+            res_pre = scope_inv.run_reward_scope_inventory(ws_pre, verify_committed=True)
+            self.assertFalse(res_pre["ok"])
+            self.assertEqual(res_pre["reason_code"], codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING.value)
 
 
 if __name__ == "__main__":

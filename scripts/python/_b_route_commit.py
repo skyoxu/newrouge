@@ -1134,8 +1134,10 @@ def inspect_recovery(root, *, operation_id):
                                  {'before': entry['before_sha256'], 'after': entry['after_sha256']},
                                  cur_sha, codec.ReasonCode.INPUT_STALE)
                     else:
-                        _require(_digest(_read(root, ref['path'])) == ref['raw_digest'],
-                                 'unchanged original authority before initial admission', ref['path'], codec.ReasonCode.INPUT_STALE)
+                        raw_auth = _read(root, ref['path'], optional=ref['path'].startswith('logs/'))
+                        if not (ref['path'].startswith('logs/') and raw_auth is None):
+                            _require(_digest(raw_auth) == ref['raw_digest'],
+                                     'unchanged original authority before initial admission', ref['path'], codec.ReasonCode.INPUT_STALE)
             sealed = _sealed_targets(intent) if (intent is not None and _has_projection_targets(envelope)) else None
             targets = [_classify_target(root, row, sealed=sealed) for row in envelope['frozen']['targets']]
             before = sum(row['state'] == 'before' for row in targets)

@@ -20,10 +20,17 @@ from dataclasses import replace
 import datetime as dt
 from functools import wraps
 import json
+import os
 from pathlib import Path
 import re
 from typing import Any
 
+_SC_DIR = str(Path(__file__).resolve().parents[1] / "sc")
+if _SC_DIR not in sys.path:
+    sys.path.insert(0, _SC_DIR)
+
+from _llm_review_tier import suggest_llm_review_tier_writeback
+from _semantic_review_tier_support import build_triplet
 import _b_route_codec as codec
 import _b_route_commit as commit
 import _b_route_commit_projection as projection
@@ -807,6 +814,11 @@ def _compile_views_and_master(
                                 codec.ReasonCode.SEMANTIC_ERROR,
                             )
                             cand_row["acceptance"] = list(dict.fromkeys([*cand_row["acceptance"], *val]))
+                        elif key in ("depends_on", "dependencies") and isinstance(val, list):
+                            cand_row[key] = [
+                                allocated[d]["business_id"] if isinstance(d, str) and d in allocated else deepcopy(d)
+                                for d in val
+                            ]
                         else:
                             cand_row[key] = deepcopy(val)
                 cand_row["acceptance"] = _validate_acceptance_entries(cand_row["acceptance"])
@@ -844,6 +856,11 @@ def _compile_views_and_master(
                         if key == "acceptance":
                             validated_val = _validate_acceptance_entries(val)
                             patch["acceptance"] = list(dict.fromkeys([*current.get("acceptance", []), *validated_val]))
+                        elif key in ("depends_on", "dependencies") and isinstance(val, list):
+                            patch[key] = [
+                                allocated[d]["business_id"] if isinstance(d, str) and d in allocated else deepcopy(d)
+                                for d in val
+                            ]
                         else:
                             patch[key] = deepcopy(val)
                 if "acceptance" in patch:
@@ -958,6 +975,45 @@ def _compile_views_and_master(
         else:
             existing_master_idx[tid] = len(tag_tasks)
             tag_tasks.append(generated_fields)
+
+    # Recompute conservative semantic_review_tier for all touched tasks so view rows match validate_semantic_review_tier.py.
+    master_by_id = {
+        r["id"]: r
+        for r in master_doc["master"]["tasks"]
+        if isinstance(r, dict) and isinstance(r.get("id"), int)
+    }
+    back_by_id = {
+        r["taskmaster_id"]: r
+        for r in updated_views["back"]
+        if isinstance(r, dict) and isinstance(r.get("taskmaster_id"), int)
+    }
+    gameplay_by_id = {
+        r["taskmaster_id"]: r
+        for r in updated_views["gameplay"]
+        if isinstance(r, dict) and isinstance(r.get("taskmaster_id"), int)
+    }
+    delivery_profile = os.getenv("DELIVERY_PROFILE", "fast-ship")
+    for tid in sorted(touched_tids):
+        t_obj = build_triplet(
+            task_id=tid,
+            master_by_id=master_by_id,
+            back_by_id=back_by_id,
+            gameplay_by_id=gameplay_by_id,
+            tasks_json_path=Path(".taskmaster/tasks/tasks.json"),
+            tasks_back_path=Path(".taskmaster/tasks/tasks_back.json"),
+            tasks_gameplay_path=Path(".taskmaster/tasks/tasks_gameplay.json"),
+        )
+        tier = str(
+            suggest_llm_review_tier_writeback(
+                delivery_profile=delivery_profile,
+                triplet=t_obj,
+                mode="conservative",
+            )["tier"]
+        )
+        for view_name in ("back", "gameplay"):
+            for row in updated_views[view_name]:
+                if isinstance(row, dict) and row.get("taskmaster_id") == tid:
+                    row["semantic_review_tier"] = tier
 
     # Validate strict join on compiled triplet.
     compiled_join = records.TaskJoinContext(
@@ -1177,8 +1233,9 @@ def build(
     # When revalidating an already-prepared/reserved operation (allocations is not None),
     # allow that same operation_id in read_committed while still blocking all other pending ops.
     read_op = operation_id if allocations is not None else None
+    catalog_scope_id = task_preview._resolve_catalog_scope_id(root, plan_id=plan_id, scope_id=scope_id)
     with commit.read_operation_context(read_op):
-        committed = commit.read_committed(root, scope_ids=[scope_id], operation_id=read_op)
+        committed = commit.read_committed(root, scope_ids=[catalog_scope_id], operation_id=read_op)
     _require(
         committed.get("status") == "committed" and committed.get("formal_adoption") is True,
         "committed 3B formal adoption",
@@ -1259,7 +1316,15 @@ def build(
     for obs_row in live_preview.get("observations", []):
         if isinstance(obs_row, dict) and isinstance(obs_row.get("path"), str):
             obs_path = obs_row["path"]
-            if obs_path.casefold() not in triplet_paths_cf:
+            if obs_path.casefold() not in triplet_paths_cf and not (
+                obs_path.startswith("logs/")
+                and (
+                    "/raw/" in obs_path
+                    or "/steps/" in obs_path
+                    or "/reservations/" in obs_path
+                    or "/budget-permits/" in obs_path
+                )
+            ):
                 snapshot.read(obs_path, optional=True)
 
     # 5. Load live triplet via strict TaskJoinContext.
@@ -1467,7 +1532,7 @@ def build(
         {records.CATALOG_PATH: catalog_raw}, root, records.CATALOG_PATH, None, triplet["join"]
     )
     loaded_cat = bundle.load(records.CATALOG_PATH)
-    bundle.select(loaded_cat, [scope_id])
+    bundle.select(loaded_cat, [catalog_scope_id])
     bundle.expand()
     bundle.relationships(loaded_cat)
     bundle.bytes.stable()

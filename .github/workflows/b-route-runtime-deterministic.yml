@@ -89,6 +89,9 @@ on:
       - 'scripts/python/_b_route_reward_no_task_adoption.py'
       - 'scripts/python/verify_b_route_reward_no_task_adoption.py'
       - 'scripts/python/tests/test_b_route_reward_no_task_adoption.py'
+      - 'scripts/python/_b_route_reward_incremental_binding.py'
+      - 'scripts/python/verify_b_route_reward_incremental_binding.py'
+      - 'scripts/python/tests/test_b_route_reward_incremental_binding.py'
       - 'scripts/python/project_health_planning.js'
       - 'scripts/python/project_health_topology.js'
       - 'scripts/python/project_health_topology.html'
@@ -230,7 +233,9 @@ jobs:
           $env:ADOPTION_TEST_TEMP = $env:BR_TEST_TEMP
           $selectors = @(
             'scripts.python.tests.test_b_route_runtime_ci',
+            'scripts.python.tests.test_b_route_reward_scope_inventory',
             'scripts.python.tests.test_b_route_reward_no_task_adoption',
+            'scripts.python.tests.test_b_route_reward_incremental_binding',
             'scripts.python.tests.test_b_route_gemini_isolated_runner',
             'scripts.python.tests.test_b_route_3b_70k_segmented',
             'scripts.python.tests.test_codex_isolated_model_runner',

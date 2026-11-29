@@ -3029,12 +3029,32 @@ def _build_updated_origins(
     return updated
 
 
-def _collect_plan_authority_files(snapshot: Chapter4Snapshot, doc: dict[str, Any], *, exclude: set[str]) -> None:
+def _collect_plan_authority_files(
+    snapshot: Chapter4Snapshot,
+    doc: dict[str, Any],
+    *,
+    exclude: set[str],
+    carried_log_digests: dict[str, str] | None = None,
+) -> None:
     for child in records._walk(doc):
         if set(child) == {"owner", "ref", "files"}:
             for item in child["files"]:
                 rel = item["path"]
-                if rel.startswith("logs/") or rel in exclude:
+                if rel in exclude:
+                    continue
+                if rel.startswith("logs/"):
+                    if carried_log_digests is not None:
+                        raw_log = snapshot.read(rel, optional=True)
+                        if raw_log is not None:
+                            _require(
+                                codec.raw_digest(raw_log) == item["raw_digest"],
+                                item["raw_digest"],
+                                rel,
+                                codec.ReasonCode.INPUT_STALE,
+                                resume_ref=rel,
+                                return_stage="4",
+                            )
+                        carried_log_digests[rel] = item["raw_digest"]
                     continue
                 raw = snapshot.read(rel)
                 _require(
@@ -3302,10 +3322,15 @@ def build(
     origins_path = records.BASE + "task-origins.v1.json"
     origins_after_raw = projection.serialized(updated_origins)
 
-    # Collect non-synced external refs into snapshot for drift pinning.
+    # Collect non-synced external refs into snapshot for drift pinning (and seal historical log locators on new targets).
+    carried_log_digests: dict[str, str] = {}
     _collect_plan_authority_files(snapshot, plan, exclude=public_sync_path_set)
-    _collect_plan_authority_files(snapshot, stage4_binding, exclude=public_sync_path_set)
-    _collect_plan_authority_files(snapshot, updated_origins, exclude=public_sync_path_set)
+    _collect_plan_authority_files(
+        snapshot, stage4_binding, exclude=public_sync_path_set, carried_log_digests=carried_log_digests
+    )
+    _collect_plan_authority_files(
+        snapshot, updated_origins, exclude=public_sync_path_set, carried_log_digests=carried_log_digests
+    )
 
     # 8. Optional live-projection triplet ref sync (ONLY when explicitly requested in public_changes).
     triplet_sync_reqs = list((public_changes or {}).get("triplet_ref_sync") or [])
@@ -3435,6 +3460,9 @@ def build(
         for name, digest in snapshot.files.items()
         if digest is not None and name not in excluded_auth
     }
+    for log_rel, log_dg in carried_log_digests.items():
+        if log_rel not in excluded_auth:
+            authority_map[log_rel] = log_dg
     for entry in sync_entries:
         authority_map[entry["path"]] = entry["after_sha256"]
     authority_refs = [
@@ -4150,6 +4178,8 @@ def verify_observations(
             continue
         actual = _digest(_read(root, ref["path"], optional=True))
         key = str(root / ref["path"])
+        if ref["path"].startswith("logs/") and actual is None and key not in intent["files"]:
+            continue
         _require(
             actual in permitted.get(key, {ref["raw_digest"]}),
             ref["raw_digest"],

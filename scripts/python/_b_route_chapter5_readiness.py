@@ -482,8 +482,24 @@ def _read_owned_ref_bytes(
                     resume_ref=rel,
                 )
             result[rel] = live
-        elif allow_sealed_logs and rel.startswith("logs/") and sealed_digests.get(rel) == expected_digest:
-            result[rel] = None
+        elif allow_sealed_logs and rel.startswith("logs/"):
+            sealed_entry = sealed_digests.get(rel)
+            is_sealed = (
+                expected_digest in sealed_entry
+                if isinstance(sealed_entry, (set, frozenset, list, tuple))
+                else sealed_entry == expected_digest
+            )
+            if is_sealed:
+                result[rel] = None
+            else:
+                _fail(
+                    codec.ReasonCode.FILE_NOT_FOUND,
+                    stage=codec.Stage.PATH,
+                    entity_id=entity_id,
+                    expected={"path": rel, "raw_digest": expected_digest, "return_stage": return_stage},
+                    actual={"path": rel, "exists": False, "return_stage": return_stage},
+                    resume_ref=rel,
+                )
         else:
             _fail(
                 codec.ReasonCode.FILE_NOT_FOUND,
@@ -873,17 +889,29 @@ def verify_3a_source_proofs(
                         actual={"exists": False, "return_stage": "3A"},
                         resume_ref=srel,
                     )
-                live_sdig = codec.raw_digest(sfile.read_bytes())
+                raw_sbytes = sfile.read_bytes()
+                live_sdig = codec.raw_digest(raw_sbytes)
                 expected_sdig = str(srow.get("sha256") or "")
-                if expected_sdig and live_sdig != expected_sdig:
-                    _fail(
-                        codec.ReasonCode.INPUT_STALE,
-                        stage=codec.Stage.CONTENT,
-                        entity_id=entity_id,
-                        expected={"path": srel, "sha256": expected_sdig, "return_stage": "3A"},
-                        actual={"path": srel, "sha256": live_sdig, "return_stage": "3A"},
-                        resume_ref=srel,
-                    )
+                if expected_sdig:
+                    if expected_sdig.startswith("sha256:"):
+                        sdig_ok = live_sdig == expected_sdig
+                    else:
+                        live_text_sha = hashlib.sha256(
+                            sfile.read_text(encoding="utf-8").encode("utf-8")
+                        ).hexdigest()
+                        sdig_ok = (
+                            live_text_sha == expected_sdig
+                            or live_sdig.removeprefix("sha256:") == expected_sdig
+                        )
+                    if not sdig_ok:
+                        _fail(
+                            codec.ReasonCode.INPUT_STALE,
+                            stage=codec.Stage.CONTENT,
+                            entity_id=entity_id,
+                            expected={"path": srel, "sha256": expected_sdig, "return_stage": "3A"},
+                            actual={"path": srel, "sha256": live_sdig, "return_stage": "3A"},
+                            resume_ref=srel,
+                        )
                 expected_sources_by_path[srel] = live_sdig
 
         if l_raw is not None:
@@ -1115,10 +1143,12 @@ def _extract_authority_scope_for_b_task(
         for tok in sorted(set(_ADR_TOKEN_RE.findall(otext))):
             adr_refs.add(tok.upper())
 
-    # Resolve ADRs.
+    # Resolve ADRs (including bare ADR-XXXX-slug references from overlay frontmatter).
+    adr_slug_re = re.compile(r"^(ADR-\d{3,5})(?:-[A-Za-z0-9._-]+)?(?:\.md)?$", re.IGNORECASE)
     for aref in sorted(adr_refs):
-        if _ADR_TOKEN_RE.fullmatch(aref):
-            canonical = aref.upper()
+        slug_m = adr_slug_re.fullmatch(aref) if "/" not in aref else None
+        if _ADR_TOKEN_RE.fullmatch(aref) or slug_m is not None:
+            canonical = (slug_m.group(1) if slug_m else aref).upper()
             matches = sorted((root / "docs/adr").glob(canonical + "*.md")) if (root / "docs/adr").is_dir() else []
             if not matches:
                 errors.append(
@@ -2730,6 +2760,50 @@ def reconcile_b_route_chapter5(
                     return True
                 return False
 
+            committed_3c_provenance_paths: set[str] = {
+                preflight.path(str(pref["path"]).replace("\\", "/"))
+                for (pref, _praw, _pdoc) in loaded_plans.values()
+                if type(pref) is dict and pref.get("path")
+            }
+            src_set_file = root_path / "docs/workflows/chapter3-source-set.json"
+            if src_set_file.is_file():
+                try:
+                    src_set_doc = codec.strict_json_loads(src_set_file.read_bytes())
+                    if type(src_set_doc) is dict:
+                        for sp in src_set_doc.get("active_sources") or []:
+                            if type(sp) is str and sp.strip():
+                                committed_3c_provenance_paths.add(preflight.path(sp.strip().replace("\\", "/")))
+                except codec.CodecError:
+                    pass
+            _prov_line_re = re.compile(r"^(.+):([1-9]\d*)$")
+            for vrow in view_rows:
+                for sref_raw in vrow.get("source_refs") or []:
+                    sref_txt = str(sref_raw or "").strip().replace("\\", "/")
+                    if not sref_txt:
+                        continue
+                    m_prov = _prov_line_re.fullmatch(sref_txt)
+                    sbase = m_prov.group(1) if m_prov else sref_txt
+                    try:
+                        sbase_clean = preflight.path(sbase)
+                    except codec.CodecError:
+                        continue
+                    if sbase_clean.startswith(
+                        ("docs/gdd/", "docs/prd/", ".taskmaster/docs/", "docs/planning/b-route/plans/")
+                    ):
+                        committed_3c_provenance_paths.add(sbase_clean)
+
+            def _resolve_3c_provenance_anchor(tref_raw: str) -> str | None:
+                txt = tref_raw.strip().replace("\\", "/")
+                m_prov = _prov_line_re.fullmatch(txt)
+                base_txt = m_prov.group(1) if m_prov else txt
+                try:
+                    base_rel = preflight.path(base_txt)
+                except codec.CodecError:
+                    return None
+                if base_rel in committed_3c_provenance_paths and (root_path / base_rel).is_file():
+                    return base_rel
+                return None
+
             # Record digests of all extra authority files resolved via decisions.
             for item in authority_scope["overlays"]:
                 if not item.get("planned") and item.get("ref"):
@@ -2812,7 +2886,8 @@ def reconcile_b_route_chapter5(
                         },
                         rstage="3C",
                     )
-                for tref in all_test_refs:
+                resolved_stage5_test_refs: set[str] = set()
+                for tref in sorted(set(link_test_refs)):
                     if not _is_valid_test_verification_ref(tref):
                         add_blocking(
                             {
@@ -2827,7 +2902,41 @@ def reconcile_b_route_chapter5(
                             rstage="5",
                         )
                     else:
+                        resolved_stage5_test_refs.add(tref)
                         _record_decision_file_digest(tref, "5")
+                for pref_tok in sorted(set(parsed_refs)):
+                    if _is_valid_test_verification_ref(pref_tok):
+                        resolved_stage5_test_refs.add(pref_tok)
+                        _record_decision_file_digest(pref_tok, "5")
+                        continue
+                    prov_rel = _resolve_3c_provenance_anchor(pref_tok)
+                    if prov_rel is not None:
+                        _record_decision_file_digest(prov_rel, "3A")
+                        continue
+                    add_blocking(
+                        {
+                            "finding_type": "acceptance",
+                            "category": "acceptance-refs",
+                            "status": "untraceable_acceptance",
+                            "priority": "P1",
+                            "acceptance_index": idx,
+                            "test_ref": pref_tok,
+                            "reason": f"acceptance[{idx}] ref {pref_tok} does not resolve to a bound Stage-5 manifest test, existing test verification file, or bound other_verification_ref",
+                        },
+                        rstage="5",
+                    )
+                if parsed_refs and not resolved_stage5_test_refs:
+                    add_blocking(
+                        {
+                            "finding_type": "acceptance",
+                            "category": "acceptance-refs",
+                            "status": "untraceable_acceptance",
+                            "priority": "P1",
+                            "acceptance_index": idx,
+                            "reason": f"acceptance[{idx}] resolves 3C provenance Refs: only and lacks any Stage-5 test or bound other_verification_ref",
+                        },
+                        rstage="5",
+                    )
                 out_of_scope = [rid for rid in req_ids if rid not in applicable_req_ids]
                 if out_of_scope:
                     add_blocking(

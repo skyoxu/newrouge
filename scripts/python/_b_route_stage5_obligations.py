@@ -1235,7 +1235,13 @@ def build(
     )
     assert scope_head is not None
 
+    prior_binding_ref = next((ref for ref in scope_head["binding_refs"] if ref["entity_id"] == plan_id), None)
     plan_ref = next((ref for ref in scope_head["plan_refs"] if ref["entity_id"] == plan_id), None)
+    if plan_ref is None and prior_binding_ref is not None:
+        plan_ref = next(
+            (ref for h in catalog["scope_heads"] for ref in h["plan_refs"] if ref["entity_id"] == plan_id),
+            None,
+        )
     _require(
         plan_ref is not None,
         f"committed 3B plan_ref for {plan_id} in {scope_id}",
@@ -1245,7 +1251,6 @@ def build(
         resume_ref=records.CATALOG_PATH,
         return_stage="3B",
     )
-    prior_binding_ref = next((ref for ref in scope_head["binding_refs"] if ref["entity_id"] == plan_id), None)
     _require(
         prior_binding_ref is not None,
         f"committed stage=4|5 binding_ref for {plan_id} in {scope_id}",
@@ -1923,6 +1928,26 @@ def build(
     required_flows = plan_disp_flows | plan_route_flows | plan_mapped_flows | hit_flows | expanded_required_flows
     requires_mvg_manifest = is_flow_plan or bool(required_flows) or bool(hit_manifest_paths)
 
+    # Resolve Story 2.6 canonical single-flow plan IDs (e.g. FLOW-<hex>) to the bound MVG manifest
+    # flow matching scope_id when the obligation explicitly covers both (zero test narrowing).
+    plan_flow_to_manifest_flow: dict[str, str] = {}
+    plan_flow_defs = plan.get("definitions", {}).get("flows", [])
+    if len(plan_flow_defs) == 1 and scope_id in bound_manifest_flows:
+        sole_plan_fid = plan_flow_defs[0]["id"]
+        if sole_plan_fid not in bound_manifest_flows and any(
+            ospec["category"] != "out_of_scope_future"
+            and sole_plan_fid in ospec["flow_ids"]
+            and scope_id in ospec["flow_ids"]
+            for ospec in req_obligations
+        ):
+            plan_flow_to_manifest_flow[sole_plan_fid] = scope_id
+
+    def _manifest_flow_entry(fid: str) -> dict[str, Any] | None:
+        if fid in bound_manifest_flows:
+            return bound_manifest_flows[fid]
+        mapped = plan_flow_to_manifest_flow.get(fid)
+        return bound_manifest_flows.get(mapped) if mapped else None
+
     if requires_mvg_manifest:
         _require(
             bool(bound_manifests),
@@ -1942,8 +1967,9 @@ def build(
             entity_id=plan_id,
             return_stage="5",
         )
-        # Every required flow must exist in bound manifests AND be covered by obligations AND cover all its tests.
-        missing_in_manifest = sorted(required_flows - set(bound_manifest_flows))
+        # Every required flow must exist in bound manifests (or map cleanly via single-flow canonical alias)
+        # AND be covered by obligations AND cover all its tests.
+        missing_in_manifest = sorted(fid for fid in required_flows if _manifest_flow_entry(fid) is None)
         _require(
             not missing_in_manifest,
             "every required/impacted flow declared in bound MVG manifest(s)",
@@ -1973,7 +1999,9 @@ def build(
         )
         # For every required flow, ALL its declared manifest tests must be covered (no omitted tests / narrowing).
         for fid in sorted(required_flows):
-            expected_tests = set(bound_manifest_flows[fid]["test_ids"])
+            mflow = _manifest_flow_entry(fid)
+            assert mflow is not None
+            expected_tests = set(mflow["test_ids"])
             actual_tests = tests_by_flow_in_obls.get(fid, set())
             missing_tests = sorted(expected_tests - actual_tests)
             _require(
@@ -2342,6 +2370,12 @@ def build(
             | set(s5_meta.get("out_of_scope_future_flow_ids", []))
         )
 
+    plan_prose_verification_targets = {
+        str(vt)
+        for flw in plan.get("definitions", {}).get("flows", [])
+        for vt in flw.get("verification_targets", [])
+        if isinstance(vt, str)
+    }
     prior_obls_by_id = {o["id"]: o for o in prior_binding.get("obligations", [])}
     new_obls_by_id = {**{o["id"]: o for o in req_obligations}, **synthetic_future_by_id}
 
@@ -2360,6 +2394,13 @@ def build(
         n_obl = new_obls_by_id[p_oid]
         for old_t in p_obl.get("test_ids", []):
             if old_t not in n_obl["test_ids"]:
+                if (
+                    prior_binding.get("stage") != "5"
+                    and old_t in plan_prose_verification_targets
+                    and old_t not in bound_manifest_tests
+                    and bool(n_obl["test_ids"])
+                ):
+                    continue
                 _require(
                     _has_retirement("remove_test", old_t, obligation_id=p_oid),
                     f"reviewed specification authority_ref to remove test {old_t} from {p_oid}",
@@ -2577,7 +2618,7 @@ def build(
         else:
             formal_flow_ids = sorted(
                 fid for fid in set(ospec["flow_ids"])
-                if fid in catalog_flow_ids and fid in covered_manifest_flow_set
+                if fid in catalog_flow_ids and (fid in covered_manifest_flow_set or fid in plan_flow_to_manifest_flow)
             )
         extra_flows = sorted(set(ospec["flow_ids"]) - set(formal_flow_ids))
         prior_o = prior_obls_by_id.get(oid)
@@ -2595,6 +2636,10 @@ def build(
             "requires_reverification_on_done": bool(is_new_obl or planned_tests),
             "dedup_key": f"{plan_id}:{oid}",
         }
+        if plan_flow_to_manifest_flow and (set(ospec["flow_ids"]) & set(plan_flow_to_manifest_flow)):
+            stage5_meta["flow_manifest_aliases"] = {
+                k: v for k, v in sorted(plan_flow_to_manifest_flow.items()) if k in ospec["flow_ids"]
+            }
         if oid in retirements_by_oid:
             stage5_meta["retired_items"] = retirements_by_oid[oid]
         if not requires_mvg_manifest:
@@ -2798,11 +2843,49 @@ def build(
     scope_ids = sorted(set(old_scope_ids) | set(new_scope_ids))
 
     excluded_auth = {row["path"] for row in targets} | public_sync_path_set
+    carried_log_digests: dict[str, str] = {}
+    for target_doc in (stage5_binding, updated_origins):
+        for child in records._walk(target_doc):
+            if set(child) == {"owner", "ref", "files"}:
+                for item in child["files"]:
+                    rel = item["path"]
+                    if rel in excluded_auth:
+                        continue
+                    if rel.startswith("logs/"):
+                        raw_log = snapshot.read(rel, optional=True)
+                        if raw_log is not None:
+                            _require(
+                                codec.raw_digest(raw_log) == item["raw_digest"],
+                                item["raw_digest"],
+                                rel,
+                                codec.ReasonCode.INPUT_STALE,
+                                resume_ref=rel,
+                                return_stage="5",
+                            )
+                        carried_log_digests[rel] = item["raw_digest"]
+                    else:
+                        raw_item = snapshot.read(rel)
+                        _require(
+                            codec.raw_digest(raw_item) == item["raw_digest"],
+                            item["raw_digest"],
+                            rel,
+                            codec.ReasonCode.INPUT_STALE,
+                            resume_ref=rel,
+                            return_stage="5",
+                        )
+    for head in catalog.get("scope_heads", []):
+        if head.get("scope_id") in set(scope_ids):
+            rref = head.get("receipt_ref")
+            if type(rref) is dict and type(rref.get("path")) is str:
+                snapshot.read(rref["path"])
     authority_map: dict[str, str] = {
         name: digest
         for name, digest in snapshot.files.items()
         if digest is not None and name not in excluded_auth
     }
+    for log_rel, log_dg in carried_log_digests.items():
+        if log_rel not in excluded_auth:
+            authority_map[log_rel] = log_dg
     for entry in sync_entries:
         authority_map[entry["path"]] = entry["after_sha256"]
     authority_refs = [
@@ -3468,6 +3551,8 @@ def verify_observations(
             continue
         actual = _digest(_read(root, ref["path"], optional=True))
         key = str(root / ref["path"])
+        if ref["path"].startswith("logs/") and actual is None and key not in intent["files"]:
+            continue
         _require(
             actual in permitted.get(key, {ref["raw_digest"]}),
             ref["raw_digest"],

@@ -53,6 +53,16 @@ STANDALONE_REWARD_SCENE = "Game.Godot/Scenes/Reward.tscn"
 INCREMENTAL_SOURCE_PATH = "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md"
 TASK_BASELINE_SOURCE_PATH = "docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md"
 SOURCE_SET_PATH = "docs/workflows/chapter3-source-set.json"
+CATALOG_PATH = "docs/planning/b-route/catalog.v1.json"
+ORIGINS_PATH = "docs/planning/b-route/task-origins.v1.json"
+ADOPTION_RECEIPT_PATH = "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json"
+EXPECTED_ADOPTION_OPERATION_ID = "OP-reward-52-adopt-20261126"
+EXPECTED_PLAN_ID = "PLAN-4ce0846fa35f4e91a84e2e32d8817285"
+POST_ADOPTION_EVOLVABLE_PREFIXES: tuple[str, ...] = (
+    ".taskmaster/tasks/",
+    "Game.Core/",
+    "Game.Godot/",
+)
 
 INSPECTION_REFERENCE_TASK_IDS: tuple[int, ...] = (61, 83, 84, 85, 114, 115, 128)
 INSPECTION_REFERENCE_BACK_TASK_IDS: tuple[int, ...] = (83, 84, 85, 114, 115, 128)
@@ -568,9 +578,49 @@ def _audit_ac1_reuse_gap_map(
     }
 
 
+def _committed_baseline_proves_historical_coupling(root: Path, baseline_rel: str) -> bool:
+    """Return True iff committed baseline exists, is self-consistent, and records pre-adoption coupling."""
+    try:
+        raw_base = _safe_read_bytes(root, baseline_rel, allow_logs=False)
+        committed_doc = codec.strict_json_loads(raw_base)
+    except (codec.CodecError, UnicodeDecodeError, ValueError, OSError):
+        return False
+    if type(committed_doc) is not dict:
+        return False
+    committed_dg = committed_doc.get("content_digest")
+    body_copy = {k: v for k, v in committed_doc.items() if k != "content_digest"}
+    if committed_dg != codec.canonical_digest(body_copy):
+        return False
+    rb = committed_doc.get("replacement_boundary")
+    if type(rb) is not dict:
+        return False
+    pce = rb.get("production_coupling_evidence")
+    if type(pce) is not dict:
+        return False
+    reward_gd_rel = "Game.Godot/Scripts/RewardScene.gd"
+    main_gd_rel = "Game.Godot/Scripts/Main.gd"
+    checks = (
+        (pce.get("resolve_reward_for_test"), (reward_gd_rel, main_gd_rel)),
+        (pce.get("skip_remaining_rewards_for_test"), (reward_gd_rel, main_gd_rel)),
+        (pce.get("ui_for_test_hooks"), (reward_gd_rel,)),
+        (pce.get("mutable_dictionary_snapshot_reads"), (reward_gd_rel, main_gd_rel)),
+        (pce.get("internal_selection_state_access"), (reward_gd_rel, main_gd_rel)),
+    )
+    for bucket, req_keys in checks:
+        if type(bucket) is not dict:
+            return False
+        for rk in req_keys:
+            hits = bucket.get(rk)
+            if type(hits) is not list or len(hits) == 0:
+                return False
+    return True
+
+
 def _audit_ac2_replacement_boundary(
     raw_map: dict[str, bytes],
     diagnostics: list[dict[str, Any]],
+    *,
+    post_adoption_decoupling_allowed: bool = False,
 ) -> dict[str, Any]:
     reward_gd_rel = "Game.Godot/Scripts/RewardScene.gd"
     main_gd_rel = "Game.Godot/Scripts/Main.gd"
@@ -587,63 +637,64 @@ def _audit_ac2_replacement_boundary(
     reward_state_hits = _find_line_hits(reward_gd_raw, "_reward_selection_state_by_context") if reward_gd_raw else []
     main_state_hits = _find_line_hits(main_gd_raw, "_reward_selection_state_by_context") if main_gd_raw else []
 
-    if not reward_resolve_hits or not main_resolve_hits:
-        diagnostics.append(_diag(
-            codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING,
-            codec.Stage.CONTENT,
-            "ResolveRewardForTest",
-            "production ResolveRewardForTest coupling evidence in RewardScene.gd and Main.gd",
-            {
-                "reward_scene_hits": len(reward_resolve_hits),
-                "main_gd_hits": len(main_resolve_hits),
-            },
-            reward_gd_rel,
-        ))
-    if not reward_skip_hits or not main_skip_hits:
-        diagnostics.append(_diag(
-            codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING,
-            codec.Stage.CONTENT,
-            "SkipRemainingRewardsForTest",
-            "production SkipRemainingRewardsForTest coupling evidence in RewardScene.gd and Main.gd",
-            {
-                "reward_scene_hits": len(reward_skip_hits),
-                "main_gd_hits": len(main_skip_hits),
-            },
-            reward_gd_rel,
-        ))
-    if not ui_for_test_hits:
-        diagnostics.append(_diag(
-            codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING,
-            codec.Stage.CONTENT,
-            "ui_for_test_hooks",
-            "production UI *ForTest hook coupling evidence in RewardScene.gd",
-            {"reward_scene_hits": len(ui_for_test_hits)},
-            reward_gd_rel,
-        ))
-    if not reward_snapshot_hits or not main_snapshot_hits:
-        diagnostics.append(_diag(
-            codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING,
-            codec.Stage.CONTENT,
-            "GetRewardOfferSnapshotForScene",
-            "mutable dictionary snapshot boundary evidence in RewardScene.gd and Main.gd",
-            {
-                "reward_scene_hits": len(reward_snapshot_hits),
-                "main_gd_hits": len(main_snapshot_hits),
-            },
-            main_gd_rel,
-        ))
-    if not reward_state_hits or not main_state_hits:
-        diagnostics.append(_diag(
-            codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING,
-            codec.Stage.CONTENT,
-            "_reward_selection_state_by_context",
-            "internal selection state coupling evidence in RewardScene.gd and Main.gd",
-            {
-                "reward_scene_hits": len(reward_state_hits),
-                "main_gd_hits": len(main_state_hits),
-            },
-            reward_gd_rel,
-        ))
+    if not post_adoption_decoupling_allowed:
+        if not reward_resolve_hits or not main_resolve_hits:
+            diagnostics.append(_diag(
+                codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING,
+                codec.Stage.CONTENT,
+                "ResolveRewardForTest",
+                "production ResolveRewardForTest coupling evidence in RewardScene.gd and Main.gd",
+                {
+                    "reward_scene_hits": len(reward_resolve_hits),
+                    "main_gd_hits": len(main_resolve_hits),
+                },
+                reward_gd_rel,
+            ))
+        if not reward_skip_hits or not main_skip_hits:
+            diagnostics.append(_diag(
+                codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING,
+                codec.Stage.CONTENT,
+                "SkipRemainingRewardsForTest",
+                "production SkipRemainingRewardsForTest coupling evidence in RewardScene.gd and Main.gd",
+                {
+                    "reward_scene_hits": len(reward_skip_hits),
+                    "main_gd_hits": len(main_skip_hits),
+                },
+                reward_gd_rel,
+            ))
+        if not ui_for_test_hits:
+            diagnostics.append(_diag(
+                codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING,
+                codec.Stage.CONTENT,
+                "ui_for_test_hooks",
+                "production UI *ForTest hook coupling evidence in RewardScene.gd",
+                {"reward_scene_hits": len(ui_for_test_hits)},
+                reward_gd_rel,
+            ))
+        if not reward_snapshot_hits or not main_snapshot_hits:
+            diagnostics.append(_diag(
+                codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING,
+                codec.Stage.CONTENT,
+                "GetRewardOfferSnapshotForScene",
+                "mutable dictionary snapshot boundary evidence in RewardScene.gd and Main.gd",
+                {
+                    "reward_scene_hits": len(reward_snapshot_hits),
+                    "main_gd_hits": len(main_snapshot_hits),
+                },
+                main_gd_rel,
+            ))
+        if not reward_state_hits or not main_state_hits:
+            diagnostics.append(_diag(
+                codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING,
+                codec.Stage.CONTENT,
+                "_reward_selection_state_by_context",
+                "internal selection state coupling evidence in RewardScene.gd and Main.gd",
+                {
+                    "reward_scene_hits": len(reward_state_hits),
+                    "main_gd_hits": len(main_state_hits),
+                },
+                reward_gd_rel,
+            ))
 
     owners_preserved = all(
         p in raw_map and len(raw_map[p]) > 0 for p in CORE_REWARD_SERVICE_PATHS
@@ -854,12 +905,187 @@ def _collect_json_files_two_level(
     return out
 
 
+def _detect_post_adoption_context(
+    root: Path,
+    diagnostics: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Detect whether Story 5.2 rev-1 adoption has already advanced to governed catalog.revision >= 2."""
+    ctx: dict[str, Any] = {
+        "active": False,
+        "catalog_revision": None,
+        "historical_zero_task_receipt_verified": False,
+        "governed_b_task_ids": [],
+    }
+    catalog_target = root / CATALOG_PATH
+    if not os.path.lexists(catalog_target):
+        return ctx
+    try:
+        catalog_raw = _safe_read_bytes(root, CATALOG_PATH, allow_logs=False)
+        catalog_doc = codec.strict_json_loads(catalog_raw)
+    except (codec.CodecError, UnicodeDecodeError, ValueError, OSError):
+        return ctx
+    if type(catalog_doc) is not dict:
+        return ctx
+    catalog_rev = catalog_doc.get("revision")
+    ctx["catalog_revision"] = catalog_rev
+    if type(catalog_rev) is not int or catalog_rev < 2:
+        return ctx
+
+    receipt_target = root / ADOPTION_RECEIPT_PATH
+    if not os.path.lexists(receipt_target):
+        diagnostics.append(_diag(
+            codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING,
+            codec.Stage.CONTENT,
+            ADOPTION_RECEIPT_PATH,
+            "committed Story 5.2 rev-1 zero-task adoption receipt when catalog.revision >= 2",
+            "missing",
+            ADOPTION_RECEIPT_PATH,
+        ))
+        return ctx
+    try:
+        receipt_raw = _safe_read_bytes(root, ADOPTION_RECEIPT_PATH, allow_logs=False)
+        receipt_doc = codec.strict_json_loads(receipt_raw)
+    except codec.CodecError as exc:
+        diagnostics.append(exc.diagnostic.to_dict())
+        return ctx
+    except (UnicodeDecodeError, ValueError, OSError) as exc:
+        diagnostics.append(_diag(
+            _classify_read_exc(exc),
+            codec.Stage.CONTENT if isinstance(exc, UnicodeDecodeError) else codec.Stage.PATH,
+            ADOPTION_RECEIPT_PATH,
+            "readable rev-1 adoption receipt JSON",
+            str(exc)[:200],
+            ADOPTION_RECEIPT_PATH,
+        ))
+        return ctx
+    scopes = receipt_doc.get("scopes") if type(receipt_doc) is dict else None
+    receipt_ok = (
+        type(receipt_doc) is dict
+        and receipt_doc.get("operation_id") == EXPECTED_ADOPTION_OPERATION_ID
+        and receipt_doc.get("revision") == 1
+        and type(scopes) is list
+        and len(scopes) > 0
+        and not any(isinstance(s, str) and s.startswith("task:") for s in scopes)
+    )
+    if not receipt_ok:
+        diagnostics.append(_diag(
+            codec.ReasonCode.CONFLICT,
+            codec.Stage.CONTENT,
+            ADOPTION_RECEIPT_PATH,
+            "rev-1 OP-reward-52-adopt-20261126 receipt with zero task:* scopes",
+            {
+                "operation_id": receipt_doc.get("operation_id") if type(receipt_doc) is dict else None,
+                "revision": receipt_doc.get("revision") if type(receipt_doc) is dict else None,
+            },
+            ADOPTION_RECEIPT_PATH,
+        ))
+        return ctx
+    ctx["historical_zero_task_receipt_verified"] = True
+
+    origins_target = root / ORIGINS_PATH
+    if not os.path.lexists(origins_target):
+        diagnostics.append(_diag(
+            codec.ReasonCode.REQUIRED_GOVERNANCE_MISSING,
+            codec.Stage.CONTENT,
+            ORIGINS_PATH,
+            "task-origins.v1.json present when catalog.revision >= 2",
+            "missing",
+            ORIGINS_PATH,
+        ))
+        return ctx
+    try:
+        origins_raw = _safe_read_bytes(root, ORIGINS_PATH, allow_logs=False)
+        origins_doc = codec.strict_json_loads(origins_raw)
+    except codec.CodecError as exc:
+        diagnostics.append(exc.diagnostic.to_dict())
+        return ctx
+    except (UnicodeDecodeError, ValueError, OSError) as exc:
+        diagnostics.append(_diag(
+            _classify_read_exc(exc),
+            codec.Stage.CONTENT if isinstance(exc, UnicodeDecodeError) else codec.Stage.PATH,
+            ORIGINS_PATH,
+            "readable task-origins.v1.json",
+            str(exc)[:200],
+            ORIGINS_PATH,
+        ))
+        return ctx
+    if type(origins_doc) is not dict or type(origins_doc.get("tasks")) is not list:
+        diagnostics.append(_diag(
+            codec.ReasonCode.INVALID_TYPE,
+            codec.Stage.CONTENT,
+            ORIGINS_PATH,
+            "task-origins.v1.json object with tasks list",
+            type(origins_doc).__name__,
+            ORIGINS_PATH,
+        ))
+        return ctx
+
+    governed_ids: set[int] = set()
+    for row in origins_doc["tasks"]:
+        if type(row) is not dict:
+            continue
+        tid = row.get("task_id")
+        plan_refs = row.get("plan_refs")
+        if (
+            type(tid) is int
+            and tid > EXPECTED_EXISTING_MASTER_COUNT
+            and row.get("origin") in (None, "B")
+            and type(plan_refs) is list
+            and any(isinstance(p, dict) and p.get("entity_id") == EXPECTED_PLAN_ID for p in plan_refs)
+        ):
+            governed_ids.add(tid)
+
+    ctx["active"] = True
+    ctx["governed_b_task_ids"] = sorted(governed_ids)
+    return ctx
+
+
+def _is_governed_post_adoption_readiness_or_binding(
+    root: Path,
+    rel: str,
+    extra_tid: int | None,
+    governed_b_task_ids: set[int],
+) -> bool:
+    """Return True only for bindings/readiness explicitly owned by governed post-adoption B tasks."""
+    if not governed_b_task_ids:
+        return False
+    if re.fullmatch(rf"docs/planning/b-route/bindings/{re.escape(EXPECTED_PLAN_ID)}/[1-9][0-9]*\.json", rel):
+        return True
+    if extra_tid is not None and extra_tid in governed_b_task_ids:
+        if re.fullmatch(r"logs/ci/chapter5/(readiness|reconciliation)/task-[1-9][0-9]*\.json", rel):
+            return True
+    if re.fullmatch(r"logs/ci/chapter5/(readiness|reconciliation)/latest\.json", rel) or (
+        rel.startswith("logs/ci/") and "chapter5" in rel.lower() and rel.endswith(".json")
+    ):
+        try:
+            doc = codec.strict_json_loads(_safe_read_bytes(root, rel, allow_logs=True))
+            if type(doc) is dict:
+                raw_tid = doc.get("task_id")
+                doc_tid: int | None = None
+                if type(raw_tid) is int and raw_tid > 0:
+                    doc_tid = raw_tid
+                elif type(raw_tid) is str and raw_tid.isascii() and raw_tid.isdecimal():
+                    parsed_tid = int(raw_tid)
+                    if parsed_tid > 0:
+                        doc_tid = parsed_tid
+                if doc_tid is not None and doc_tid in governed_b_task_ids:
+                    return True
+        except (codec.CodecError, UnicodeDecodeError, ValueError, OSError):
+            return False
+    return False
+
+
 def _scan_bounded_readiness_files(
     root: Path,
     diagnostics: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
+    *,
+    post_adoption_ctx: dict[str, Any] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Bounded scan of Chapter 5 readiness/reconciliation and B-route bindings (never 3B plans)."""
     hits: list[dict[str, Any]] = []
+    governed_hits: list[dict[str, Any]] = []
+    post_active = bool(post_adoption_ctx and post_adoption_ctx.get("active"))
+    governed_id_set = set(post_adoption_ctx.get("governed_b_task_ids", [])) if post_active else set()
     candidate_rels: list[tuple[str, bool]] = []
 
     # 1. Standard logs/ci/chapter5/readiness and reconciliation (*.json and 2-level)
@@ -937,11 +1163,15 @@ def _scan_bounded_readiness_files(
             m_tid = re.search(r"task-(\d+)\.json$", rel)
             extra_tid = int(m_tid.group(1)) if m_tid else None
             if matched or (extra_tid is not None and extra_tid > EXPECTED_EXISTING_MASTER_COUNT and "reward" in text.lower()):
-                hits.append({
+                row_hit = {
                     "path": rel,
                     "matched_markers": matched,
                     "task_id": extra_tid,
-                })
+                }
+                if post_active and _is_governed_post_adoption_readiness_or_binding(root, rel, extra_tid, governed_id_set):
+                    governed_hits.append(row_hit)
+                else:
+                    hits.append(row_hit)
         except UnicodeDecodeError as exc:
             diagnostics.append(_diag(
                 codec.ReasonCode.INVALID_UTF8,
@@ -960,7 +1190,7 @@ def _scan_bounded_readiness_files(
                 str(exc)[:200],
                 rel,
             ))
-    return hits
+    return hits, governed_hits
 
 
 def _scan_adopted_3b_plans(
@@ -1011,7 +1241,12 @@ def _audit_ac4_pre_task_proof(
     root: Path,
     parsed_json: dict[str, Any],
     diagnostics: list[dict[str, Any]],
+    *,
+    post_adoption_ctx: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    post_active = bool(post_adoption_ctx and post_adoption_ctx.get("active"))
+    governed_b_ids_allowed = set(post_adoption_ctx.get("governed_b_task_ids", [])) if post_active else set()
+
     master_tasks = _extract_master_tasks(parsed_json)
     back_tasks = parsed_json.get(".taskmaster/tasks/tasks_back.json")
     gp_tasks = parsed_json.get(".taskmaster/tasks/tasks_gameplay.json")
@@ -1019,12 +1254,15 @@ def _audit_ac4_pre_task_proof(
     gp_list = gp_tasks if isinstance(gp_tasks, list) else []
 
     status_counts: dict[str, int] = {}
+    legacy_status_counts: dict[str, int] = {}
     master_by_tid: dict[int, dict[str, Any]] = {}
     for t in master_tasks:
         tid = t.get("id")
+        st = str(t.get("status", "unknown"))
         if type(tid) is int:
             master_by_tid[tid] = t
-        st = str(t.get("status", "unknown"))
+            if tid <= EXPECTED_EXISTING_MASTER_COUNT:
+                legacy_status_counts[st] = legacy_status_counts.get(st, 0) + 1
         status_counts[st] = status_counts.get(st, 0) + 1
 
     back_by_tid = _extract_view_by_tid(back_list)
@@ -1048,13 +1286,15 @@ def _audit_ac4_pre_task_proof(
         if tid in INSPECTION_REFERENCE_GAMEPLAY_TASK_IDS and tid not in gp_by_tid:
             broken_ref_checks.append({"task_id": tid, "issue": "missing_in_tasks_gameplay"})
 
+    legacy_master_count = sum(1 for tid in master_by_tid if tid <= EXPECTED_EXISTING_MASTER_COUNT)
     mature_tasks_deleted = (
         len(master_tasks) < EXPECTED_EXISTING_MASTER_COUNT
+        or legacy_master_count < EXPECTED_EXISTING_MASTER_COUNT
         or len(back_list) < EXPECTED_EXISTING_BACK_COUNT
         or len(gp_list) < EXPECTED_EXISTING_GAMEPLAY_COUNT
         or len(missing_ref_ids) > 0
-        or status_counts.get("done", 0) < EXPECTED_EXISTING_MASTER_STATUSES["done"]
-        or status_counts.get("cancelled", 0) < EXPECTED_EXISTING_MASTER_STATUSES["cancelled"]
+        or legacy_status_counts.get("done", 0) < EXPECTED_EXISTING_MASTER_STATUSES["done"]
+        or legacy_status_counts.get("cancelled", 0) < EXPECTED_EXISTING_MASTER_STATUSES["cancelled"]
     )
     if mature_tasks_deleted:
         diagnostics.append(_diag(
@@ -1087,9 +1327,10 @@ def _audit_ac4_pre_task_proof(
             ".taskmaster/tasks/tasks.json",
         ))
 
-    # Detect premature dedicated change Task, any id > 133 row, or fake witness Task across all three triplet files.
+    # Detect premature dedicated change Task, any un-governed id > 133 row, or fake witness Task across all three triplet files.
     premature_task_hits: list[dict[str, Any]] = []
     fake_witness_hits: list[dict[str, Any]] = []
+    post_adoption_governed_b_task_ids: set[int] = set()
     for source_rel, rows in (
         (".taskmaster/tasks/tasks.json", master_tasks),
         (".taskmaster/tasks/tasks_back.json", back_list),
@@ -1112,12 +1353,15 @@ def _audit_ac4_pre_task_proof(
             if is_witness:
                 fake_witness_hits.append({"file": source_rel, "task_id": tid, "title": row.get("title")})
             if markers or is_new_id:
-                premature_task_hits.append({
-                    "file": source_rel,
-                    "task_id": tid,
-                    "title": row.get("title"),
-                    "matched_markers": markers,
-                })
+                if post_active and is_new_id and tid in governed_b_ids_allowed and not is_witness:
+                    post_adoption_governed_b_task_ids.add(tid)
+                else:
+                    premature_task_hits.append({
+                        "file": source_rel,
+                        "task_id": tid,
+                        "title": row.get("title"),
+                        "matched_markers": markers,
+                    })
 
     if fake_witness_hits:
         diagnostics.append(_diag(
@@ -1138,7 +1382,11 @@ def _audit_ac4_pre_task_proof(
             ".taskmaster/tasks/tasks.json",
         ))
 
-    readiness_hits = _scan_bounded_readiness_files(root, diagnostics)
+    readiness_hits, governed_readiness_or_bindings = _scan_bounded_readiness_files(
+        root,
+        diagnostics,
+        post_adoption_ctx=post_adoption_ctx,
+    )
     if readiness_hits:
         diagnostics.append(_diag(
             codec.ReasonCode.CONFLICT,
@@ -1159,9 +1407,10 @@ def _audit_ac4_pre_task_proof(
         and not dedicated_change_task_exists
         and not dedicated_change_readiness_exists
         and not fake_witness_task_created
+        and (not post_active or bool(post_adoption_ctx and post_adoption_ctx.get("historical_zero_task_receipt_verified")))
     )
 
-    return {
+    result: dict[str, Any] = {
         "master_task_count": len(master_tasks),
         "back_task_count": len(back_list),
         "gameplay_task_count": len(gp_list),
@@ -1177,6 +1426,14 @@ def _audit_ac4_pre_task_proof(
         "premature_readiness_hits": readiness_hits,
         "pre_planning_zero_change_task_proven": pre_planning_zero_change_task_proven,
     }
+    if post_active:
+        result["post_adoption_mode"] = True
+        result["historical_zero_task_receipt_verified"] = bool(
+            post_adoption_ctx and post_adoption_ctx.get("historical_zero_task_receipt_verified")
+        )
+        result["post_adoption_governed_b_task_ids"] = sorted(post_adoption_governed_b_task_ids)
+        result["post_adoption_governed_readiness_or_bindings"] = governed_readiness_or_bindings
+    return result
 
 
 def _audit_ac5_contract_reuse(
@@ -1562,12 +1819,30 @@ def run_reward_scope_inventory(
         validate_external_proposal(proposal, diagnostics)
 
     git_live = _capture_live_git_identity(root_resolved)
+    post_adoption_ctx = _detect_post_adoption_context(root_resolved, diagnostics)
+    decoupling_allowed = bool(
+        post_adoption_ctx.get("active")
+        and post_adoption_ctx.get("governed_b_task_ids")
+        and _committed_baseline_proves_historical_coupling(
+            root_resolved,
+            norm_baseline_rel or DEFAULT_BASELINE_PATH,
+        )
+    )
     file_digests, raw_map, parsed_json = _read_tracked_files(root_resolved, diagnostics)
     source_set_audit = _audit_source_set(parsed_json, diagnostics)
     reuse_gap_map = _audit_ac1_reuse_gap_map(root_resolved, parsed_json, file_digests, diagnostics)
-    replacement_boundary = _audit_ac2_replacement_boundary(raw_map, diagnostics)
+    replacement_boundary = _audit_ac2_replacement_boundary(
+        raw_map,
+        diagnostics,
+        post_adoption_decoupling_allowed=decoupling_allowed,
+    )
     scope_guardrails = _audit_ac3_scope_guardrails(parsed_json, raw_map, diagnostics)
-    pre_task_proof = _audit_ac4_pre_task_proof(root_resolved, parsed_json, diagnostics)
+    pre_task_proof = _audit_ac4_pre_task_proof(
+        root_resolved,
+        parsed_json,
+        diagnostics,
+        post_adoption_ctx=post_adoption_ctx,
+    )
     adopted_3b_plan_hits = _scan_adopted_3b_plans(root_resolved, diagnostics)
     contract_reuse_audit = _audit_ac5_contract_reuse(raw_map, diagnostics)
 
@@ -1608,21 +1883,155 @@ def run_reward_scope_inventory(
                 committed_verification["committed_content_digest"] = committed_dg
                 body_copy = {k: v for k, v in committed_doc.items() if k != "content_digest"}
                 recomputed_committed_dg = codec.canonical_digest(body_copy)
-                exact_match = (
-                    committed_dg == recomputed_committed_dg
-                    and committed_dg == deterministic_baseline["content_digest"]
-                    and committed_doc == deterministic_baseline
-                )
-                committed_verification["matched"] = exact_match
-                if not exact_match:
-                    diagnostics.append(_diag(
-                        codec.ReasonCode.DIGEST_MISMATCH,
-                        codec.Stage.CONTENT,
-                        norm_baseline_rel,
-                        deterministic_baseline["content_digest"],
-                        committed_dg,
-                        norm_baseline_rel,
-                    ))
+                self_integrity_ok = committed_dg == recomputed_committed_dg
+                if not post_adoption_ctx["active"]:
+                    exact_match = (
+                        self_integrity_ok
+                        and committed_dg == deterministic_baseline["content_digest"]
+                        and committed_doc == deterministic_baseline
+                    )
+                    committed_verification["matched"] = exact_match
+                    if not exact_match:
+                        diagnostics.append(_diag(
+                            codec.ReasonCode.DIGEST_MISMATCH,
+                            codec.Stage.CONTENT,
+                            norm_baseline_rel,
+                            deterministic_baseline["content_digest"],
+                            committed_dg,
+                            norm_baseline_rel,
+                        ))
+                else:
+                    governed_ids = post_adoption_ctx.get("governed_b_task_ids", [])
+                    has_governed_tasks = bool(governed_ids)
+                    evolved_paths: list[str] = []
+                    drifted_paths: list[str] = []
+                    base_digests = {
+                        item["path"]: item["normalized_digest"]
+                        for item in (committed_doc.get("reuse_gap_map") or {}).get("tracked_file_digests", [])
+                        if isinstance(item, dict) and isinstance(item.get("path"), str)
+                    }
+                    live_digests = {
+                        item["path"]: item["normalized_digest"]
+                        for item in deterministic_baseline["reuse_gap_map"].get("tracked_file_digests", [])
+                    }
+                    for rel_p, base_d in sorted(base_digests.items()):
+                        live_d = live_digests.get(rel_p)
+                        if live_d == base_d:
+                            continue
+                        allowed_evolution = has_governed_tasks and rel_p.startswith(POST_ADOPTION_EVOLVABLE_PREFIXES)
+                        if allowed_evolution:
+                            evolved_paths.append(rel_p)
+                        else:
+                            drifted_paths.append(rel_p)
+                    extra_live_paths = sorted(set(live_digests) - set(base_digests))
+                    strict_gap_keys = (
+                        "target_flow_id",
+                        "critical_manifest_contains_target_flow",
+                        "pilot_manifest_flow_ids",
+                        "requirement_ids",
+                        "capability_refs",
+                        "flow_task_ids",
+                        "flow_handoffs",
+                        "inspection_reference_tasks",
+                    )
+                    base_gap = committed_doc.get("reuse_gap_map") or {}
+                    live_gap = deterministic_baseline["reuse_gap_map"]
+                    if has_governed_tasks:
+                        base_exp = base_gap.get("expected_reward_test_ids")
+                        live_exp = live_gap.get("expected_reward_test_ids")
+                        expected_tests_ok = (
+                            type(base_exp) is list
+                            and type(live_exp) is list
+                            and all(type(x) is str for x in base_exp)
+                            and all(type(x) is str for x in live_exp)
+                            and set(base_exp).issubset(set(live_exp))
+                        )
+                        base_mt = base_gap.get("mapped_tests")
+                        live_mt = live_gap.get("mapped_tests")
+                        if type(base_mt) is list and type(live_mt) is list:
+                            base_by_id = {
+                                t["test_id"]: t
+                                for t in base_mt
+                                if type(t) is dict and type(t.get("test_id")) is str
+                            }
+                            live_by_id = {
+                                t["test_id"]: t
+                                for t in live_mt
+                                if type(t) is dict and type(t.get("test_id")) is str
+                            }
+                            mapped_tests_ok = (
+                                len(base_by_id) == len(base_mt)
+                                and len(live_by_id) == len(live_mt)
+                                and set(base_by_id).issubset(set(live_by_id))
+                                and all(
+                                    live_by_id[tid].get("kind") == base_by_id[tid].get("kind")
+                                    and live_by_id[tid].get("path") == base_by_id[tid].get("path")
+                                    and live_by_id[tid].get("verified_on_disk") is True
+                                    for tid in base_by_id
+                                )
+                                and all(t.get("verified_on_disk") is True for t in live_mt)
+                            )
+                        else:
+                            mapped_tests_ok = False
+                        base_sg = committed_doc.get("scope_guardrails") or {}
+                        live_sg = deterministic_baseline["scope_guardrails"]
+                        guardrails_ok = (
+                            type(base_sg) is dict
+                            and type(live_sg) is dict
+                            and live_sg.get("target_flow_id") == base_sg.get("target_flow_id")
+                            and live_sg.get("standalone_route_owned_scene") == base_sg.get("standalone_route_owned_scene")
+                            and live_sg.get("standalone_scene_verified") is True
+                            and live_sg.get("save_boundary_preserved") is True
+                            and live_sg.get("map_return_ownership_preserved") is True
+                            and live_sg.get("offer_lock_and_order_preserved") is True
+                            and live_sg.get("ui_rng_non_advancement_preserved") is True
+                            and live_sg.get("manual_scene_zones_preserved") is True
+                            and live_sg.get("synonymous_reward_flows_detected") == []
+                            and live_sg.get("out_of_scope_expansions_rejected") == base_sg.get("out_of_scope_expansions_rejected")
+                        )
+                        base_inv = committed_doc.get("invariants") or {}
+                        live_inv = deterministic_baseline["invariants"]
+                        invariants_ok = (
+                            type(base_inv) is dict
+                            and type(live_inv) is dict
+                            and live_inv.get("read_only") is True
+                            and live_inv.get("runtime_verified") is False
+                            and live_inv.get("default_b_enabled") is False
+                            and live_inv.get("a_write_compatibility_retired") is False
+                            and live_inv.get("second_state_machine_created") is False
+                            and live_inv.get("implicit_global_refresh_performed") is False
+                        )
+                    else:
+                        expected_tests_ok = base_gap.get("expected_reward_test_ids") == live_gap.get("expected_reward_test_ids")
+                        mapped_tests_ok = base_gap.get("mapped_tests") == live_gap.get("mapped_tests")
+                        guardrails_ok = committed_doc.get("scope_guardrails") == deterministic_baseline["scope_guardrails"]
+                        invariants_ok = committed_doc.get("invariants") == deterministic_baseline["invariants"]
+                    structural_ok = (
+                        committed_doc.get("schema_version") == SCHEMA_VERSION
+                        and committed_doc.get("story_key") == STORY_KEY_ID
+                        and committed_doc.get("source_set_audit") == deterministic_baseline["source_set_audit"]
+                        and guardrails_ok
+                        and invariants_ok
+                        and committed_doc.get("contract_reuse_audit") == deterministic_baseline["contract_reuse_audit"]
+                        and all(base_gap.get(k) == live_gap.get(k) for k in strict_gap_keys)
+                        and expected_tests_ok
+                        and mapped_tests_ok
+                        and not drifted_paths
+                        and not extra_live_paths
+                    )
+                    post_match = self_integrity_ok and structural_ok
+                    committed_verification["matched"] = post_match
+                    committed_verification["verification_mode"] = "post_adoption_governed_evolution"
+                    committed_verification["evolved_governed_paths"] = evolved_paths
+                    if not post_match:
+                        diagnostics.append(_diag(
+                            codec.ReasonCode.DIGEST_MISMATCH,
+                            codec.Stage.CONTENT,
+                            norm_baseline_rel,
+                            recomputed_committed_dg if not self_integrity_ok else "matching unchanged tracked digests and structural invariants",
+                            committed_dg if not self_integrity_ok else {"drifted_paths": drifted_paths, "extra_paths": extra_live_paths},
+                            norm_baseline_rel,
+                        ))
             except codec.CodecError as exc:
                 committed_verification["matched"] = False
                 diagnostics.append(exc.diagnostic.to_dict())

@@ -203,6 +203,56 @@ def _copy_clean_clone_repo(dest: Path, *, rev1_only: bool = False, compact_recei
                 for jf in sorted(dpath.rglob("*.json")):
                     rel_jf = jf.relative_to(REPO_ROOT).as_posix()
                     _write_bytes(dest, rel_jf, jf.read_bytes())
+        referenced_non_logs: set[str] = set()
+
+        def _collect_ref_paths(node: object) -> None:
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    if k in ("files", "authority", "targets") and isinstance(v, list):
+                        for item in v:
+                            if isinstance(item, dict) and type(item.get("path")) is str:
+                                p_norm = item["path"].replace("\\", "/").lstrip("./")
+                                if p_norm and not p_norm.startswith("logs/"):
+                                    referenced_non_logs.add(p_norm)
+                    _collect_ref_paths(v)
+            elif isinstance(node, list):
+                for item in node:
+                    _collect_ref_paths(item)
+
+        for ref_sub in ("bindings", "commits"):
+            ref_dir = REPO_ROOT / "docs/planning/b-route" / ref_sub
+            if ref_dir.is_dir():
+                for jf in sorted(ref_dir.rglob("*.json")):
+                    try:
+                        _collect_ref_paths(codec.strict_json_loads(jf.read_bytes()))
+                    except (OSError, codec.CodecError):
+                        pass
+        for mrel in (reward_adopt.MVG_CRITICAL_PATH, reward_adopt.MVG_FULL_PATH, reward_adopt.MVG_PILOT_PATH):
+            mp = REPO_ROOT.joinpath(*mrel.split("/"))
+            if mp.is_file():
+                try:
+                    mdoc = codec.strict_json_loads(mp.read_bytes())
+                    if isinstance(mdoc, dict):
+                        for trow in mdoc.get("tests") or []:
+                            if isinstance(trow, dict) and type(trow.get("path")) is str:
+                                referenced_non_logs.add(trow["path"].replace("\\", "/").lstrip("./"))
+                        for frow in mdoc.get("flows") or []:
+                            if isinstance(frow, dict):
+                                for sp in frow.get("source_paths") or []:
+                                    if type(sp) is str:
+                                        referenced_non_logs.add(sp.replace("\\", "/").lstrip("./"))
+                                for hrow in frow.get("handoffs") or []:
+                                    if isinstance(hrow, dict) and type(hrow.get("contract_ref")) is str:
+                                        referenced_non_logs.add(hrow["contract_ref"].replace("\\", "/").lstrip("./"))
+                except (OSError, codec.CodecError):
+                    pass
+        for rel_p in sorted(referenced_non_logs):
+            dst_p = dest.joinpath(*rel_p.split("/"))
+            if dst_p.exists():
+                continue
+            src_p = REPO_ROOT.joinpath(*rel_p.split("/"))
+            if src_p.is_file():
+                _write_bytes(dest, rel_p, src_p.read_bytes())
     else:
         t_master = codec.strict_json_loads((REPO_ROOT / reward_adopt.TASKS_MASTER_PATH).read_bytes())
         if len(t_master["master"]["tasks"]) == 133:

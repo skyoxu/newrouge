@@ -1,7 +1,7 @@
 {
   "schema_version": "newrouge.b-route-catalog.v1",
   "catalog_id": "catalog",
-  "revision": 1,
+  "revision": 4,
   "policy_ref": {
     "path": "docs/planning/b-route/policy.v1.json",
     "schema_version": "newrouge.b-route-policy.v1",
@@ -15,12 +15,92 @@
     "path": "docs/planning/b-route/task-origins.v1.json",
     "schema_version": "newrouge.b-route-origins.v1",
     "entity_id": "task-origins",
-    "revision": 1,
-    "digest": "sha256:bcf85a73a3725d66d63821ba0b2c36b7983db7c9c840991bf23b726c7d2eb1a2",
+    "revision": 4,
+    "digest": "sha256:e87320b6364166514f6551b49732a90c62e9668da51b8d0ad344a6ea876ac6fb",
     "verification_mode": "raw",
     "codec_version": null
   },
   "scope_heads": [
+    {
+      "scope_id": "file:2da3a8218971f1b6fb271348b31aefb7d3a6e4567dacdcc0c43521555f14548c",
+      "plan_refs": [],
+      "binding_refs": [],
+      "receipt_ref": {
+        "path": "docs/planning/b-route/commits/OP-reward-53-3c-20261128.json",
+        "schema_version": "newrouge.b-route-commit.v1",
+        "entity_id": "OP-reward-53-3c-20261128",
+        "revision": 1,
+        "digest": "sha256:95fcd10657ffc58944a97219be49d17435773d5790b1a2b4719c6035116bbcc1",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "scope_id": "file:60deb1e2c3cceff683f853519c3942a0a33b9ca21d93506c33de0dc67eb52d4c",
+      "plan_refs": [],
+      "binding_refs": [],
+      "receipt_ref": {
+        "path": "docs/planning/b-route/commits/OP-reward-53-3c-20261128.json",
+        "schema_version": "newrouge.b-route-commit.v1",
+        "entity_id": "OP-reward-53-3c-20261128",
+        "revision": 1,
+        "digest": "sha256:95fcd10657ffc58944a97219be49d17435773d5790b1a2b4719c6035116bbcc1",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "scope_id": "file:7f8854b70ffc0c9937a454dce7269ec0b181f58043026c06c5df157bf6ded0ed",
+      "plan_refs": [],
+      "binding_refs": [],
+      "receipt_ref": {
+        "path": "docs/planning/b-route/commits/OP-reward-53-3c-20261128.json",
+        "schema_version": "newrouge.b-route-commit.v1",
+        "entity_id": "OP-reward-53-3c-20261128",
+        "revision": 1,
+        "digest": "sha256:95fcd10657ffc58944a97219be49d17435773d5790b1a2b4719c6035116bbcc1",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "scope_id": "file:9ac7f5703f06c6b202fdf4d6ec316e1d00629d948428e0e35b57ec7e2be7cad9",
+      "plan_refs": [],
+      "binding_refs": [],
+      "receipt_ref": {
+        "path": "docs/planning/b-route/commits/OP-reward-53-3c-20261128.json",
+        "schema_version": "newrouge.b-route-commit.v1",
+        "entity_id": "OP-reward-53-3c-20261128",
+        "revision": 1,
+        "digest": "sha256:95fcd10657ffc58944a97219be49d17435773d5790b1a2b4719c6035116bbcc1",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "scope_id": "combat-reward-return",
+      "plan_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
+      "receipt_ref": {
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
+        "schema_version": "newrouge.b-route-commit.v1",
+        "entity_id": "OP-reward-53-s5-20261128",
+        "revision": 1,
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
     {
       "scope_id": "command:40596d65c7841069ff0c1f81ae594dee13a681b654315ed7451dfecad27af866",
       "plan_refs": [
@@ -34,13 +114,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -58,13 +148,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -82,13 +182,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -106,13 +216,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -130,61 +250,109 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
     },
     {
       "scope_id": "file:25e2729c68b54bec6db9786b047cff3c99055537b52ec1c7db5337e263e56f83",
-      "plan_refs": [
-        {
-          "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
-          "schema_version": "newrouge.b-route-plan.v1",
-          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
-          "revision": 1,
-          "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
-          "verification_mode": "raw",
-          "codec_version": null
-        }
-      ],
+      "plan_refs": [],
       "binding_refs": [],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
     },
     {
-      "scope_id": "file:9ac7f5703f06c6b202fdf4d6ec316e1d00629d948428e0e35b57ec7e2be7cad9",
-      "plan_refs": [
+      "scope_id": "file:331baa4489b42219243125ef41cd08d9f4ee0b0efb7bb52a5185caff7bbc4878",
+      "plan_refs": [],
+      "binding_refs": [
         {
-          "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
-          "schema_version": "newrouge.b-route-plan.v1",
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
           "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
-          "revision": 1,
-          "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
           "verification_mode": "raw",
           "codec_version": null
         }
       ],
-      "binding_refs": [],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "scope_id": "file:338e8471e2025cede0c371ede01a0e54111bb3d6460c78d1b6a27c6aa68cd834",
+      "plan_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
+      "receipt_ref": {
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
+        "schema_version": "newrouge.b-route-commit.v1",
+        "entity_id": "OP-reward-53-s5-20261128",
+        "revision": 1,
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "scope_id": "file:81ee9cec6053a878f9222948abcc73c0c5a1e330bf6c81ac38bec2f28c4ef4ad",
+      "plan_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
+      "receipt_ref": {
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
+        "schema_version": "newrouge.b-route-commit.v1",
+        "entity_id": "OP-reward-53-s5-20261128",
+        "revision": 1,
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -202,13 +370,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -226,13 +404,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -250,13 +438,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -274,13 +472,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -298,13 +506,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -322,13 +540,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -346,13 +574,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -370,13 +608,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -394,13 +642,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -418,13 +676,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -442,13 +710,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -466,13 +744,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -490,13 +778,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -514,13 +812,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -538,13 +846,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -562,13 +880,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -586,13 +914,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -610,13 +948,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -634,13 +982,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -658,13 +1016,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -682,13 +1050,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -706,13 +1084,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -730,13 +1118,23 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -754,13 +1152,71 @@
           "codec_version": null
         }
       ],
-      "binding_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
       "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
         "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-52-adopt-20261126",
+        "entity_id": "OP-reward-53-s5-20261128",
         "revision": 1,
-        "digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "scope_id": "task:134",
+      "plan_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
+      "receipt_ref": {
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
+        "schema_version": "newrouge.b-route-commit.v1",
+        "entity_id": "OP-reward-53-s5-20261128",
+        "revision": 1,
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "scope_id": "task:135",
+      "plan_refs": [],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
+      "receipt_ref": {
+        "path": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
+        "schema_version": "newrouge.b-route-commit.v1",
+        "entity_id": "OP-reward-53-s5-20261128",
+        "revision": 1,
+        "digest": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
         "verification_mode": "raw",
         "codec_version": null
       }
@@ -885,5 +1341,56 @@
       }
     }
   ],
-  "task_index": []
+  "task_index": [
+    {
+      "task_id": 134,
+      "plan_refs": [
+        {
+          "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+          "schema_version": "newrouge.b-route-plan.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 1,
+          "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ]
+    },
+    {
+      "task_id": 135,
+      "plan_refs": [
+        {
+          "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+          "schema_version": "newrouge.b-route-plan.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 1,
+          "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 3,
+          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ]
+    }
+  ]
 }
