@@ -460,11 +460,17 @@ def _verify_ac1(
     if bridge_clean:
         if "RewardProductionCommandService" not in bridge_clean or "RewardProductionStateOwner" not in bridge_clean:
             diagnostics.append(_diag(codec.ReasonCode.CONFLICT, codec.Stage.CONTENT, SESSION_BRIDGE_PATH, "delegation to RewardProductionCommandService and RewardProductionStateOwner", "missing_core_delegation", SESSION_BRIDGE_PATH))
-        reset_decl = _extract_cs_method_body(bridge_clean, "public void ResetForTest()")
-        bridge_outside_reset = bridge_clean.replace(reset_decl, "", 1) if reset_decl else bridge_clean
-        bridge_fortest_hits = _CS_FOR_TEST_ANY_RE.findall(bridge_outside_reset)
+        bridge_outside_fortest = bridge_clean
+        for allowed_sig in (
+            "public void ResetForTest()",
+            "public void SetSimulateAtomicWriteFailureForTest(bool enabled)",
+        ):
+            decl = _extract_cs_method_body(bridge_outside_fortest, allowed_sig)
+            if decl:
+                bridge_outside_fortest = bridge_outside_fortest.replace(decl, "", 1)
+        bridge_fortest_hits = _CS_FOR_TEST_ANY_RE.findall(bridge_outside_fortest)
         if bridge_fortest_hits:
-            diagnostics.append(_diag(codec.ReasonCode.CONFLICT, codec.Stage.CONTENT, SESSION_BRIDGE_PATH, "zero *ForTest calls outside ResetForTest declaration in RewardProductionSessionBridge.cs", bridge_fortest_hits, SESSION_BRIDGE_PATH))
+            diagnostics.append(_diag(codec.ReasonCode.CONFLICT, codec.Stage.CONTENT, SESSION_BRIDGE_PATH, "zero *ForTest calls outside allowed test-only declarations in RewardProductionSessionBridge.cs", bridge_fortest_hits, SESSION_BRIDGE_PATH))
 
     # GDScript production decoupling checks
     reward_gd_text = reward_core._safe_read_text(root, REWARD_GD_PATH, diagnostics)

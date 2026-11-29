@@ -566,7 +566,9 @@ public partial class RewardSceneThinAdapter : Node
 
         if (string.IsNullOrEmpty(FeedbackText))
         {
-            FeedbackText = ResolveText(FeedbackSelectDefaultKey, "Select a reward.");
+            FeedbackText = isSettled
+                ? ResolveText(FeedbackLockedKey, "Reward is locked.")
+                : ResolveText(FeedbackSelectDefaultKey, "Select a reward.");
         }
 
         var entries = ReadDictionaryArray(snapshot, "entries");

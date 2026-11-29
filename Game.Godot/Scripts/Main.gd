@@ -76,6 +76,7 @@ var _map_route_last_selected_node_type: String = ""
 var _map_route_last_selected_node_floor: int = 1
 var _startup_scene_override_for_test: String = ""
 var _pending_settlement_payload: Dictionary = {}
+var _last_continue_block_diagnostic: Dictionary = {}
 var _card_text_catalog: Dictionary = {}
 var _relic_text_catalog: Dictionary = {}
 var _translation_text_catalog: Dictionary = {}
@@ -206,6 +207,10 @@ func _on_domain_event(type: String, _source: String, _data_json: String, _id: St
         _run_hp = DEFAULT_RUN_HP
         _run_gold = DEFAULT_RUN_GOLD
         _score = 0
+        _map_route_completed_nodes = 0
+        _map_route_completed_node_ids.clear()
+        _reward_route_pending = false
+        _reward_route_resolved = false
         _reset_run_inventory()
         _run_relic_ids.clear()
         _run_consumable_ids.clear()
@@ -240,10 +245,127 @@ func _on_domain_event(type: String, _source: String, _data_json: String, _id: St
 func _handle_continue_resume(nav: Node) -> void:
     if nav == null:
         return
+    var save_point_id := _read_autosave_save_point_id()
+    if save_point_id.begins_with("reward_lock:") or save_point_id.begins_with("reward_settled:"):
+        _handle_reward_continue_resume(nav)
+        return
     var target := _resolve_continue_resume_scene()
     if target.is_empty():
+        _set_main_menu_visible(true)
         return
     _switch_to(nav, target)
+
+func _read_autosave_save_point_id() -> String:
+    var autosave_path := "user://autosave_slot.json"
+    if not FileAccess.file_exists(autosave_path):
+        return ""
+    var file := FileAccess.open(autosave_path, FileAccess.READ)
+    if file == null:
+        return ""
+    var payload := str(file.get_as_text()).strip_edges()
+    file.close()
+    if payload.is_empty():
+        return ""
+    var parsed: Variant = JSON.parse_string(payload)
+    if not (parsed is Dictionary):
+        return ""
+    return str((parsed as Dictionary).get("save_point_id", "")).strip_edges()
+
+func _handle_reward_continue_resume(nav: Node) -> void:
+    var bridge = GetRewardSessionBridge()
+    if bridge == null:
+        _last_continue_block_diagnostic = {
+            "ok": false,
+            "category": "Corrupt",
+            "error_code": "reward_bridge_missing",
+            "error_message": "Reward production session bridge is unavailable.",
+            "recovery_options": ["ReturnToTitle", "StartNewRun"]
+        }
+        _show_main_menu_continue_blocked("invalid_integrity", "Reward production session bridge is unavailable.")
+        return
+    var restored := bridge.call("RestoreContinueFromSlot", "user://autosave_slot.json") as Dictionary
+    if not bool(restored.get("ok", false)):
+        _last_continue_block_diagnostic = restored.duplicate(true)
+        _show_main_menu_continue_blocked(
+            str(restored.get("error_code", "invalid_integrity")),
+            str(restored.get("error_message", "Continue is currently blocked."))
+        )
+        return
+    _last_continue_block_diagnostic.clear()
+    _apply_restored_run_inventory_context(restored)
+    var settlement_status := str(restored.get("settlement_status", "")).strip_edges()
+    var context_id := str(restored.get("context_id", "")).strip_edges()
+    if settlement_status == "Unsettled":
+        _reward_offer_active_context_id = context_id
+        _reward_route_pending = true
+        _reward_route_resolved = false
+        _set_main_menu_visible(false)
+        _sync_hud_run_resources()
+        _switch_to(nav, REWARD_SCENE)
+        return
+    _reward_offer_active_context_id = ""
+    _reward_route_pending = false
+    _reward_route_resolved = true
+    _set_main_menu_visible(false)
+    _sync_hud_run_resources()
+    if bool(restored.get("is_boss_encounter", false)):
+        _show_settlement_scene("Victory", _map_route_completed_nodes, "Boss defeated.")
+    else:
+        _switch_to(nav, MAP_SCENE)
+
+func _to_string_array(raw_variant) -> Array[String]:
+    var result: Array[String] = []
+    if typeof(raw_variant) != TYPE_ARRAY:
+        return result
+    for item in (raw_variant as Array):
+        var text := str(item).strip_edges()
+        if not text.is_empty():
+            result.append(text)
+    return result
+
+func _build_run_inventory_context() -> Dictionary:
+    return {
+        "node_id": _map_route_last_selected_node_id,
+        "node_type": _map_route_last_selected_node_type,
+        "floor": _map_route_last_selected_node_floor,
+        "hp": _run_hp,
+        "gold": _run_gold,
+        "score": _score,
+        "deck_card_ids": _run_deck_card_ids.duplicate(),
+        "relic_ids": _run_relic_ids.duplicate(),
+        "consumable_ids": _run_consumable_ids.duplicate(),
+        "completed_nodes": _map_route_completed_nodes,
+        "completed_node_ids": _map_route_completed_node_ids.duplicate()
+    }
+
+func _apply_restored_run_inventory_context(restored: Dictionary) -> void:
+    var run_state_variant = restored.get("run_state", {})
+    if typeof(run_state_variant) == TYPE_DICTIONARY:
+        var run_state := run_state_variant as Dictionary
+        if run_state.has("hp"):
+            _run_hp = int(run_state.get("hp", DEFAULT_RUN_HP))
+            _hp = _run_hp
+        if run_state.has("gold"):
+            _run_gold = int(run_state.get("gold", DEFAULT_RUN_GOLD))
+        if run_state.has("score"):
+            _score = int(run_state.get("score", 0))
+        _run_deck_card_ids = _to_string_array(run_state.get("deck_card_ids", []))
+        _run_relic_ids = _to_string_array(run_state.get("relic_ids", []))
+        _run_consumable_ids = _to_string_array(run_state.get("consumable_ids", []))
+        _map_route_completed_nodes = int(run_state.get("completed_nodes", _map_route_completed_nodes))
+        _map_route_completed_node_ids = _to_string_array(run_state.get("completed_node_ids", []))
+    var node_id := str(restored.get("node_id", "")).strip_edges()
+    if not node_id.is_empty():
+        _map_route_last_selected_node_id = node_id
+    var node_type := str(restored.get("node_type", "")).strip_edges().to_lower()
+    if not node_type.is_empty():
+        _map_route_last_selected_node_type = node_type
+    var restored_floor := int(restored.get("floor", 0))
+    if restored_floor > 0:
+        _map_route_last_selected_node_floor = restored_floor
+    var run_id := str(restored.get("run_id", "")).strip_edges()
+    if not run_id.is_empty():
+        _active_run_id = run_id
 
 func SetStartupSceneOverrideForTest(scene_key: String) -> void:
     _startup_scene_override_for_test = scene_key.strip_edges()
@@ -313,6 +435,13 @@ func _set_main_menu_visible(show_menu: bool) -> void:
         menu.call("HideMenu")
     else:
         menu.visible = false
+
+func _show_main_menu_continue_blocked(error_code: String, error_message: String) -> void:
+    var menu = get_node_or_null("MenuLayer/MainMenu")
+    if menu != null and menu.has_method("ShowContinueBlockedMessage"):
+        menu.call("ShowContinueBlockedMessage", error_code, error_message)
+        return
+    _set_main_menu_visible(true)
 
 func _resolve_continue_resume_scene() -> String:
     var autosave_path := "user://autosave_slot.json"
@@ -933,6 +1062,7 @@ func EnsureActiveRewardSession() -> String:
     var offers := _build_first_entry_reward_offer(context_id, encounter_type, _map_route_last_selected_node_floor)
     var entries := _build_reward_entries_for_pool(reward_pool_id)
     entries = _apply_reward_entry_modifiers(context_id, reward_pool_id, entries)
+    bridge.call("SyncRunInventoryContext", _build_run_inventory_context())
     bridge.call(
         "EnterRewardSession",
         _active_run_id,
@@ -1366,6 +1496,13 @@ func ResetMapRouteProgressForTest() -> void:
     _map_route_last_selected_node_floor = 1
     if _reward_session_bridge != null:
         _reward_session_bridge.call("ResetForTest")
+    else:
+        var save_point_id := _read_autosave_save_point_id()
+        if save_point_id.begins_with("reward_lock:") or save_point_id.begins_with("reward_settled:"):
+            var abs_path := ProjectSettings.globalize_path("user://autosave_slot.json")
+            if FileAccess.file_exists("user://autosave_slot.json"):
+                DirAccess.remove_absolute(abs_path)
+    _last_continue_block_diagnostic.clear()
     _reward_offer_active_context_id = ""
     _reward_offer_seed_counter = 0
     _clear_reward_runtime_modifier_state()
@@ -1620,3 +1757,6 @@ func GetExpectedM1RunEntryRouteForTest() -> Array:
 
 func GetLegacyRunEntryTargetsForTest() -> Array:
     return [LEGACY_START_SCENE, DEMO_SCENE]
+
+func GetLastContinueBlockDiagnosticForTest() -> Dictionary:
+    return _last_continue_block_diagnostic.duplicate(true)

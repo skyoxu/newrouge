@@ -98,6 +98,9 @@ on:
       - 'scripts/python/_b_route_reward_thin_adapter.py'
       - 'scripts/python/verify_b_route_reward_thin_adapter.py'
       - 'scripts/python/tests/test_b_route_reward_thin_adapter.py'
+      - 'scripts/python/_b_route_reward_continue_recovery.py'
+      - 'scripts/python/verify_b_route_reward_continue_recovery.py'
+      - 'scripts/python/tests/test_b_route_reward_continue_recovery.py'
       - 'scripts/python/project_health_planning.js'
       - 'scripts/python/project_health_topology.js'
       - 'scripts/python/project_health_topology.html'
@@ -169,14 +172,22 @@ on:
       - 'Game.Core/Contracts/**'
       - 'Game.Core/Services/**'
       - 'Game.Core.Tests/Services/**'
+      - 'Game.Core.Tests/Services/Reward/**'
       - 'Game.Core.Tests/Integration/**'
       - 'Game.Godot/Scenes/Reward.tscn'
       - 'Game.Godot/Scenes/Combat.tscn'
+      - 'Game.Godot/Scenes/Main.tscn'
       - 'Game.Godot/Scenes/Map/Map.tscn'
+      - 'Game.Godot/Scenes/Settlement.tscn'
       - 'Game.Godot/Scenes/Shop.tscn'
+      - 'Game.Godot/Scenes/UI/MainMenu.tscn'
       - 'Game.Godot/Translations/*.csv'
       - 'Game.Godot/Scripts/**'
+      - 'Game.Godot/Scripts/UI/MainMenu.cs'
       - 'Tests.Godot/tests/Scenes/Reward/**'
+      - 'Tests.Godot/tests/UI/test_main_menu_continue_blocked_message.gd'
+      - 'Tests.Godot/tests/Integration/test_reward_offer_lock_persist_reenter.gd'
+      - 'Tests.Godot/tests/Integration/test_headless_resume_repeatability.gd'
       - 'Tests.Godot/tests/Integration/Mvg/test_reward_*.gd'
       - '.agents/skills/**/SKILL.md'
       - 'docs/adr/ADR-*.md'
@@ -254,6 +265,7 @@ jobs:
             'scripts.python.tests.test_b_route_reward_incremental_binding',
             'scripts.python.tests.test_b_route_reward_core_commands',
             'scripts.python.tests.test_b_route_reward_thin_adapter',
+            'scripts.python.tests.test_b_route_reward_continue_recovery',
             'scripts.python.tests.test_b_route_gemini_isolated_runner',
             'scripts.python.tests.test_b_route_3b_70k_segmented',
             'scripts.python.tests.test_codex_isolated_model_runner',
@@ -368,6 +380,15 @@ jobs:
           New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
           $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
           & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-reward-adapter-verify --root . --report 'logs/ci/b-route-deterministic/reward-adapter-verify.json'
+          exit $LASTEXITCODE
+
+      - name: Verify Story 5.6 Reward re-entry and Continue boundary recovery
+        if: github.event_name == 'push' || inputs.suite != 'windows-recovery'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
+          $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
+          & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-reward-continue-verify --root . --report 'logs/ci/b-route-deterministic/reward-continue-verify.json'
           exit $LASTEXITCODE
 
       - name: Preserve deterministic test and dependency evidence

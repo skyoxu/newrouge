@@ -35,7 +35,7 @@ class RuntimeCITests(unittest.TestCase):
                      'adoption_projection', 'adoption_r10_capture', 'adoption_r10_reader',
                      'adoption_r19_reader', 'adoption_review', 'operation_leases',
                      'operation_scope', 'public_context', 'qualified_public_context', 'task_preview',
-                     'task_compilation', 'task_resolver', 'chapter4_binding', 'input_set', 'stage5_obligations', 'chapter5_readiness', 'chapter6_gate', 'chapter6_recovery', 'defect_routing', 'chapter7_slice', 'entrypoint_parity', 'impact_closure', 'verification_scope', 'scope_runner', 'evidence_reuse', 'completion_verdict', 'knowledge_projection', 'planning_page', 'observability', 'consumer_alignment', 'e2e_fault_matrix', 'reward_scope_inventory', 'reward_no_task_adoption', 'reward_incremental_binding', 'reward_core_commands', 'reward_thin_adapter'):
+                     'task_compilation', 'task_resolver', 'chapter4_binding', 'input_set', 'stage5_obligations', 'chapter5_readiness', 'chapter6_gate', 'chapter6_recovery', 'defect_routing', 'chapter7_slice', 'entrypoint_parity', 'impact_closure', 'verification_scope', 'scope_runner', 'evidence_reuse', 'completion_verdict', 'knowledge_projection', 'planning_page', 'observability', 'consumer_alignment', 'e2e_fault_matrix', 'reward_scope_inventory', 'reward_no_task_adoption', 'reward_incremental_binding', 'reward_core_commands', 'reward_thin_adapter', 'reward_continue_recovery'):
             selector = 'scripts.python.tests.test_b_route_' + name
             self.assertEqual(1, selected.count(selector))
             self.assertFalse(any(value.startswith(selector + '.') for value in selected))
@@ -258,6 +258,11 @@ class RuntimeCITests(unittest.TestCase):
         self.assertIn("- 'scripts/python/project_health_runtime.py'", workflow)
         self.assertIn("- 'scripts/python/project_health_knowledge.py'", workflow)
         self.assertIn("- 'scripts/python/_project_health_*.py'", workflow)
+        self.assertIn("- name: Verify Story 5.6 Reward re-entry and Continue boundary recovery", workflow)
+        self.assertIn("b-route-reward-continue-verify --root . --report 'logs/ci/b-route-deterministic/reward-continue-verify.json'", workflow)
+        selectors_block = workflow.split('$selectors = @(', 1)[1].split(')', 1)[0]
+        self.assertIn("'scripts.python.tests.test_b_route_reward_thin_adapter'", selectors_block)
+        self.assertIn("'scripts.python.tests.test_b_route_reward_continue_recovery'", selectors_block)
         path_block = workflow.split('    paths:\n', 1)[1].split('  workflow_dispatch:', 1)[0]
         patterns = [line.strip()[3:-1] for line in path_block.splitlines()
             if line.strip().startswith("- '") and line.strip().endswith("'")]
@@ -320,6 +325,8 @@ class RuntimeCITests(unittest.TestCase):
             'scripts/python/verify_b_route_reward_core_commands.py',
             'scripts/python/_b_route_reward_thin_adapter.py',
             'scripts/python/verify_b_route_reward_thin_adapter.py',
+            'scripts/python/_b_route_reward_continue_recovery.py',
+            'scripts/python/verify_b_route_reward_continue_recovery.py',
             'scripts/python/project_health_planning.js',
             'scripts/python/project_health_topology.js',
             'scripts/python/project_health_topology.html',
@@ -381,6 +388,7 @@ class RuntimeCITests(unittest.TestCase):
             'docs/workflows/b-route-reward-incremental-binding.md',
             'docs/workflows/b-route-reward-core-commands.md',
             'docs/workflows/b-route-reward-thin-adapter.md',
+            'docs/workflows/b-route-reward-continue-recovery.md',
             'docs/workflows/b-route-reward-source-set.json',
             'docs/workflows/stable-public-entrypoints.md',
             'docs/workflows/script-entrypoints-index.md',
@@ -399,20 +407,31 @@ class RuntimeCITests(unittest.TestCase):
             'Game.Core/Services/DeterministicOfferService.cs',
             'Game.Core/Services/Reward/RewardProductionCommandService.cs',
             'Game.Core.Tests/Services/Reward/RewardProductionCommandServiceTests.cs',
+            'Game.Core.Tests/Services/Reward/RewardContinueBoundaryRecoveryTests.cs',
             'Game.Godot/Scenes/Reward.tscn',
             'Game.Godot/Scenes/Combat.tscn',
+            'Game.Godot/Scenes/Main.tscn',
             'Game.Godot/Scenes/Map/Map.tscn',
+            'Game.Godot/Scenes/Settlement.tscn',
             'Game.Godot/Scenes/Shop.tscn',
+            'Game.Godot/Scenes/UI/MainMenu.tscn',
+            'docs/adr/ADR-0032-save-resume-determinism.md',
             'Game.Godot/Translations/en.csv',
             'Game.Godot/Translations/zh-CN.csv',
             'Game.Godot/Scripts/Main.gd',
             'Game.Godot/Scripts/RewardScene.gd',
+            'Game.Godot/Scripts/UI/MainMenu.cs',
             'Game.Godot/Scripts/Reward/RewardSceneThinAdapter.cs',
             'Game.Godot/Scripts/Reward/RewardProductionSessionBridge.cs',
             'Tests.Godot/tests/Scenes/Reward/test_reward_thin_adapter_production_flow.gd',
+            'Tests.Godot/tests/Scenes/Reward/test_reward_continue_and_reentry_boundary.gd',
+            'Tests.Godot/tests/UI/test_main_menu_continue_blocked_message.gd',
+            'Tests.Godot/tests/Integration/test_reward_offer_lock_persist_reenter.gd',
+            'Tests.Godot/tests/Integration/test_headless_resume_repeatability.gd',
             'Tests.Godot/tests/Integration/Mvg/test_reward_input_journey.gd',
             'Tests.Godot/tests/Integration/Mvg/test_reward_claim_idempotency.gd',
             'scripts/python/tests/test_b_route_reward_thin_adapter.py',
+            'scripts/python/tests/test_b_route_reward_continue_recovery.py',
             '.agents/skills/workflow-chapter3-task-triplet-baseline/SKILL.md',
             '.agents/skills/maintain-knowledge-base/SKILL.md',
             'docs/adr/ADR-0040-b-route-stages-authority-and-activation.md',
