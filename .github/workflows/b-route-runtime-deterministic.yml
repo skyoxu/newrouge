@@ -95,6 +95,9 @@ on:
       - 'scripts/python/_b_route_reward_core_commands.py'
       - 'scripts/python/verify_b_route_reward_core_commands.py'
       - 'scripts/python/tests/test_b_route_reward_core_commands.py'
+      - 'scripts/python/_b_route_reward_thin_adapter.py'
+      - 'scripts/python/verify_b_route_reward_thin_adapter.py'
+      - 'scripts/python/tests/test_b_route_reward_thin_adapter.py'
       - 'scripts/python/project_health_planning.js'
       - 'scripts/python/project_health_topology.js'
       - 'scripts/python/project_health_topology.html'
@@ -168,7 +171,13 @@ on:
       - 'Game.Core.Tests/Services/**'
       - 'Game.Core.Tests/Integration/**'
       - 'Game.Godot/Scenes/Reward.tscn'
+      - 'Game.Godot/Scenes/Combat.tscn'
+      - 'Game.Godot/Scenes/Map/Map.tscn'
+      - 'Game.Godot/Scenes/Shop.tscn'
+      - 'Game.Godot/Translations/*.csv'
       - 'Game.Godot/Scripts/**'
+      - 'Tests.Godot/tests/Scenes/Reward/**'
+      - 'Tests.Godot/tests/Integration/Mvg/test_reward_*.gd'
       - '.agents/skills/**/SKILL.md'
       - 'docs/adr/ADR-*.md'
       - 'docs/architecture/ADR_INDEX_GODOT.md'
@@ -244,6 +253,7 @@ jobs:
             'scripts.python.tests.test_b_route_reward_no_task_adoption',
             'scripts.python.tests.test_b_route_reward_incremental_binding',
             'scripts.python.tests.test_b_route_reward_core_commands',
+            'scripts.python.tests.test_b_route_reward_thin_adapter',
             'scripts.python.tests.test_b_route_gemini_isolated_runner',
             'scripts.python.tests.test_b_route_3b_70k_segmented',
             'scripts.python.tests.test_codex_isolated_model_runner',
@@ -349,6 +359,15 @@ jobs:
             "print(json.dumps(report, ensure_ascii=False))"
           )
           ($pyLines -join "`n") | & $env:BR_PYTHON -X dev -B -
+          exit $LASTEXITCODE
+
+      - name: Verify Story 5.5 Reward native scene C# thin adapter boundary
+        if: github.event_name == 'push' || inputs.suite != 'windows-recovery'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
+          $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
+          & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-reward-adapter-verify --root . --report 'logs/ci/b-route-deterministic/reward-adapter-verify.json'
           exit $LASTEXITCODE
 
       - name: Preserve deterministic test and dependency evidence

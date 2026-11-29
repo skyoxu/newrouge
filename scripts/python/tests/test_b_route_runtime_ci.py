@@ -35,7 +35,7 @@ class RuntimeCITests(unittest.TestCase):
                      'adoption_projection', 'adoption_r10_capture', 'adoption_r10_reader',
                      'adoption_r19_reader', 'adoption_review', 'operation_leases',
                      'operation_scope', 'public_context', 'qualified_public_context', 'task_preview',
-                     'task_compilation', 'task_resolver', 'chapter4_binding', 'input_set', 'stage5_obligations', 'chapter5_readiness', 'chapter6_gate', 'chapter6_recovery', 'defect_routing', 'chapter7_slice', 'entrypoint_parity', 'impact_closure', 'verification_scope', 'scope_runner', 'evidence_reuse', 'completion_verdict', 'knowledge_projection', 'planning_page', 'observability', 'consumer_alignment', 'e2e_fault_matrix', 'reward_scope_inventory', 'reward_no_task_adoption', 'reward_incremental_binding', 'reward_core_commands'):
+                     'task_compilation', 'task_resolver', 'chapter4_binding', 'input_set', 'stage5_obligations', 'chapter5_readiness', 'chapter6_gate', 'chapter6_recovery', 'defect_routing', 'chapter7_slice', 'entrypoint_parity', 'impact_closure', 'verification_scope', 'scope_runner', 'evidence_reuse', 'completion_verdict', 'knowledge_projection', 'planning_page', 'observability', 'consumer_alignment', 'e2e_fault_matrix', 'reward_scope_inventory', 'reward_no_task_adoption', 'reward_incremental_binding', 'reward_core_commands', 'reward_thin_adapter'):
             selector = 'scripts.python.tests.test_b_route_' + name
             self.assertEqual(1, selected.count(selector))
             self.assertFalse(any(value.startswith(selector + '.') for value in selected))
@@ -64,7 +64,9 @@ class RuntimeCITests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('b_route_windows_recovery_checks_test', script)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromName(name) for name in mod.SELECTORS)
+        extra_paths = [str(ROOT / 'scripts/python'), str(ROOT / 'scripts/python/tests'), str(ROOT / 'scripts/sc'), str(ROOT)]
+        with patch.object(sys, 'path', extra_paths + list(sys.path)):
+            suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromName(name) for name in mod.SELECTORS)
         self.assertEqual(4, suite.countTestCases())
         with tempfile.TemporaryDirectory() as temporary:
             temp_root = Path(temporary)
@@ -316,6 +318,8 @@ class RuntimeCITests(unittest.TestCase):
             'scripts/python/verify_b_route_reward_incremental_binding.py',
             'scripts/python/_b_route_reward_core_commands.py',
             'scripts/python/verify_b_route_reward_core_commands.py',
+            'scripts/python/_b_route_reward_thin_adapter.py',
+            'scripts/python/verify_b_route_reward_thin_adapter.py',
             'scripts/python/project_health_planning.js',
             'scripts/python/project_health_topology.js',
             'scripts/python/project_health_topology.html',
@@ -376,6 +380,7 @@ class RuntimeCITests(unittest.TestCase):
             'docs/workflows/b-route-reward-no-task-adoption.md',
             'docs/workflows/b-route-reward-incremental-binding.md',
             'docs/workflows/b-route-reward-core-commands.md',
+            'docs/workflows/b-route-reward-thin-adapter.md',
             'docs/workflows/b-route-reward-source-set.json',
             'docs/workflows/stable-public-entrypoints.md',
             'docs/workflows/script-entrypoints-index.md',
@@ -395,7 +400,19 @@ class RuntimeCITests(unittest.TestCase):
             'Game.Core/Services/Reward/RewardProductionCommandService.cs',
             'Game.Core.Tests/Services/Reward/RewardProductionCommandServiceTests.cs',
             'Game.Godot/Scenes/Reward.tscn',
+            'Game.Godot/Scenes/Combat.tscn',
+            'Game.Godot/Scenes/Map/Map.tscn',
+            'Game.Godot/Scenes/Shop.tscn',
+            'Game.Godot/Translations/en.csv',
+            'Game.Godot/Translations/zh-CN.csv',
+            'Game.Godot/Scripts/Main.gd',
             'Game.Godot/Scripts/RewardScene.gd',
+            'Game.Godot/Scripts/Reward/RewardSceneThinAdapter.cs',
+            'Game.Godot/Scripts/Reward/RewardProductionSessionBridge.cs',
+            'Tests.Godot/tests/Scenes/Reward/test_reward_thin_adapter_production_flow.gd',
+            'Tests.Godot/tests/Integration/Mvg/test_reward_input_journey.gd',
+            'Tests.Godot/tests/Integration/Mvg/test_reward_claim_idempotency.gd',
+            'scripts/python/tests/test_b_route_reward_thin_adapter.py',
             '.agents/skills/workflow-chapter3-task-triplet-baseline/SKILL.md',
             '.agents/skills/maintain-knowledge-base/SKILL.md',
             'docs/adr/ADR-0040-b-route-stages-authority-and-activation.md',

@@ -186,15 +186,74 @@ class RewardScopeInventoryTests(unittest.TestCase):
         ui_ev = pce["ui_for_test_hooks"]
         snap_ev = pce["mutable_dictionary_snapshot_reads"]
         state_ev = pce["internal_selection_state_access"]
-        self.assertGreaterEqual(len(resolve_ev["Game.Godot/Scripts/RewardScene.gd"]), 4)
-        self.assertGreaterEqual(len(resolve_ev["Game.Godot/Scripts/Main.gd"]), 1)
-        self.assertGreaterEqual(len(skip_ev["Game.Godot/Scripts/RewardScene.gd"]), 1)
-        self.assertGreaterEqual(len(skip_ev["Game.Godot/Scripts/Main.gd"]), 1)
-        self.assertGreaterEqual(len(ui_ev["Game.Godot/Scripts/RewardScene.gd"]), 5)
-        self.assertGreaterEqual(len(snap_ev["Game.Godot/Scripts/RewardScene.gd"]), 1)
-        self.assertGreaterEqual(len(snap_ev["Game.Godot/Scripts/Main.gd"]), 1)
-        self.assertGreaterEqual(len(state_ev["Game.Godot/Scripts/RewardScene.gd"]), 1)
-        self.assertGreaterEqual(len(state_ev["Game.Godot/Scripts/Main.gd"]), 1)
+        thin_adapter_present = (REPO_ROOT / "Game.Godot/Scripts/Reward/RewardSceneThinAdapter.cs").is_file()
+        if thin_adapter_present:
+            # Post-Story 5.5: production scripts are decoupled (only test-isolated *ForTest declarations remain),
+            # while committed baseline preserves full historical pre-adoption coupling evidence.
+            import _b_route_reward_thin_adapter as reward_adapter
+
+            self.assertEqual(
+                reward_adapter._find_gd_production_forbidden_hits(
+                    (REPO_ROOT / "Game.Godot/Scripts/RewardScene.gd").read_text(encoding="utf-8")
+                ),
+                [],
+            )
+            self.assertEqual(
+                reward_adapter._find_gd_production_forbidden_hits(
+                    (REPO_ROOT / "Game.Godot/Scripts/Main.gd").read_text(encoding="utf-8"),
+                    allow_snapshot_def=True,
+                ),
+                [],
+            )
+            self.assertEqual(len(resolve_ev["Game.Godot/Scripts/RewardScene.gd"]), 0)
+            self.assertTrue(
+                all(h["snippet"].startswith("func ResolveRewardForTest(") for h in resolve_ev["Game.Godot/Scripts/Main.gd"])
+            )
+            self.assertEqual(len(skip_ev["Game.Godot/Scripts/RewardScene.gd"]), 0)
+            self.assertTrue(
+                all(
+                    h["snippet"].startswith(("func SkipRemainingRewardsForTest(", "return SkipRemainingRewardsForTest("))
+                    for h in skip_ev["Game.Godot/Scripts/Main.gd"]
+                )
+            )
+            self.assertTrue(
+                all(
+                    h["snippet"].startswith("func ") or "GetOfferedCardIdsForTest()" in h["snippet"]
+                    for h in ui_ev["Game.Godot/Scripts/RewardScene.gd"]
+                )
+            )
+            self.assertEqual(len(snap_ev["Game.Godot/Scripts/RewardScene.gd"]), 0)
+            self.assertTrue(
+                all(
+                    h["snippet"].startswith("func GetRewardOfferSnapshotForScene(")
+                    for h in snap_ev["Game.Godot/Scripts/Main.gd"]
+                )
+            )
+            self.assertEqual(len(state_ev["Game.Godot/Scripts/RewardScene.gd"]), 0)
+            self.assertEqual(len(state_ev["Game.Godot/Scripts/Main.gd"]), 0)
+            committed_doc = codec.strict_json_loads(
+                (REPO_ROOT / scope_inv.DEFAULT_BASELINE_PATH).read_bytes()
+            )
+            hist_pce = committed_doc["replacement_boundary"]["production_coupling_evidence"]
+            self.assertGreaterEqual(len(hist_pce["resolve_reward_for_test"]["Game.Godot/Scripts/RewardScene.gd"]), 4)
+            self.assertGreaterEqual(len(hist_pce["resolve_reward_for_test"]["Game.Godot/Scripts/Main.gd"]), 1)
+            self.assertGreaterEqual(len(hist_pce["skip_remaining_rewards_for_test"]["Game.Godot/Scripts/RewardScene.gd"]), 1)
+            self.assertGreaterEqual(len(hist_pce["skip_remaining_rewards_for_test"]["Game.Godot/Scripts/Main.gd"]), 1)
+            self.assertGreaterEqual(len(hist_pce["ui_for_test_hooks"]["Game.Godot/Scripts/RewardScene.gd"]), 5)
+            self.assertGreaterEqual(len(hist_pce["mutable_dictionary_snapshot_reads"]["Game.Godot/Scripts/RewardScene.gd"]), 1)
+            self.assertGreaterEqual(len(hist_pce["mutable_dictionary_snapshot_reads"]["Game.Godot/Scripts/Main.gd"]), 1)
+            self.assertGreaterEqual(len(hist_pce["internal_selection_state_access"]["Game.Godot/Scripts/RewardScene.gd"]), 1)
+            self.assertGreaterEqual(len(hist_pce["internal_selection_state_access"]["Game.Godot/Scripts/Main.gd"]), 1)
+        else:
+            self.assertGreaterEqual(len(resolve_ev["Game.Godot/Scripts/RewardScene.gd"]), 4)
+            self.assertGreaterEqual(len(resolve_ev["Game.Godot/Scripts/Main.gd"]), 1)
+            self.assertGreaterEqual(len(skip_ev["Game.Godot/Scripts/RewardScene.gd"]), 1)
+            self.assertGreaterEqual(len(skip_ev["Game.Godot/Scripts/Main.gd"]), 1)
+            self.assertGreaterEqual(len(ui_ev["Game.Godot/Scripts/RewardScene.gd"]), 5)
+            self.assertGreaterEqual(len(snap_ev["Game.Godot/Scripts/RewardScene.gd"]), 1)
+            self.assertGreaterEqual(len(snap_ev["Game.Godot/Scripts/Main.gd"]), 1)
+            self.assertGreaterEqual(len(state_ev["Game.Godot/Scripts/RewardScene.gd"]), 1)
+            self.assertGreaterEqual(len(state_ev["Game.Godot/Scripts/Main.gd"]), 1)
 
         resp = rb["replacement_responsibilities"]
         self.assertEqual(

@@ -53,6 +53,7 @@ const REWARD_CARD_ART_CANDIDATE_PATHS := [
     "res://../Game.Godot/Assets/Textures/Cards/card_spore_slash.png"
 ]
 const REWARD_MODIFIER_PIPELINE_BRIDGE_SCRIPT := "res://Game.Godot/Scripts/Reward/RewardEntryModifierPipelineBridge.cs"
+const REWARD_SESSION_BRIDGE_SCRIPT := "res://Game.Godot/Scripts/Reward/RewardProductionSessionBridge.cs"
 
 var _map_route_completed_nodes: int = 0
 var _map_route_completed_node_ids: Array[String] = []
@@ -64,10 +65,10 @@ var _reward_route_pending: bool = false
 var _reward_route_resolved: bool = false
 var _shop_state_by_node: Dictionary = {}
 var _active_shop_node_id: String = ""
-var _reward_offer_by_context: Dictionary = {}
+var _reward_session_bridge = null
+var _active_run_id: String = "run-local-01"
 var _reward_offer_active_context_id: String = ""
 var _reward_offer_seed_counter: int = 0
-var _reward_selection_state_by_context: Dictionary = {}
 var _reward_runtime_modifiers_by_context: Dictionary = {}
 var _reward_modifier_pipeline = null
 var _latest_reward_modifier_failure: Dictionary = {}
@@ -128,7 +129,7 @@ func _ready() -> void:
 
     _sync_hud_run_resources()
     _update_hud_visibility_for_scene("")
-    _reset_run_deck_for_test()
+    _reset_run_inventory()
     call_deferred("_apply_startup_scene_override_if_needed")
 
 func _exit_tree() -> void:
@@ -205,9 +206,12 @@ func _on_domain_event(type: String, _source: String, _data_json: String, _id: St
         _run_hp = DEFAULT_RUN_HP
         _run_gold = DEFAULT_RUN_GOLD
         _score = 0
-        _reset_run_deck_for_test()
+        _reset_run_inventory()
         _run_relic_ids.clear()
         _run_consumable_ids.clear()
+        if _reward_session_bridge != null:
+            _reward_session_bridge.call("StartNewRunSession")
+        _reward_offer_active_context_id = ""
         _clear_reward_runtime_modifier_state()
         _clear_hud_run_summary()
         _sync_hud_run_resources()
@@ -434,7 +438,7 @@ func _resolve_navigator() -> Node:
 
 func _resolve_map_node_scene(node_type: String) -> String:
     var normalized := node_type.strip_edges().to_lower()
-    if normalized == "combat":
+    if normalized == "combat" or normalized == "boss" or normalized == "elite":
         return COMBAT_SCENE
     if normalized == "event":
         return EVENT_SCENE
@@ -870,7 +874,17 @@ func _load_translation_values(csv_path: String) -> Dictionary:
     _translation_text_catalog[csv_path] = values
     return values
 
-func _ensure_reward_offer_for_active_context() -> Dictionary:
+func GetRewardSessionBridge():
+    if _reward_session_bridge != null:
+        return _reward_session_bridge
+    var bridge_script = load(REWARD_SESSION_BRIDGE_SCRIPT)
+    if bridge_script == null:
+        push_error("Reward production session bridge script could not be loaded.")
+        return null
+    _reward_session_bridge = bridge_script.new()
+    return _reward_session_bridge
+
+func GetActiveRewardContextId() -> String:
     var context_id := _reward_offer_active_context_id.strip_edges()
     if context_id.is_empty():
         context_id = _build_reward_context_id(
@@ -878,12 +892,17 @@ func _ensure_reward_offer_for_active_context() -> Dictionary:
             _map_route_last_selected_node_type,
             _map_route_last_selected_node_floor
         )
-    _reward_offer_active_context_id = context_id
-    if _reward_offer_by_context.has(context_id):
-        var existing = _reward_offer_by_context[context_id]
-        if typeof(existing) == TYPE_DICTIONARY:
-            return (existing as Dictionary).duplicate(true)
+    return context_id
 
+func EnsureActiveRewardSession() -> String:
+    var context_id := GetActiveRewardContextId()
+    _reward_offer_active_context_id = context_id
+    var bridge = GetRewardSessionBridge()
+    if bridge == null:
+        return context_id
+
+    var is_boss := _map_route_last_selected_node_id.strip_edges().to_lower().begins_with("boss") \
+        or _map_route_last_selected_node_type.strip_edges().to_lower() == "boss"
     var encounter_type := _map_route_last_selected_node_type.strip_edges().to_lower()
     if encounter_type.is_empty():
         encounter_type = "combat"
@@ -893,28 +912,84 @@ func _ensure_reward_offer_for_active_context() -> Dictionary:
         encounter_type = "normal"
     if encounter_type == "combat":
         encounter_type = "normal"
+    if is_boss:
+        encounter_type = "boss"
+
+    if bool(bridge.call("HasSession", context_id)):
+        bridge.call(
+            "EnterRewardSession",
+            _active_run_id,
+            context_id,
+            [],
+            [],
+            encounter_type,
+            is_boss,
+            _map_route_last_selected_node_floor,
+            ""
+        )
+        return context_id
 
     var reward_pool_id := _resolve_reward_pool_id_for_active_context()
     var offers := _build_first_entry_reward_offer(context_id, encounter_type, _map_route_last_selected_node_floor)
     var entries := _build_reward_entries_for_pool(reward_pool_id)
     entries = _apply_reward_entry_modifiers(context_id, reward_pool_id, entries)
-    var payload := {
-        "context_id": context_id,
-        "act_id": 1,
-        "encounter_type": encounter_type,
-        "floor": _map_route_last_selected_node_floor,
-        "reward_pool_id": reward_pool_id,
-        "entries": entries,
-        "offers": offers,
-        "source": "shared-card-pool"
+    bridge.call(
+        "EnterRewardSession",
+        _active_run_id,
+        context_id,
+        entries,
+        offers,
+        encounter_type,
+        is_boss,
+        _map_route_last_selected_node_floor,
+        reward_pool_id
+    )
+    return context_id
+
+func ApplyGovernedRewardOutcome(outcome: Dictionary) -> Dictionary:
+    if not bool(outcome.get("ok", false)):
+        return {"ok": false, "scene_path": REWARD_SCENE}
+    var nav = _resolve_navigator()
+    if bool(outcome.get("writeback_committed", false)):
+        var granted_card_id := str(outcome.get("granted_card_id", "")).strip_edges()
+        if not granted_card_id.is_empty():
+            _run_deck_card_ids.append(granted_card_id)
+        var gold_delta := int(outcome.get("gold_delta", 0))
+        if gold_delta > 0:
+            _run_gold += gold_delta
+            _sync_hud_run_resources()
+        var consumable_id := str(outcome.get("consumable_id", "")).strip_edges()
+        if not consumable_id.is_empty():
+            _run_consumable_ids.append(consumable_id)
+        var relic_id := str(outcome.get("relic_id", "")).strip_edges()
+        if not relic_id.is_empty() and not _run_relic_ids.has(relic_id):
+            _run_relic_ids.append(relic_id)
+
+    var target_scene := REWARD_SCENE
+    if bool(outcome.get("route_transition_committed", false)):
+        _reward_route_resolved = true
+        _reward_route_pending = false
+        _map_route_completed_nodes += 1
+        if not _map_route_last_selected_node_id.strip_edges().is_empty():
+            _map_route_completed_node_ids.append(_map_route_last_selected_node_id)
+        var next_route := str(outcome.get("next_route", "")).strip_edges()
+        var is_boss := bool(outcome.get("is_boss_encounter", false)) \
+            or next_route == "Settlement" \
+            or _map_route_last_selected_node_id.strip_edges().to_lower().begins_with("boss")
+        _reward_offer_active_context_id = ""
+        if is_boss:
+            target_scene = SETTLEMENT_SCENE
+            _show_settlement_scene("Victory", _map_route_completed_nodes, "Boss defeated.")
+        else:
+            target_scene = MAP_SCENE
+            _switch_to(nav, MAP_SCENE)
+
+    return {
+        "ok": bool(outcome.get("ok", false)),
+        "scene_path": target_scene,
+        "completed_node_count": _map_route_completed_nodes,
+        "deck_after_count": _run_deck_card_ids.size()
     }
-    _reward_offer_by_context[context_id] = payload.duplicate(true)
-    if not _reward_selection_state_by_context.has(context_id):
-        _reward_selection_state_by_context[context_id] = {
-            "claimed_reward_types": [],
-            "skipped_reward_types": []
-        }
-    return payload
 
 func _build_reward_offer_preview_for_active_context() -> Dictionary:
     var context_id := _reward_offer_active_context_id.strip_edges()
@@ -1103,11 +1178,15 @@ func GetRewardOfferSnapshotForScene() -> Dictionary:
     if not _reward_route_pending:
         var nav = _resolve_navigator()
         var current_scene := ""
-        if nav != null and nav.has_method("GetCurrentScenePathForTest"):
-            current_scene = str(nav.call("GetCurrentScenePathForTest"))
+        if nav != null and nav.has_method("GetCurrentScenePath"):
+            current_scene = str(nav.call("GetCurrentScenePath"))
         if current_scene != REWARD_SCENE:
             return _build_reward_offer_preview_for_active_context()
-    return _ensure_reward_offer_for_active_context()
+    var context_id := EnsureActiveRewardSession()
+    var bridge = GetRewardSessionBridge()
+    if bridge == null:
+        return {}
+    return bridge.call("GetLockedOfferPayloadSnapshot", context_id) as Dictionary
 
 func _resolve_reward_pool_id_for_active_context() -> String:
     var node_id := _map_route_last_selected_node_id.strip_edges()
@@ -1241,7 +1320,7 @@ func CompleteMapNodeFlowForTest() -> Dictionary:
             _map_route_last_selected_node_type,
             _map_route_last_selected_node_floor
         )
-        _ensure_reward_offer_for_active_context()
+        EnsureActiveRewardSession()
         _switch_to(nav, REWARD_SCENE)
         _map_route_last_feedback = ""
         return {"ok": true, "reason": "", "scene_path": REWARD_SCENE, "completed_node_count": _map_route_completed_nodes}
@@ -1285,12 +1364,12 @@ func ResetMapRouteProgressForTest() -> void:
     _map_route_last_start_destination = ""
     _map_route_last_selected_node_type = ""
     _map_route_last_selected_node_floor = 1
-    _reward_offer_by_context.clear()
-    _reward_selection_state_by_context.clear()
+    if _reward_session_bridge != null:
+        _reward_session_bridge.call("ResetForTest")
     _reward_offer_active_context_id = ""
     _reward_offer_seed_counter = 0
     _clear_reward_runtime_modifier_state()
-    _reset_run_deck_for_test()
+    _reset_run_inventory()
     if nav != null:
         _switch_to(nav, MAP_SCENE)
 
@@ -1338,77 +1417,58 @@ func ResolveRewardForTest(action_payload) -> Dictionary:
     var parsed = _parse_reward_action_payload(action_payload)
     var normalized = str(parsed.get("action", "")).strip_edges().to_lower()
     var is_legacy_string_action := typeof(action_payload) != TYPE_DICTIONARY
-    var selected_card_id = str(parsed.get("selected_card_id", "")).strip_edges()
-    var selected_index = int(parsed.get("selected_index", -1))
-    var selected_reward_type = str(parsed.get("selected_reward_type", "")).strip_edges()
-    var skip_reward_type = str(parsed.get("skip_reward_type", "")).strip_edges()
+    var selected_card_id: String = str(parsed.get("selected_card_id", "")).strip_edges()
+    var selected_index: int = int(parsed.get("selected_index", -1))
+    var selected_reward_type: String = str(parsed.get("selected_reward_type", "")).strip_edges()
+    var skip_reward_type: String = str(parsed.get("skip_reward_type", "")).strip_edges()
     if normalized != "confirm" and normalized != "skip":
         return {"ok": false, "reason": "unsupported-action", "scene_path": current_scene}
 
-    # The route integration suite uses the legacy confirm shorthand without a
-    # reward type when it only needs to close the boundary. A real UI
-    # confirmation supplies a selected reward type and follows per-entry
-    # writeback below.
     if normalized == "confirm" and selected_reward_type.is_empty():
         return SkipRemainingRewardsForTest()
     if normalized == "skip" and is_legacy_string_action:
         return SkipRemainingRewardsForTest()
 
-    var resolved_type = selected_reward_type if normalized == "confirm" else skip_reward_type
-    var selection_state = _reward_selection_state_by_context.get(_reward_offer_active_context_id, {})
-    if not resolved_type.is_empty() and typeof(selection_state) == TYPE_DICTIONARY:
-        for bucket in ["claimed_reward_types", "skipped_reward_types"]:
-            var resolved_types = (selection_state as Dictionary).get(bucket, [])
-            if typeof(resolved_types) == TYPE_ARRAY and (resolved_types as Array).has(resolved_type):
-                return {"ok": false, "reason": "reward-type-already-resolved", "scene_path": current_scene}
+    var context_id := EnsureActiveRewardSession()
+    var bridge = GetRewardSessionBridge()
+    if bridge == null:
+        return {"ok": false, "reason": "reward-bridge-missing", "scene_path": current_scene}
 
-    var deck_before = _run_deck_card_ids.size()
+    var deck_before := _run_deck_card_ids.size()
+    var outcome: Dictionary = {}
     if normalized == "confirm":
-        _apply_reward_claim(selected_reward_type, selected_card_id, selected_index)
-    elif normalized == "skip":
-        _mark_reward_type_skipped(skip_reward_type)
+        if selected_reward_type.ends_with("_card_choice"):
+            var resolved_index: int = selected_index
+            if resolved_index < 0 and not selected_card_id.is_empty():
+                resolved_index = _resolve_card_index_in_immutable_snapshot(bridge, context_id, selected_reward_type, selected_card_id)
+            outcome = bridge.call("ConfirmCardEntry", context_id, selected_reward_type, resolved_index, false) as Dictionary
+        else:
+            outcome = bridge.call("ClaimNonCardEntry", context_id, selected_reward_type) as Dictionary
+    else:
+        outcome = bridge.call("SkipRewardEntry", context_id, skip_reward_type, selected_index) as Dictionary
 
-    if not _all_reward_entries_resolved():
+    if not bool(outcome.get("ok", false)):
         return {
-            "ok": true,
-            "reason": "",
-            "scene_path": REWARD_SCENE,
-            "deck_before_count": deck_before,
-            "deck_after_count": _run_deck_card_ids.size(),
-            "selected_card_id": selected_card_id,
-            "selected_reward_type": selected_reward_type
+            "ok": false,
+            "reason": str(outcome.get("error_code", "reward-command-rejected")),
+            "scene_path": current_scene
         }
 
-    _reward_route_resolved = true
-    _reward_route_pending = false
-    _map_route_completed_nodes += 1
-    var deck_after = _run_deck_card_ids.size()
-    var is_boss_completion = _map_route_last_selected_node_id.strip_edges().to_lower().begins_with("boss")
-    if is_boss_completion:
-        _reward_offer_active_context_id = ""
-        _show_settlement_scene("Victory", _map_route_completed_nodes, "Boss defeated.")
-        return {
-            "ok": true,
-            "reason": "",
-            "scene_path": SETTLEMENT_SCENE,
-            "outcome": "victory",
-            "menu_visible": IsMainMenuVisibleForTest(),
-            "deck_before_count": deck_before,
-            "deck_after_count": deck_after,
-            "selected_card_id": selected_card_id
-        }
-
-    _reward_offer_active_context_id = ""
-    _switch_to(nav, MAP_SCENE)
-    return {
+    var applied := ApplyGovernedRewardOutcome(outcome)
+    var target_scene := str(applied.get("scene_path", REWARD_SCENE))
+    var result := {
         "ok": true,
         "reason": "",
-        "scene_path": MAP_SCENE,
+        "scene_path": target_scene,
         "deck_before_count": deck_before,
-        "deck_after_count": deck_after,
-        "selected_card_id": selected_card_id,
+        "deck_after_count": _run_deck_card_ids.size(),
+        "selected_card_id": str(outcome.get("granted_card_id", selected_card_id)),
         "selected_reward_type": selected_reward_type
     }
+    if target_scene == SETTLEMENT_SCENE:
+        result["outcome"] = "victory"
+        result["menu_visible"] = IsMainMenuVisibleForTest()
+    return result
 
 func SkipRemainingRewardsForTest() -> Dictionary:
     var nav = _resolve_navigator()
@@ -1430,117 +1490,47 @@ func SkipRemainingRewardsForTest() -> Dictionary:
     if context_id.is_empty():
         return {"ok": false, "reason": "reward-context-missing", "scene_path": current_scene}
 
-    var payload = _reward_offer_by_context.get(context_id, {})
-    if typeof(payload) == TYPE_DICTIONARY:
-        var entries_variant = (payload as Dictionary).get("entries", [])
-        if typeof(entries_variant) == TYPE_ARRAY:
-            for entry_variant in (entries_variant as Array):
-                if typeof(entry_variant) != TYPE_DICTIONARY:
-                    continue
-                var reward_type := str((entry_variant as Dictionary).get("reward_type", "")).strip_edges()
-                if reward_type.is_empty():
-                    continue
-                _mark_reward_type_skipped(reward_type)
+    var bridge = GetRewardSessionBridge()
+    if bridge == null:
+        return {"ok": false, "reason": "reward-bridge-missing", "scene_path": current_scene}
 
-    _reward_route_resolved = true
-    _reward_route_pending = false
-    _map_route_completed_nodes += 1
-    if not _map_route_last_selected_node_id.strip_edges().is_empty():
-        _map_route_completed_node_ids.append(_map_route_last_selected_node_id)
-    _reward_offer_active_context_id = ""
-    _switch_to(nav, MAP_SCENE)
+    var outcome := bridge.call("SkipAllRemainingEntries", context_id, -1) as Dictionary
+    if not bool(outcome.get("ok", false)):
+        return {
+            "ok": false,
+            "reason": str(outcome.get("error_code", "reward-skip-rejected")),
+            "scene_path": current_scene
+        }
+
+    var applied := ApplyGovernedRewardOutcome(outcome)
     return {
         "ok": true,
         "reason": "",
-        "scene_path": MAP_SCENE,
+        "scene_path": str(applied.get("scene_path", MAP_SCENE)),
         "completed_node_count": _map_route_completed_nodes
     }
 
-func _all_reward_entries_resolved() -> bool:
-    var context_id = _reward_offer_active_context_id.strip_edges()
-    if context_id.is_empty():
-        return true
-    var payload = _reward_offer_by_context.get(context_id, {})
-    if typeof(payload) != TYPE_DICTIONARY:
-        return true
-    var entries_variant = (payload as Dictionary).get("entries", [])
+func _resolve_card_index_in_immutable_snapshot(bridge, context_id: String, reward_type: String, card_id: String) -> int:
+    var snapshot := bridge.call("GetImmutableSceneSnapshot", context_id) as Dictionary
+    var entries_variant = snapshot.get("entries", [])
     if typeof(entries_variant) != TYPE_ARRAY:
-        return true
-    var total_resolvable: int = 0
+        return -1
     for entry_variant in (entries_variant as Array):
         if typeof(entry_variant) != TYPE_DICTIONARY:
             continue
-        total_resolvable += 1
-    var state = _reward_selection_state_by_context.get(context_id, {})
-    if typeof(state) != TYPE_DICTIONARY:
-        return total_resolvable <= 0
-    var dict_state = state as Dictionary
-    var claimed = dict_state.get("claimed_reward_types", [])
-    var skipped = dict_state.get("skipped_reward_types", [])
-    var resolved_count: int = 0
-    if typeof(claimed) == TYPE_ARRAY:
-        resolved_count += (claimed as Array).size()
-    if typeof(skipped) == TYPE_ARRAY:
-        resolved_count += (skipped as Array).size()
-    return resolved_count >= total_resolvable
-
-func _apply_reward_claim(reward_type: String, selected_card_id: String, selected_index: int) -> void:
-    var normalized_type = reward_type.strip_edges()
-    if normalized_type.is_empty():
-        _writeback_reward_card_to_run_deck(selected_card_id, selected_index)
-        return
-    var context_id = _reward_offer_active_context_id.strip_edges()
-    var payload = _reward_offer_by_context.get(context_id, {})
-    if typeof(payload) != TYPE_DICTIONARY:
-        return
-    var entries_variant = (payload as Dictionary).get("entries", [])
-    if typeof(entries_variant) != TYPE_ARRAY:
-        return
-    for entry_variant in (entries_variant as Array):
-        if typeof(entry_variant) != TYPE_DICTIONARY:
+        var entry := entry_variant as Dictionary
+        if str(entry.get("reward_type", "")).strip_edges() != reward_type:
             continue
-        var entry = entry_variant as Dictionary
-        if str(entry.get("reward_type", "")).strip_edges() != normalized_type:
-            continue
-        if normalized_type == "gold":
-            _run_gold += int((entry.get("config", {}) as Dictionary).get("amount", 0))
-            _sync_hud_run_resources()
-        elif normalized_type == "consumable":
-            var consumable_id = str((entry.get("config", {}) as Dictionary).get("item_id", "")).strip_edges()
-            if not consumable_id.is_empty():
-                _run_consumable_ids.append(consumable_id)
-        elif normalized_type == "relic":
-            var relic_id = str((entry.get("config", {}) as Dictionary).get("relic_id", "")).strip_edges()
-            if not relic_id.is_empty() and not _run_relic_ids.has(relic_id):
-                _run_relic_ids.append(relic_id)
-        elif normalized_type.ends_with("_card_choice"):
-            _writeback_reward_card_to_run_deck(selected_card_id, selected_index)
-        _mark_reward_type_claimed(normalized_type)
-        return
-
-func _mark_reward_type_claimed(reward_type: String) -> void:
-    _mutate_reward_type_state(reward_type, "claimed_reward_types")
-
-func _mark_reward_type_skipped(reward_type: String) -> void:
-    _mutate_reward_type_state(reward_type, "skipped_reward_types")
-
-func _mutate_reward_type_state(reward_type: String, bucket_key: String) -> void:
-    var normalized_type = reward_type.strip_edges()
-    if normalized_type.is_empty():
-        return
-    var context_id = _reward_offer_active_context_id.strip_edges()
-    if context_id.is_empty():
-        return
-    var state = _reward_selection_state_by_context.get(context_id, {})
-    if typeof(state) != TYPE_DICTIONARY:
-        state = {}
-    var dict_state = state as Dictionary
-    var list_variant = dict_state.get(bucket_key, [])
-    var list: Array = list_variant if typeof(list_variant) == TYPE_ARRAY else []
-    if not list.has(normalized_type):
-        list.append(normalized_type)
-    dict_state[bucket_key] = list
-    _reward_selection_state_by_context[context_id] = dict_state
+        var cards_variant = entry.get("cards", [])
+        if typeof(cards_variant) != TYPE_ARRAY:
+            return -1
+        var idx := 0
+        for card_variant in (cards_variant as Array):
+            if typeof(card_variant) == TYPE_DICTIONARY:
+                if str((card_variant as Dictionary).get("id", "")).strip_edges() == card_id:
+                    return idx
+            idx += 1
+    return -1
 
 func GetRunDeckCardIdsForTest() -> Array[String]:
     return _run_deck_card_ids.duplicate()
@@ -1582,39 +1572,7 @@ func _parse_reward_action_payload(action_payload) -> Dictionary:
     parsed["action"] = str(action_payload)
     return parsed
 
-func _writeback_reward_card_to_run_deck(selected_card_id: String, selected_index: int) -> void:
-    var chosen_card_id = selected_card_id.strip_edges()
-    if chosen_card_id.is_empty():
-        chosen_card_id = _resolve_reward_card_id_from_active_offer(selected_index)
-    if chosen_card_id.is_empty():
-        return
-    _run_deck_card_ids.append(chosen_card_id)
-
-func _resolve_reward_card_id_from_active_offer(selected_index: int) -> String:
-    if selected_index < 0:
-        return ""
-    var context_id = _reward_offer_active_context_id.strip_edges()
-    if context_id.is_empty() or not _reward_offer_by_context.has(context_id):
-        return ""
-    var payload = _reward_offer_by_context.get(context_id, {})
-    if typeof(payload) != TYPE_DICTIONARY:
-        return ""
-    var offers_variant = (payload as Dictionary).get("offers", [])
-    if typeof(offers_variant) != TYPE_ARRAY:
-        return ""
-    var offers = offers_variant as Array
-    if selected_index >= offers.size():
-        return ""
-    var offer_variant = offers[selected_index]
-    if typeof(offer_variant) != TYPE_DICTIONARY:
-        return ""
-    var offer = offer_variant as Dictionary
-    var card_id = str(offer.get("id", "")).strip_edges()
-    if card_id.is_empty():
-        card_id = str(offer.get("name", "")).strip_edges()
-    return card_id
-
-func _reset_run_deck_for_test() -> void:
+func _reset_run_inventory() -> void:
     _run_deck_card_ids.clear()
     _run_relic_ids.clear()
     _run_consumable_ids.clear()

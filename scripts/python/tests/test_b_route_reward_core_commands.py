@@ -53,6 +53,11 @@ def _copy_minimal_story54_workspace(dest: Path) -> None:
         dst = dest / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
+    adapter_src = REPO_ROOT / reward_core.STORY_55_THIN_ADAPTER_PATH
+    if adapter_src.is_file():
+        adapter_dst = dest / reward_core.STORY_55_THIN_ADAPTER_PATH
+        adapter_dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(adapter_src, adapter_dst)
 
 
 class RewardCoreCommandsTests(unittest.TestCase):
@@ -146,14 +151,20 @@ class RewardCoreCommandsTests(unittest.TestCase):
             )
             rogue_dto.unlink()
 
-            # 4. Mutating Reward.tscn prematurely must fail closed in AC-5.
+            # 4. Mutating Reward.tscn prematurely (without Story 5.5 thin adapter) must fail closed in AC-5.
             tscn_path = fx / "Game.Godot/Scenes/Reward.tscn"
             orig_tscn = tscn_path.read_bytes()
+            adapter_path = fx / reward_core.STORY_55_THIN_ADAPTER_PATH
+            orig_adapter = adapter_path.read_bytes() if adapter_path.is_file() else None
+            if orig_adapter is not None:
+                adapter_path.unlink()
             tscn_path.write_bytes(orig_tscn + b"\n; premature Story 5.5 edit\n")
             res_tscn = reward_core.verify_reward_core_commands(fx)
             self.assertFalse(res_tscn["ok"])
             self.assertFalse(res_tscn["ac5_local_handoff_boundaries_and_story55_untouched"]["ok"])
             tscn_path.write_bytes(orig_tscn)
+            if orig_adapter is not None:
+                adapter_path.write_bytes(orig_adapter)
 
             # 5. Valid and failing --dotnet-summary handling.
             sum_rel = "logs/ci/2026-11-29/story-5-4/unit-dotnet-summary.json"

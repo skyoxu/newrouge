@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 # The read-only command must not create bytecode even without Python -B.
-if len(sys.argv) > 1 and sys.argv[1] in {"b-route-preflight", "b-route-sources", "b-route-adoption", "b-route-task-preview", "b-route-task-compile", "b-route-task-origin", "b-route-chapter4-binding", "b-route-input-set", "b-route-stage5-obligations", "b-route-chapter5-readiness", "b-route-chapter6-gate", "b-route-defect-routing", "b-route-chapter7-slice", "b-route-entrypoint-parity", "b-route-impact-closure", "b-route-verification-scope", "b-route-completion-verdict", "b-route-knowledge-projection", "b-route-planning-page", "b-route-observability", "b-route-consumer-alignment", "b-route-e2e-matrix", "b-route-reward-scope", "b-route-reward-adoption-verify", "b-route-reward-binding-verify", "b-route-reward-core-verify", "run-mvg-acceptance"}:
+if len(sys.argv) > 1 and sys.argv[1] in {"b-route-preflight", "b-route-sources", "b-route-adoption", "b-route-task-preview", "b-route-task-compile", "b-route-task-origin", "b-route-chapter4-binding", "b-route-input-set", "b-route-stage5-obligations", "b-route-chapter5-readiness", "b-route-chapter6-gate", "b-route-defect-routing", "b-route-chapter7-slice", "b-route-entrypoint-parity", "b-route-impact-closure", "b-route-verification-scope", "b-route-completion-verdict", "b-route-knowledge-projection", "b-route-planning-page", "b-route-observability", "b-route-consumer-alignment", "b-route-e2e-matrix", "b-route-reward-scope", "b-route-reward-adoption-verify", "b-route-reward-binding-verify", "b-route-reward-core-verify", "b-route-reward-adapter-verify", "run-mvg-acceptance"}:
     sys.dont_write_bytecode = True
 
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "b-route-sources":
@@ -123,6 +123,10 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "b-route-rewa
     from verify_b_route_reward_core_commands import main as reward_core_verify_main
     raise SystemExit(reward_core_verify_main(sys.argv[2:]))
 
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "b-route-reward-adapter-verify":
+    from verify_b_route_reward_thin_adapter import main as reward_adapter_verify_main
+    raise SystemExit(reward_adapter_verify_main(sys.argv[2:]))
+
 from dev_cli_builders import (
     DEFAULT_GATE_BUNDLE_TASK_FILES,
     build_check_directory_boundaries_cmd,
@@ -169,6 +173,7 @@ from dev_cli_builders import (
     build_b_route_reward_adoption_verify_cmd,
     build_b_route_reward_binding_verify_cmd,
     build_b_route_reward_core_verify_cmd,
+    build_b_route_reward_adapter_verify_cmd,
     build_run_mvg_acceptance_cmd,
     build_quality_gates_cmd,
     build_run_dotnet_cmd,
@@ -977,6 +982,13 @@ def cmd_b_route_reward_core_verify(args: argparse.Namespace) -> int:
     return reward_core_verify_main(build_b_route_reward_core_verify_cmd(args)[3:])
 
 
+def cmd_b_route_reward_adapter_verify(args: argparse.Namespace) -> int:
+    """Run the read-only Story 5.5 Reward native scene C# thin adapter verifier CLI."""
+    from verify_b_route_reward_thin_adapter import main as reward_adapter_verify_main
+
+    return reward_adapter_verify_main(build_b_route_reward_adapter_verify_cmd(args)[3:])
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Dev CLI for Godot+C# template (AI-friendly entrypoint)",
@@ -1109,6 +1121,11 @@ def build_parser() -> argparse.ArgumentParser:
     from verify_b_route_reward_core_commands import register_arguments as register_reward_core_arguments
     register_reward_core_arguments(reward_core_parser)
     reward_core_parser.set_defaults(func=cmd_b_route_reward_core_verify)
+
+    reward_adapter_parser = sub.add_parser("b-route-reward-adapter-verify", help="Read-only Story 5.5 Reward native scene C# thin adapter, GDScript production decoupling, static wiring, and Story 5.6/5.7 handoff verifier")
+    from verify_b_route_reward_thin_adapter import register_arguments as register_reward_adapter_arguments
+    register_reward_adapter_arguments(reward_adapter_parser)
+    reward_adapter_parser.set_defaults(func=cmd_b_route_reward_adapter_verify)
 
     # run-ci-basic
     p_ci = sub.add_parser(
@@ -1767,6 +1784,10 @@ def main(argv: list[str] | None = None) -> int:
         sys.dont_write_bytecode = True
         from verify_b_route_reward_core_commands import main as reward_core_verify_main
         return reward_core_verify_main(arguments[1:])
+    if arguments and arguments[0] == "b-route-reward-adapter-verify":
+        sys.dont_write_bytecode = True
+        from verify_b_route_reward_thin_adapter import main as reward_adapter_verify_main
+        return reward_adapter_verify_main(arguments[1:])
     parser = build_parser()
     args = parser.parse_args(arguments)
     func = getattr(args, "func", None)

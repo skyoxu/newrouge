@@ -1751,3 +1751,39 @@ def build_b_route_reward_core_verify_cmd(args) -> list[str]:
             raise ValueError("b-route-reward-core-verify optional --report must be a nonempty string")
         cmd += ["--report", str(report)]
     return cmd
+
+
+REWARD_ADAPTER_VERIFY_FORBIDDEN_FLAGS = REWARD_CORE_VERIFY_FORBIDDEN_FLAGS
+
+
+def build_b_route_reward_adapter_verify_cmd(args) -> list[str]:
+    for flag in REWARD_ADAPTER_VERIFY_FORBIDDEN_FLAGS:
+        if getattr(args, flag, False):
+            raise ValueError("b-route-reward-adapter-verify is strictly read-only and forbids mutation/switch/draft flags")
+    cmd = [
+        sys.executable,
+        "-B",
+        str(Path(__file__).resolve().with_name("verify_b_route_reward_thin_adapter.py")),
+    ]
+    root = getattr(args, "root", ".")
+    if root is None or type(root) is bool or not str(root).strip():
+        raise ValueError("b-route-reward-adapter-verify requires nonempty --root")
+    cmd += ["--root", str(root)]
+    for attr_name, flag_name in (
+        ("plan_id", "--plan-id"),
+        ("gdunit_report", "--gdunit-report"),
+        ("chapter7_report", "--chapter7-report"),
+    ):
+        val = getattr(args, attr_name, None)
+        if val is not None:
+            if type(val) is bool or not str(val).strip():
+                raise ValueError(f"b-route-reward-adapter-verify optional {flag_name} must be a nonempty string")
+            cmd += [flag_name, str(val)]
+    if getattr(args, "skip_contract_probes", False):
+        cmd.append("--skip-contract-probes")
+    report = getattr(args, "report", None)
+    if report is not None:
+        if type(report) is bool or not str(report).strip():
+            raise ValueError("b-route-reward-adapter-verify optional --report must be a nonempty string")
+        cmd += ["--report", str(report)]
+    return cmd
