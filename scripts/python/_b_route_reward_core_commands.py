@@ -415,7 +415,14 @@ def _verify_ac1_origin_bcl_and_stage4_types(
         isinstance(pol_doc, dict)
         and pol_doc.get("schema_version") == "newrouge.b-route-policy.v1"
         and isinstance(pol_doc.get("switch_boundary"), dict)
-        and pol_doc["switch_boundary"].get("default_route") == "A"
+        and (
+            pol_doc["switch_boundary"].get("default_route") == "A"
+            or (
+                pol_doc["switch_boundary"].get("default_route") == "B"
+                and type(pol_doc.get("policy_revision")) is int
+                and pol_doc["policy_revision"] >= 2
+            )
+        )
     )
     origin_ok = (
         in_master

@@ -35,7 +35,7 @@ class RuntimeCITests(unittest.TestCase):
                      'adoption_projection', 'adoption_r10_capture', 'adoption_r10_reader',
                      'adoption_r19_reader', 'adoption_review', 'operation_leases',
                      'operation_scope', 'public_context', 'qualified_public_context', 'task_preview',
-                     'task_compilation', 'task_resolver', 'chapter4_binding', 'input_set', 'stage5_obligations', 'chapter5_readiness', 'chapter6_gate', 'chapter6_recovery', 'defect_routing', 'chapter7_slice', 'entrypoint_parity', 'impact_closure', 'verification_scope', 'scope_runner', 'evidence_reuse', 'completion_verdict', 'knowledge_projection', 'planning_page', 'observability', 'consumer_alignment', 'e2e_fault_matrix', 'reward_scope_inventory', 'reward_no_task_adoption', 'reward_incremental_binding', 'reward_core_commands', 'reward_thin_adapter', 'reward_continue_recovery', 'reward_dual_path_evidence'):
+                     'task_compilation', 'task_resolver', 'chapter4_binding', 'input_set', 'stage5_obligations', 'chapter5_readiness', 'chapter6_gate', 'chapter6_recovery', 'defect_routing', 'chapter7_slice', 'entrypoint_parity', 'impact_closure', 'verification_scope', 'scope_runner', 'evidence_reuse', 'completion_verdict', 'knowledge_projection', 'planning_page', 'observability', 'consumer_alignment', 'e2e_fault_matrix', 'reward_scope_inventory', 'reward_no_task_adoption', 'reward_incremental_binding', 'reward_core_commands', 'reward_thin_adapter', 'reward_continue_recovery', 'reward_dual_path_evidence', 'default_switch'):
             selector = 'scripts.python.tests.test_b_route_' + name
             self.assertEqual(1, selected.count(selector))
             self.assertFalse(any(value.startswith(selector + '.') for value in selected))
@@ -262,10 +262,13 @@ class RuntimeCITests(unittest.TestCase):
         self.assertIn("b-route-reward-continue-verify --root . --report 'logs/ci/b-route-deterministic/reward-continue-verify.json'", workflow)
         self.assertIn("- name: Verify Story 5.7 Reward Windows real-input dual-path evidence", workflow)
         self.assertIn("b-route-reward-dual-path-verify --root . --report 'logs/ci/b-route-deterministic/reward-dual-path-verify.json'", workflow)
+        self.assertIn("- name: Verify Story 5.8 governed default-B policy switch", workflow)
+        self.assertIn("b-route-default-switch-verify --root . --report 'logs/ci/b-route-deterministic/default-switch-verify.json'", workflow)
         selectors_block = workflow.split('$selectors = @(', 1)[1].split(')', 1)[0]
         self.assertIn("'scripts.python.tests.test_b_route_reward_thin_adapter'", selectors_block)
         self.assertIn("'scripts.python.tests.test_b_route_reward_continue_recovery'", selectors_block)
         self.assertIn("'scripts.python.tests.test_b_route_reward_dual_path_evidence'", selectors_block)
+        self.assertIn("'scripts.python.tests.test_b_route_default_switch'", selectors_block)
         path_block = workflow.split('    paths:\n', 1)[1].split('  workflow_dispatch:', 1)[0]
         patterns = [line.strip()[3:-1] for line in path_block.splitlines()
             if line.strip().startswith("- '") and line.strip().endswith("'")]
@@ -332,6 +335,8 @@ class RuntimeCITests(unittest.TestCase):
             'scripts/python/verify_b_route_reward_continue_recovery.py',
             'scripts/python/_b_route_reward_dual_path_evidence.py',
             'scripts/python/verify_b_route_reward_dual_path_evidence.py',
+            'scripts/python/_b_route_default_switch.py',
+            'scripts/python/verify_b_route_default_switch.py',
             'scripts/python/project_health_planning.js',
             'scripts/python/project_health_topology.js',
             'scripts/python/project_health_topology.html',
@@ -395,6 +400,7 @@ class RuntimeCITests(unittest.TestCase):
             'docs/workflows/b-route-reward-thin-adapter.md',
             'docs/workflows/b-route-reward-continue-recovery.md',
             'docs/workflows/b-route-reward-dual-path-evidence.md',
+            'docs/workflows/b-route-default-switch.md',
             'docs/workflows/b-route-reward-source-set.json',
             'docs/workflows/stable-public-entrypoints.md',
             'docs/workflows/script-entrypoints-index.md',
@@ -406,6 +412,8 @@ class RuntimeCITests(unittest.TestCase):
             'docs/planning/b-route/task-origins.v1.json',
             'docs/planning/b-route/reward-scope-baseline.v1.json',
             'docs/planning/b-route/reward-dual-path-evidence.v1.json',
+            'docs/planning/b-route/default-switch-record.v1.json',
+            'docs/planning/b-route/schemas/policy-switch-operation.schema.json',
             '.taskmaster/tasks/tasks.json',
             'docs/testing/mvg/m1-full.json',
             'docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md',
@@ -440,6 +448,7 @@ class RuntimeCITests(unittest.TestCase):
             'scripts/python/tests/test_b_route_reward_thin_adapter.py',
             'scripts/python/tests/test_b_route_reward_continue_recovery.py',
             'scripts/python/tests/test_b_route_reward_dual_path_evidence.py',
+            'scripts/python/tests/test_b_route_default_switch.py',
             '.agents/skills/workflow-chapter3-task-triplet-baseline/SKILL.md',
             '.agents/skills/maintain-knowledge-base/SKILL.md',
             'docs/adr/ADR-0040-b-route-stages-authority-and-activation.md',

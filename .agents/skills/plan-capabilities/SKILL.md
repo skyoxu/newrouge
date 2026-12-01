@@ -110,19 +110,8 @@ If a candidate or reviewer finds a missing/conflicting Requirement, record the s
 
 审阅明确候选时使用 `py -3 -B scripts/python/dev_cli.py b-route-preflight --root <root> --epics <epics> --protection-input <input> --candidate <carrier> --intents <intents> --run-id <fresh-id>`，合同及 Windows 八组实际 CLI 样本见[owner 说明](../../../docs/workflows/b-route-migration-preflight.md)。仅全新 logs；无模型、apply、Task 写入或默认 B 启用。外部 source／review locator 及 digest 可核验，不自报语义批准。旧 pending 原样保留并定位原 Capability apply；原 `--resume-evidence`、completed-only MVG recovery 和 apply journal 边界不变。此预检不改变本 Skill 的现行后置 Chapter 5 正式规划要求。
 
-## Explicit formal B planning context boundary (existing A lane remains default until Epic 5)
+## B 路线无 Task 正式规划上下文边界（Epic 5 Story 5.8 已切新增需求默认走 B，冻结存量 A 有界保留）
 
-The existing A workflow above remains default until Epic 5 (`default_b_enabled=false`). For explicit B-route
-task-free 3B planning input, pass `--input-stage 3b` to `plan_capabilities.py` / `dev_cli.py plan-capabilities`
-(distinct from Stage 3C triplet compilation and Chapter 4–7 implementation). For explicit B-route
-operation inspection or published plan/revision context, use
-`py -3 scripts/python/dev_cli.py b-route-adoption --stage inspect|read --operation-id <original-id> --context`.
-See [adoption owner](../../../docs/workflows/b-route-adoption.md) and
-[native planning/status](../../../docs/workflows/b-route-native-planning-status.md).
-Formal no-Task 3B depends on its original qualified source/native/review owners;
-this link does not require inventing a Task, authorize a model call, or activate
-B by default. Completed-unit reuse/epoch/reopen is unsupported through this context observation entrypoint.
-Journal recovery (`apply-journal.json` / `public-sync-journal`) stays strictly separate from model resume (`--resume-evidence`);
-`workspace_preview`/`attempt`/`stable` snapshots never advance `knowledge/indexes/current.json`, `last-known-good.json`, or `refs/heads/main`;
-and a published prefix or Task-local readiness never establishes Flow completion, cumulative `full-MVG` milestone completion, or runtime acceptance (`runtime_verified=false`). Keep original IDs/resume_ref and blocked
-reasons; do not replace missing proof with a Knowledge summary or a fresh run.
+Epic 5 Story 5.8 已通过 `OP-b-route-default-switch-58`（`docs/workflows/b-route-default-switch.md`）将新增需求默认入口切为 `B`（`policy.v1.json` `policy_revision: 2`、`default_route: "B"`、`a_write_allowed: true`、`a_write_compatibility_retired=false`），存量冻结 A 仍在有界操作内保留。新增需求的无 Task 3B 规划输入请传入 `--input-stage 3b` 至 `plan_capabilities.py` / `dev_cli.py plan-capabilities`（严格区分于 Stage 3C 三联编译与 Chapter 4–7 实施）；查询或复验已发布 B 路线规划上下文使用 `py -3 scripts/python/dev_cli.py b-route-adoption --stage inspect|read --operation-id <original-id> --context`，详见 [adoption owner](../../../docs/workflows/b-route-adoption.md) 与 [native planning/status](../../../docs/workflows/b-route-native-planning-status.md)。
+无 Task 3B 采纳依赖原始合资格来源/原生/审阅 owner，不要求先造 Task、不授权额外模型调用、也不通过本观测入口支持已完成单元复用/epoch/reopen。
+journal 恢复（`apply-journal.json` / `public-sync-journal`）严格区分于模型 resume（`--resume-evidence`）；`workspace_preview`/`attempt`/`stable` 快照绝不推进 `knowledge/indexes/current.json`、`last-known-good.json` 或 `refs/heads/main`；已发布前缀或 Task 局部 readiness 绝不等同于 Flow 完成、累计 `full-MVG` 里程碑完成或运行时验收（`runtime_verified=false`）。保留原始 ID/`resume_ref` 与阻断原因，不得用 Knowledge 摘要或新 run 替代缺失证据。

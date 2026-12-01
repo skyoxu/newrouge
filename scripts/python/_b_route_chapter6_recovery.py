@@ -1860,9 +1860,11 @@ def _blocked_recovery_result(
     diagnostics: list[dict[str, Any]],
     started: float,
     durable_signals: dict[str, Any] | None = None,
+    route_required: str | None = None,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     elapsed = round(max(0.0, time.monotonic() - started), 6)
+    resolved_route_required = route_required if route_required is not None else ("B" if route == "B" else None)
     payload: dict[str, Any] = {
         "schema_version": SCHEMA,
         "ok": False,
@@ -1872,6 +1874,7 @@ def _blocked_recovery_result(
         "consumer": consumer,
         "recommendation_only": bool(recommendation_only),
         "route": route,
+        "route_required": resolved_route_required,
         "legacy_a_passthrough": False,
         "reason_code": reason_code,
         "reason": reason,
@@ -2135,6 +2138,7 @@ def evaluate_chapter6_recovery(
                     diagnostics=diags,
                     started=started,
                     durable_signals=durable_signals,
+                    route_required=gate_a.get("route_required"),
                     extra={"gate_result": gate_a},
                 )
         elapsed = round(max(0.0, time.monotonic() - started), 6)
@@ -2194,6 +2198,7 @@ def evaluate_chapter6_recovery(
             diagnostics=diags,
             started=started,
             durable_signals=durable_signals,
+            route_required=gate_res.get("route_required"),
             extra={
                 "input_set_digest": gate_res.get("input_set_digest"),
                 "applicable_set_digest": gate_res.get("applicable_set_digest"),
@@ -2221,6 +2226,7 @@ def evaluate_chapter6_recovery(
             diagnostics=diags,
             started=started,
             durable_signals=durable_signals,
+            route_required=gate_res.get("route_required"),
             extra={
                 "input_set_digest": gate_res.get("input_set_digest"),
                 "applicable_set_digest": gate_res.get("applicable_set_digest"),
@@ -2253,6 +2259,7 @@ def evaluate_chapter6_recovery(
             diagnostics=diags,
             started=started,
             durable_signals=durable_signals,
+            route_required=gate_res.get("route_required"),
             extra={
                 "input_set_digest": gate_res.get("input_set_digest"),
                 "applicable_set_digest": gate_res.get("applicable_set_digest"),
@@ -2357,6 +2364,7 @@ def evaluate_chapter6_recovery(
             diagnostics=[diag],
             started=started,
             durable_signals=durable_signals,
+            route_required=gate_res.get("route_required"),
             extra={
                 "input_set_digest": gate_res.get("input_set_digest"),
                 "applicable_set_digest": gate_res.get("applicable_set_digest"),

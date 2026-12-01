@@ -508,13 +508,17 @@ class ConsumerAlignmentTests(unittest.TestCase):
         pre = report["pre_switch_coverage_report"]
         self.assertTrue(pre["epic4_alignment_ready"])
         self.assertTrue(pre["generic_b_route_ready_without_reward_hacks"])
-        self.assertTrue(pre["switch_blocked"])
-        self.assertFalse(pre["default_b_enabled"])
+        # Post-Story 5.8 governed default-B switch: default_b_enabled=True, switch_blocked=False,
+        # while legacy A write compatibility remains active (a_exit_blocked=True, a_write_compatibility_retired=False).
+        self.assertFalse(pre["switch_blocked"])
+        self.assertTrue(pre["a_exit_blocked"])
+        self.assertTrue(pre["default_b_enabled"])
+        self.assertTrue(report["default_b_enabled"])
         self.assertFalse(pre["a_write_compatibility_retired"])
         self.assertFalse(pre["second_state_machine_created"])
         self.assertFalse(report["runtime_verified"])
         self.assertFalse(report["implicit_global_refresh_performed"])
-        self.assertEqual(pre["epic5_remaining_gates"], list(alignment.EPIC5_REMAINING_GATES))
+        self.assertEqual(pre["epic5_remaining_gates"], ["independent_a_exit_gate_and_revocation"])
 
         sample = pre["evidence_locators"][0]
         actual_sha = "sha256:" + hashlib.sha256((REPO_ROOT / sample["module_path"]).read_bytes()).hexdigest()

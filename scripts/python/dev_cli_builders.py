@@ -1875,3 +1875,84 @@ def build_verify_b_route_reward_dual_path_evidence_cmd(args) -> list[str]:
 
 
 build_b_route_reward_dual_path_verify_cmd = build_verify_b_route_reward_dual_path_evidence_cmd
+
+
+DEFAULT_SWITCH_VERIFY_FORBIDDEN_FLAGS = (
+    *REWARD_DUAL_PATH_VERIFY_FORBIDDEN_FLAGS,
+    "apply",
+    "write",
+    "commit",
+    "publish",
+    "mutate_tasks",
+    "retire_a",
+    "write_tasks",
+    "refresh_knowledge",
+    "set_status",
+    "create_tasks",
+    "create_readiness",
+    "draft",
+    "allow_unready",
+)
+
+
+def build_verify_b_route_default_switch_cmd(args) -> list[str]:
+    for flag in DEFAULT_SWITCH_VERIFY_FORBIDDEN_FLAGS:
+        if getattr(args, flag, False):
+            raise ValueError("b-route-default-switch-verify is strictly read-only and forbids mutation/switch/retire/draft/skip flags")
+    for attr_name in vars(args):
+        if attr_name.startswith("skip_"):
+            raise ValueError(f"b-route-default-switch-verify is strictly read-only and forbids skip flag: {attr_name}")
+    cmd = [
+        sys.executable,
+        "-B",
+        str(Path(__file__).resolve().with_name("verify_b_route_default_switch.py")),
+    ]
+    root = getattr(args, "root", ".")
+    if root is None or type(root) is bool or not str(root).strip():
+        raise ValueError("b-route-default-switch-verify requires nonempty --root")
+    cmd += ["--root", str(root)]
+    for attr_name, flag_name in (("record", "--record"), ("report", "--report")):
+        val = getattr(args, attr_name, None)
+        if val is not None:
+            if type(val) is bool or not str(val).strip():
+                raise ValueError(f"b-route-default-switch-verify optional {flag_name} must be a nonempty string")
+            cmd += [flag_name, str(val)]
+    return cmd
+
+
+build_b_route_default_switch_verify_cmd = build_verify_b_route_default_switch_cmd
+
+
+def build_b_route_default_switch_cmd(args) -> list[str]:
+    for flag in ("retire_a", "mutate_tasks", "write_tasks", "refresh_knowledge", "set_status", "create_tasks", "create_readiness", "draft", "allow_unready"):
+        if getattr(args, flag, False):
+            raise ValueError(f"b-route-default-switch forbids flag: {flag}")
+    for attr_name in vars(args):
+        if attr_name.startswith("skip_"):
+            raise ValueError(f"b-route-default-switch forbids skip flag: {attr_name}")
+    cmd = [
+        sys.executable,
+        "-B",
+        str(Path(__file__).resolve().with_name("verify_b_route_default_switch.py")),
+        "--command-mode",
+        "switch",
+    ]
+    root = getattr(args, "root", ".")
+    if root is None or type(root) is bool or not str(root).strip():
+        raise ValueError("b-route-default-switch requires nonempty --root")
+    cmd += ["--root", str(root)]
+    stage = getattr(args, "stage", "inspect")
+    if stage not in ("inspect", "rehearsal", "switch", "apply"):
+        raise ValueError("b-route-default-switch --stage must be inspect, rehearsal, switch, or apply")
+    cmd += ["--stage", str(stage)]
+    for attr_name, flag_name in (
+        ("operation_id", "--operation-id"),
+        ("rehearsal_log", "--rehearsal-log"),
+        ("report", "--report"),
+    ):
+        val = getattr(args, attr_name, None)
+        if val is not None:
+            if type(val) is bool or not str(val).strip():
+                raise ValueError(f"b-route-default-switch optional {flag_name} must be a nonempty string")
+            cmd += [flag_name, str(val)]
+    return cmd

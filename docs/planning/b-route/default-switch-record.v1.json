@@ -1,0 +1,62 @@
+{
+  "schema_version": "newrouge.b-route-default-switch-record.v1",
+  "story_key": "5-8-在证据齐备后切换新增需求默认入口为b",
+  "operation_id": "OP-b-route-default-switch-58",
+  "target_scope": "policy:default",
+  "contract_version": "newrouge.b-route-policy.v1",
+  "policy": {
+    "path": "docs/planning/b-route/policy.v1.json",
+    "policy_id": "newrouge-b-route-policy",
+    "policy_revision": 2,
+    "default_route": "B",
+    "a_write_allowed": true,
+    "allowed_a_operations": [
+      "resume-task",
+      "chapter6-route",
+      "run-single-task-chapter6"
+    ],
+    "raw_digest": "sha256:749a0bec9bbfc97b2140d97ced353fe7608823fcdd2c9b137a8d8fa593c4b26b",
+    "canonical_digest": "sha256:b002a2f4a5596bfa65b88bcd95cad90e28c7971cec13c02f0326d2f7ad78cd1d"
+  },
+  "commit_receipt": {
+    "path": "docs/planning/b-route/commits/OP-b-route-default-switch-58.json",
+    "operation_id": "OP-b-route-default-switch-58",
+    "raw_digest": "sha256:dd9569ff71c411adbb37cf834a57f2943a60e7e30bb414fb0b382d2af15ad526"
+  },
+  "catalog": {
+    "path": "docs/planning/b-route/catalog.v1.json",
+    "revision": 7,
+    "raw_digest": "sha256:05debc1d5f11776207ffa9252bfca1214260a4bb905f656d9e44b0c078f99cec"
+  },
+  "origins": {
+    "path": "docs/planning/b-route/task-origins.v1.json",
+    "revision": 6,
+    "raw_digest": "sha256:df737b237e0ca6bc63faeb4226111fd1a36900898b0f69c8b809e33ce51a5984",
+    "preserved_b_task_ids": [
+      134,
+      135
+    ]
+  },
+  "prerequisites": {
+    "story_4_9_consumer_alignment_verified": true,
+    "story_4_10_windows_fault_recovery_verified": true,
+    "story_5_7_reward_dual_path_evidence_path": "docs/planning/b-route/reward-dual-path-evidence.v1.json",
+    "story_5_7_reward_dual_path_evidence_digest": "sha256:a13a3211af4526f5483434fbafe4d449c13c7ebce20dedcd3fbfabc83e4258f4"
+  },
+  "rehearsal": {
+    "rehearsal_binding_digest": "sha256:739164af9e5fc49d62d32fdbc001cde87ff6db4d015e8554821874cd908d2f08",
+    "rehearsal_log_path": "logs/ci/2026-12-01/story-5-8/rehearsal-receipt.json",
+    "rehearsal_log_raw_digest": "sha256:5ea5bd181864187f81d02819e921549e53c1827fa36c60939b43e7cce4bc68e5",
+    "isolated_compensation_verified": true,
+    "live_pointers_mutated_during_rehearsal": false
+  },
+  "invariants": {
+    "default_b_enabled": true,
+    "a_write_compatibility_retired": false,
+    "runtime_verified": false,
+    "whole_game_accepted": false,
+    "publish_pointer_mutated": false,
+    "second_state_machine_created": false,
+    "independent_a_exit_gate_remaining": true
+  }
+}

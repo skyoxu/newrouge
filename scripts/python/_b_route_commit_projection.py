@@ -68,6 +68,7 @@ def _head_selections(current_catalog, receipt, *, frozen=None):
         _require(len(replacements[field]) == len(refs),
                  'one target revision per family and identity', field)
     compensation = frozen is not None and frozen.get('producer') == 'compensation'
+    policy_switch = frozen is not None and frozen.get('producer') == 'policy_switch'
     task_comp = frozen is not None and frozen.get('producer') in ('task_compilation', 'chapter4_binding', 'stage5_obligations')
     shared_container_scopes = set()
     if task_comp:
@@ -82,6 +83,9 @@ def _head_selections(current_catalog, receipt, *, frozen=None):
     heads = []
     for scope in receipt['scopes']:
         previous = before.get(scope)
+        if policy_switch:
+            heads.append({'scope_id': scope, 'plan_refs': [], 'binding_refs': []})
+            continue
         if task_comp:
             if scope in shared_container_scopes:
                 heads.append({'scope_id': scope, 'plan_refs': [], 'binding_refs': []})

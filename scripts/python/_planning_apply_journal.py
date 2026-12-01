@@ -121,9 +121,34 @@ CHAPTER4_BINDING_SCHEMA = "newrouge.b-route-chapter4-binding-operation.v1"
 CHAPTER4_BINDING_REQUEST = "newrouge.b-route-chapter4-binding-request.v1"
 STAGE5_OBLIGATIONS_SCHEMA = "newrouge.b-route-stage5-obligations-operation.v1"
 STAGE5_OBLIGATIONS_REQUEST = "newrouge.b-route-stage5-obligations-request.v1"
+POLICY_SWITCH_SCHEMA = "newrouge.b-route-policy-switch-operation.v1"
+POLICY_SWITCH_REQUEST = "newrouge.b-route-policy-switch-request.v1"
+EXTRA_OPERATION_SCHEMAS = ("policy-switch-operation",)
 PENDING_SCHEMA = "newrouge.b-route-adoption-pending.v1"
 OPERATION_STORE = "logs/ci/b-route-operations"
 _VALIDATED_OP_BY_DIGEST: dict[str, dict] = {}
+
+
+def operation_validator(schema_id, directory=None):
+    import _b_route_codec as codec
+    import _b_route_schema_resources as schemas
+    base_dir = Path(directory or schemas.DIRECTORY)
+    contents = schemas.resources(base_dir, auxiliary=True)
+    for extra_name in EXTRA_OPERATION_SCHEMAS:
+        extra_path = base_dir / (extra_name + ".schema.json")
+        if extra_path.is_file():
+            try:
+                contents = contents + ((extra_name, extra_path.read_bytes()),)
+            except OSError as error:
+                schemas.fail(codec.ReasonCode.SCHEMA_RESOURCE_ERROR, "local offline schema resources", str(error))
+        elif schema_id == POLICY_SWITCH_SCHEMA and extra_name == "policy-switch-operation":
+            schemas.fail(codec.ReasonCode.SCHEMA_RESOURCE_ERROR, "local offline schema resources", str(extra_path))
+    try:
+        import jsonschema  # noqa: F401
+        import referencing  # noqa: F401
+    except ImportError:
+        schemas.fail(codec.ReasonCode.DEPENDENCY_UNAVAILABLE, "jsonschema==4.26.0 and referencing==0.37.0", "dependency unavailable")
+    return schemas._validator(schema_id, contents, True)
 
 
 def _operation_fail(code, expected, actual, *, operation_id=None, resume_ref=None):
@@ -148,6 +173,8 @@ def _operation_schema(value, definition=None, *, schema_id=None):
             schema_id = CHAPTER4_BINDING_SCHEMA
         elif version in (STAGE5_OBLIGATIONS_SCHEMA, STAGE5_OBLIGATIONS_REQUEST):
             schema_id = STAGE5_OBLIGATIONS_SCHEMA
+        elif version in (POLICY_SWITCH_SCHEMA, POLICY_SWITCH_REQUEST):
+            schema_id = POLICY_SWITCH_SCHEMA
         elif (definition == 'Target' and type(value) is dict
               and value.get('verification_mode') == 'task_definition_projection'
               and 'before_projection_digest' in value):
@@ -156,7 +183,7 @@ def _operation_schema(value, definition=None, *, schema_id=None):
             schema_id = ADOPTION_V2_SCHEMA
         else:
             schema_id = OPERATION_SCHEMA  # Its strict schema rejects unknown versions.
-    validator = schemas.validator(schema_id, auxiliary=True)
+    validator = operation_validator(schema_id)
     if definition is not None:
         validator = validator.evolve(schema={"$ref": schema_id + "#/$defs/" + definition})
     error = next(validator.iter_errors(value), None)
@@ -184,10 +211,17 @@ def _operation_no_reparse(path):
 def _operation_path(root, reference):
     """Validate even absent targets without following an existing reparse point."""
     import _b_route_codec as codec
+    import _b_route_commit as commit
+    pc = commit._PASS_CACHE.get()
+    base = Path(root).absolute()
+    if pc is not None and type(reference) is str:
+        op_cache = pc.setdefault('op_path', {})
+        ckey = (base, reference)
+        if ckey in op_cache:
+            return op_cache[ckey]
     codec.validate_reference_path(reference)
     if any(part in ("", ".", "..") for part in reference.split("/")):
         _operation_fail(codec.ReasonCode.UNSAFE_PATH, "unambiguous relative POSIX path", reference)
-    base = Path(root).absolute()
     for path in reversed((base, *base.parents)):
         _operation_no_reparse(path)
     if not base.is_dir():
@@ -198,6 +232,8 @@ def _operation_path(root, reference):
         _operation_no_reparse(result)
     if not result.resolve().is_relative_to(base.resolve()):
         _operation_fail(codec.ReasonCode.UNSAFE_PATH, "contained operation path", reference)
+    if pc is not None and type(reference) is str:
+        pc.setdefault('op_path', {})[(base, reference)] = result
     return result
 
 
@@ -266,6 +302,7 @@ def _operation_validate(root, value):
                        TASK_COMPILATION_SCHEMA if request['schema_version'] == TASK_COMPILATION_REQUEST else
                        CHAPTER4_BINDING_SCHEMA if request['schema_version'] == CHAPTER4_BINDING_REQUEST else
                        STAGE5_OBLIGATIONS_SCHEMA if request['schema_version'] == STAGE5_OBLIGATIONS_REQUEST else
+                       POLICY_SWITCH_SCHEMA if request['schema_version'] == POLICY_SWITCH_REQUEST else
                        ADOPTION_V2_SCHEMA if request['schema_version'] == ADOPTION_V2_REQUEST else OPERATION_SCHEMA)
     if value['schema_version'] != expected_schema:
         _operation_fail(codec.ReasonCode.SCHEMA_MISMATCH, 'same request/envelope version', value['schema_version'])
@@ -308,6 +345,16 @@ def _operation_validate(root, value):
         references = []
         for entry in frozen['binding_meta']['public_sync_entries']:
             _operation_path(root, entry['path'])
+    elif request['schema_version'] == POLICY_SWITCH_REQUEST:
+        if value['schema_version'] != POLICY_SWITCH_SCHEMA or frozen['producer'] != 'policy_switch':
+            _operation_fail(codec.ReasonCode.CONFLICT, 'exact policy switch producer dispatch', value['schema_version'])
+        references = []
+        prereq_ev = request['prerequisites'].get('reward_dual_path_evidence_path')
+        if prereq_ev is not None:
+            _operation_path(root, prereq_ev)
+        reh_ref = request['prerequisites'].get('rehearsal_receipt_ref')
+        if reh_ref is not None:
+            _operation_path(root, reh_ref)
     else:
         if value['schema_version'] not in (OPERATION_SCHEMA, ADOPTION_V2_SCHEMA):
             _operation_fail(codec.ReasonCode.CONFLICT, 'exact adoption producer dispatch', value['schema_version'])
@@ -362,6 +409,14 @@ def _recheck_operation_paths(root, value):
         references = []
         for entry in frozen['binding_meta']['public_sync_entries']:
             _operation_no_reparse(_operation_path(root, entry['path']))
+    elif request['schema_version'] == POLICY_SWITCH_REQUEST:
+        references = []
+        prereq_ev = request['prerequisites'].get('reward_dual_path_evidence_path')
+        if prereq_ev is not None:
+            _operation_no_reparse(_operation_path(root, prereq_ev))
+        reh_ref = request['prerequisites'].get('rehearsal_receipt_ref')
+        if reh_ref is not None:
+            _operation_no_reparse(_operation_path(root, reh_ref))
     else:
         material = request['material']
         references = [request['review_ref'], *([request['host_review_ref']] if 'host_review_ref' in request else []),
@@ -388,7 +443,7 @@ def _operation_index_row(value):
 
 
 
-def operation_inventory(root):
+def operation_inventory(root, *, _skip_local_commit=False):
     """Read the complete store/index pair; never repair an orphan or missing index."""
     import re
     import stat
@@ -443,7 +498,7 @@ def operation_inventory(root):
                 if _operation_key(value["operation_id"]) != child.name:
                     _operation_fail(codec.ReasonCode.CONFLICT, "directory bound to original operation ID", child.name)
                 values.append(value)
-                if names & {'commit.json', 'commit.pending.json'}:
+                if not _skip_local_commit and (names & {'commit.json', 'commit.pending.json'}):
                     import _b_route_commit as commit
                     commit.validate_local(root, value)
                 if names & {'public-sync-journal.json', 'public-sync.pending.json'}:
@@ -523,6 +578,7 @@ def draft_operation(root, *, request_raw, frozen, state='prepared'):
                TASK_COMPILATION_SCHEMA if request['schema_version'] == TASK_COMPILATION_REQUEST else
                CHAPTER4_BINDING_SCHEMA if request['schema_version'] == CHAPTER4_BINDING_REQUEST else
                STAGE5_OBLIGATIONS_SCHEMA if request['schema_version'] == STAGE5_OBLIGATIONS_REQUEST else
+               POLICY_SWITCH_SCHEMA if request['schema_version'] == POLICY_SWITCH_REQUEST else
                ADOPTION_V2_SCHEMA if request['schema_version'] == ADOPTION_V2_REQUEST else OPERATION_SCHEMA)
     value = {'schema_version': version, 'codec_version': codec.CODEC_VERSION,
         'operation_id': request['operation_id'], 'state': state,
@@ -555,6 +611,7 @@ def prepare_operation(root, *, operation_id, request_raw, frozen):
                TASK_COMPILATION_SCHEMA if request['schema_version'] == TASK_COMPILATION_REQUEST else
                CHAPTER4_BINDING_SCHEMA if request['schema_version'] == CHAPTER4_BINDING_REQUEST else
                STAGE5_OBLIGATIONS_SCHEMA if request['schema_version'] == STAGE5_OBLIGATIONS_REQUEST else
+               POLICY_SWITCH_SCHEMA if request['schema_version'] == POLICY_SWITCH_REQUEST else
                ADOPTION_V2_SCHEMA if request['schema_version'] == ADOPTION_V2_REQUEST else OPERATION_SCHEMA)
     value = {"schema_version": version, "codec_version": codec.CODEC_VERSION,
         "operation_id": operation_id, "state": "prepared",
@@ -676,43 +733,48 @@ def operation_state_graph(root):
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             _operation_fail(codec.ReasonCode.UNSAFE_PATH, "single plain local operation file", name, resume_ref=name)
         return codec.read_reference_bytes(root, name)
-    operations = operation_inventory(root)
-    names = {OPERATION_STORE + '/pending.json', 'docs/planning/b-route/catalog.v1.json'}
-    for row in operations:
-        op_home = _operation_ref(row['operation_id']).rsplit('/', 1)[0]
-        names.update((_operation_ref(row['operation_id']), *commit._paths(row['operation_id']),
-                      'docs/planning/b-route/commits/' + row['operation_id'] + '.json'))
-        if row['schema_version'] in (CHAPTER4_BINDING_SCHEMA, STAGE5_OBLIGATIONS_SCHEMA):
-            names.update((op_home + '/public-sync-journal.json', op_home + '/public-sync.pending.json'))
-    local_bytes = {name: _safe_local_bytes(name) for name in names}
-    intents = {row['operation_id']: commit.validate_local(root, row) for row in operations}
-    graph = {'operations': operations, 'intents': intents, 'terminals': set(), 'resolved_by': {},
-             'local_bytes': local_bytes, 'catalog_raw': local_bytes['docs/planning/b-route/catalog.v1.json']}
-    claims = {}
-    by_id = {row['operation_id']: row for row in operations}
-    for row in operations:
-        if row['schema_version'] != COMPENSATION_SCHEMA:
-            continue
-        compensation.validate_relation(row['frozen'], operations)
-        previous = row['frozen']['request']['compensates']['operation_id']
-        if previous in claims:
-            _operation_fail(codec.ReasonCode.CONFLICT, 'one compensation per original claim', previous)
-        claims[previous] = row['operation_id']
-    for origin in claims:
-        seen, current = set(), origin
-        while current in claims:
-            if current in seen:
-                _operation_fail(codec.ReasonCode.CONFLICT, 'acyclic compensation graph', origin)
-            seen.add(current)
-            current = claims[current]
-    for row in operations:
-        if commit.terminal_valid(root, row, intents[row['operation_id']], graph=graph):
-            graph['terminals'].add(row['operation_id'])
-    for previous, successor in claims.items():
-        if successor in graph['terminals']:
-            compensation.prove_resolution(root, by_id[successor], by_id[previous], graph)
-            graph['resolved_by'][previous] = successor
-    for name, expected in local_bytes.items():
-        if _safe_local_bytes(name) != expected:
-            _operation_fail(codec.ReasonCode.INPUT_STALE, 'same complete local operation/intent/publication graph', name)
+    with commit.pass_cache_scope():
+        operations = operation_inventory(root, _skip_local_commit=True)
+        names = {OPERATION_STORE + '/pending.json', 'docs/planning/b-route/catalog.v1.json'}
+        for row in operations:
+            op_home = _operation_ref(row['operation_id']).rsplit('/', 1)[0]
+            names.update((_operation_ref(row['operation_id']), *commit._paths(row['operation_id']),
+                          'docs/planning/b-route/commits/' + row['operation_id'] + '.json'))
+            if row['schema_version'] in (CHAPTER4_BINDING_SCHEMA, STAGE5_OBLIGATIONS_SCHEMA):
+                names.update((op_home + '/public-sync-journal.json', op_home + '/public-sync.pending.json'))
+        local_bytes = {name: _safe_local_bytes(name) for name in names}
+        intents = {row['operation_id']: commit.validate_local(root, row) for row in operations}
+        graph = {'operations': operations, 'intents': intents, 'terminals': set(), 'resolved_by': {},
+                 'local_bytes': local_bytes, 'catalog_raw': local_bytes['docs/planning/b-route/catalog.v1.json']}
+        claims = {}
+        by_id = {row['operation_id']: row for row in operations}
+        for row in operations:
+            if row['schema_version'] != COMPENSATION_SCHEMA:
+                continue
+            compensation.validate_relation(row['frozen'], operations)
+            previous = row['frozen']['request']['compensates']['operation_id']
+            if previous in claims:
+                _operation_fail(codec.ReasonCode.CONFLICT, 'one compensation per original claim', previous)
+            claims[previous] = row['operation_id']
+        for origin in claims:
+            seen, current = set(), origin
+            while current in claims:
+                if current in seen:
+                    _operation_fail(codec.ReasonCode.CONFLICT, 'acyclic compensation graph', origin)
+                seen.add(current)
+                current = claims[current]
+        for row in operations:
+            if commit.terminal_valid(root, row, intents[row['operation_id']], graph=graph):
+                graph['terminals'].add(row['operation_id'])
+        for previous, successor in claims.items():
+            if successor in graph['terminals']:
+                compensation.prove_resolution(root, by_id[successor], by_id[previous], graph)
+                graph['resolved_by'][previous] = successor
+    bypass_token = commit._PASS_CACHE.set(None)
+    try:
+        for name, expected in local_bytes.items():
+            if _safe_local_bytes(name) != expected:
+                _operation_fail(codec.ReasonCode.INPUT_STALE, 'same complete local operation/intent/publication graph', name)
+    finally:
+        commit._PASS_CACHE.reset(bypass_token)
     return graph

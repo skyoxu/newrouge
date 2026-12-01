@@ -29,7 +29,7 @@ Context Reset 后先读取本文件，再按当前任务范围选择首要入口
 | 任务范围 | 首要入口 | 按需补充 |
 | --- | --- | --- |
 | 项目身份/状态 | `README.md` | 当前任务三联或用户明确指定的状态文件 |
-| B 路线阶段／权威／迁移治理 | [ADR-0040（Accepted，未启用）](docs/adr/ADR-0040-b-route-stages-authority-and-activation.md) | 治理定义已采纳；实现及启用待后续交付，现行 A 命令仍有效 |
+| B 路线阶段／权威／迁移治理 | [ADR-0040（Accepted；Story 5.8 已切新增默认 B，A 写兼容有界保留）](docs/adr/ADR-0040-b-route-stages-authority-and-activation.md) | Story 5.8 经 `OP-b-route-default-switch-58` 将新增需求默认入口切为 `B`（`policy_revision: 2`、`a_write_allowed: true`、`a_write_compatibility_retired=false`），存量冻结 A 在有界操作内有效，A 退出留待 Story 5.9/5.10 |
 | B 路线 3A 来源记账 | [来源记账 owner 说明](docs/workflows/b-route-source-accounting.md) | `dev_cli.py b-route-sources --stage prepare\|account`；零 Task 提议与完整记账，不授予独立审计／正式采纳，现行 A 有效 |
 | B 路线 3A 独立来源审计 | [来源审计 owner 说明](docs/workflows/b-route-source-audit.md) | `dev_cli.py b-route-sources --stage audit\|verify`；完整来源两步独立审计／只读 proof 复验，不授正式采纳或默认 B 启用 |
 | B 路线只读迁移预检 | [预检 owner 说明](docs/workflows/b-route-migration-preflight.md) | `dev_cli.py b-route-preflight`；明确候选／意图／保护原身份，仅新 logs，不调用 apply 或授予启用 |
@@ -62,6 +62,7 @@ Context Reset 后先读取本文件，再按当前任务范围选择首要入口
 | B 路线原生 Reward 场景与 C# 薄适配核验 | [原生 Reward 场景与 C# 薄适配 owner 说明](docs/workflows/b-route-reward-thin-adapter.md) | `dev_cli.py b-route-reward-adapter-verify`；只读核验 Story 5.5 Task `135`（`GM-0235`）独立原生 `Reward.tscn`（固定 `raw_digest` 与人工视觉区）、`RewardSceneThinAdapter`/`RewardProductionSessionBridge` 受控委托、生产 `RewardScene.gd`/`Main.gd` 零 `*ForTest` 与可变字典回调、`inspect_scene_and_adapter_wiring` 静态接线、缺控件/错类型/`_ExitTree` fail-closed 守卫、防重提与 4 套 GdUnit4 套件，恒 `thin_adapter_scope_only=true`/`native_scene_manual_regions_preserved=true`/`runtime_verified=false`/`flow_completed=false`/`default_b_enabled=false` |
 | B 路线奖励重入与 Continue 边界恢复核验 | [奖励重入与 Continue 边界恢复 owner 说明](docs/workflows/b-route-reward-continue-recovery.md) | `dev_cli.py b-route-reward-continue-verify`；只读核验 Story 5.6 ADR-0032 两边界单槽 `reward_lock:`/`reward_settled:` Continue 恢复与重入锁单、已结算幂等路由与生产零 `*ForTest`/可变字典、`combat*` 初始态边界与原子 `.tmp` 写回、`Corrupt`/`VersionIncompatible`/`ValidationFailed` fail-closed 与双级证据分离及新增/既有 Offer/Save 测试套件，恒 `continue_boundary_scope_only=true`/`mid_combat_autosave_added=false`/`runtime_verified=false`/`flow_completed=false`/`default_b_enabled=false` |
 | B 路线奖励 Windows 真实输入双路径取证核验 | [奖励 Windows 真实输入双路径取证 owner 说明](docs/workflows/b-route-reward-dual-path-evidence.md) | `dev_cli.py b-route-reward-dual-path-verify`；只读核验 Story 5.7 真实 Windows + Godot.NET.Sdk 4.5.1 + C# 双路径实测证据（`docs/planning/b-route/reward-dual-path-evidence.v1.json` 封存摘要、无 Task 3A/3B 采纳与成熟 Flow 增量 3C/4-7 谱系、`AC-BR-01..23` 逐项审计、7 维对照矩阵含三类稳定性与六级证据且 Windows 不冒充 OS 鼠标、人工 `manual:reward-visual-and-feel-signoff` 保持 `flow_completed=false`、单奖励 Flow 不冒充累计 `full-MVG`），支持 clean-clone 与本地 `--scope-report`/`--receipt` 原始 `.trx`/`.xml` 复验，零推进发布指针 |
+| B 路线新增需求默认入口切换与补偿演练 | [新增需求默认切 B owner 说明](docs/workflows/b-route-default-switch.md) | `dev_cli.py b-route-default-switch` 与 `dev_cli.py b-route-default-switch-verify`；Story 5.8 复验 4.9/4.10/5.7 与冻结 A 边界、完成隔离切换与受控补偿演练，经共享 journal/receipt/`catalog.v1.json` 提交 `OP-b-route-default-switch-58`（`policy_revision: 2`、`default_route: "B"`、`a_write_allowed: true`），新增需求全入口默认走 B 且缺证拒绝，冻结存量 A 保持有界运行（`a_write_compatibility_retired=false`、`runtime_verified=false`、`whole_game_accepted=false`，A 退出留待 Story 5.9/5.10） |
 | Chapter 3 | `workflow.md` 第 3 章 | `.agents/skills/workflow-chapter3-task-triplet-baseline/SKILL.md`；本次 PRD/GDD/planning sources |
 | Chapter 4 | `workflow.md` 第 4 章 | `.agents/skills/workflow-chapter4-overlays-contracts-baseline/SKILL.md`；任务三联、相关 Overlay/Contract |
 | Chapter 5 | `workflow.md` 第 5 章 | `.agents/skills/workflow-chapter5-semantics-stabilization/SKILL.md`；当前 reconciliation/readiness |
@@ -78,7 +79,7 @@ Context Reset 后先读取本文件，再按当前任务范围选择首要入口
 | 显式 plan/decision 工作 | 用户或当前任务绑定的具体文件 | 该文件引用的来源；不按目录时间戳猜测 |
 | Antigravity / Gemini 专属编排规范 | [geminiuse.md](geminiuse.md) | 仅适用于 Antigravity（含 `agy` CLI）与 Gemini 会话；Codex、Claude Code 及其他智能体完全忽略该文件 |
 
-B 路线目标为 3A 来源审计 → 3B 无 Task 正式采纳 → 3C 任务承接 → 4–5 绑定／readiness → 6 单 Task → 适用 7 → Flow／累计收尾。阶段、记录权威及 A 冻结／切 B／退 A／补偿条件见上述 Accepted ADR；治理采纳、实现交付和迁移启用分别准入，不据导航或 Build spec 获批切换默认路径。Story 1.2 的纯治理纳管不豁免后续实施。
+B 路线目标为 3A 来源审计 → 3B 无 Task 正式采纳 → 3C 任务承接 → 4–5 绑定／readiness → 6 单 Task → 适用 7 → Flow／累计收尾。Story 5.8 已依据 4.9/4.10/5.7 证据与隔离演练通过 `OP-b-route-default-switch-58` 将新增需求默认入口切为 `B`（`policy.v1.json` `policy_revision: 2`、`default_route: "B"`、`a_write_allowed: true`），存量冻结 A 仍在 `allowed_a_operations` 有界边界内保留（`a_write_compatibility_retired=false`，不宣称整游戏已验收，A 最终撤权留待 Story 5.9/5.10 独立交付）。
 
 历史日志是证据而不是当前指令。被当前 Task、ADR、冻结来源、恢复对象或显式 plan/decision 引用时再展开；source 缺失且影响边界判断时 fail closed，不用摘要猜测替代。
 

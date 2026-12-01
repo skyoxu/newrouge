@@ -397,9 +397,11 @@ def _blocked_result(
     return_stage: str,
     diagnostics: list[dict[str, Any]],
     started: float,
+    route_required: str | None = None,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     elapsed = round(max(0.0, time.monotonic() - started), 6)
+    resolved_route_required = route_required if route_required is not None else ("B" if route == "B" else None)
     payload: dict[str, Any] = {
         "schema_version": SCHEMA,
         "ok": False,
@@ -409,6 +411,7 @@ def _blocked_result(
         "operation": operation,
         "consumer": consumer,
         "route": route,
+        "route_required": resolved_route_required,
         "legacy_a_passthrough": False,
         "reason_code": reason_code,
         "reason": reason,
@@ -782,6 +785,7 @@ def _evaluate_gate_core(
                 return_stage=rstage,
                 diagnostics=diags,
                 started=started,
+                route_required=origin.get("route_required"),
             ),
             None,
         )
@@ -1442,6 +1446,7 @@ def _evaluate_gate_core(
             "operation": operation,
             "consumer": consumer,
             "route": "B",
+            "route_required": "B",
             "legacy_a_passthrough": False,
             "reason_code": codec.ReasonCode.OK.value,
             "reason": "ready",

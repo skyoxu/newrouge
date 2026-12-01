@@ -321,6 +321,7 @@ PUBLIC_CONTRACT_MODULES: frozenset[str] = frozenset({
     "_b_route_reward_thin_adapter",
     "_b_route_reward_continue_recovery",
     "_b_route_reward_dual_path_evidence",
+    "_b_route_default_switch",
     "_b_route_inventory",
     "_b_route_protection",
     "_b_route_preflight",
@@ -4237,6 +4238,70 @@ def audit_b_route_consumer_alignment(
     invariants = dict(INVARIANTS)
     invariants["workflow_md_mutated"] = bool(ac3["workflow_md_mutated"])
 
+    # Inspect committed Story 5.8 governed default-B policy switch state without mutating anything.
+    governed_default_b = False
+    try:
+        pol_rel = "docs/planning/b-route/policy.v1.json"
+        cat_rel = "docs/planning/b-route/catalog.v1.json"
+        sw_commit_rel = "docs/planning/b-route/commits/OP-b-route-default-switch-58.json"
+        ok_pol, _, _ = _safe_existing_file(root_resolved, pol_rel, allow_logs=False)
+        ok_cat, _, _ = _safe_existing_file(root_resolved, cat_rel, allow_logs=False)
+        ok_sw, _, _ = _safe_existing_file(root_resolved, sw_commit_rel, allow_logs=False)
+        if ok_pol and ok_cat and ok_sw:
+            pol_raw = _safe_read_bytes(root_resolved, pol_rel, allow_logs=False)
+            cat_raw = _safe_read_bytes(root_resolved, cat_rel, allow_logs=False)
+            sw_raw = _safe_read_bytes(root_resolved, sw_commit_rel, allow_logs=False)
+            pol_doc = codec.strict_json_loads(pol_raw)
+            cat_doc = codec.strict_json_loads(cat_raw)
+            sw_doc = codec.strict_json_loads(sw_raw)
+            pol_dg = codec.raw_digest(pol_raw)
+            sw_dg = codec.raw_digest(sw_raw)
+            sb = pol_doc.get("switch_boundary") if isinstance(pol_doc, dict) else None
+            pref = cat_doc.get("policy_ref") if isinstance(cat_doc, dict) else None
+            head_match = any(
+                isinstance(sh, dict)
+                and sh.get("scope_id") == "policy:default"
+                and isinstance(sh.get("receipt_ref"), dict)
+                and sh["receipt_ref"].get("path") == sw_commit_rel
+                and sh["receipt_ref"].get("digest") == sw_dg
+                for sh in ((cat_doc.get("scope_heads") or []) if isinstance(cat_doc, dict) else [])
+            )
+            if (
+                isinstance(pol_doc, dict)
+                and type(pol_doc.get("policy_revision")) is int
+                and pol_doc["policy_revision"] >= 2
+                and isinstance(sb, dict)
+                and sb.get("default_route") == "B"
+                and sb.get("a_write_allowed") is True
+                and isinstance(sw_doc, dict)
+                and sw_doc.get("operation_id") == "OP-b-route-default-switch-58"
+                and isinstance(pref, dict)
+                and pref.get("digest") == pol_dg
+                and head_match
+            ):
+                governed_default_b = True
+    except (OSError, ValueError, codec.CodecError):
+        governed_default_b = False
+
+    default_b_enabled = bool(governed_default_b and epic4_alignment_ready)
+    invariants["default_b_enabled"] = default_b_enabled
+    remaining_gates = (
+        ["independent_a_exit_gate_and_revocation"]
+        if default_b_enabled
+        else list(EPIC5_REMAINING_GATES)
+    )
+    switch_blocked = not default_b_enabled
+    a_exit_blocked = True
+    switch_blocked_reasons = (
+        []
+        if default_b_enabled
+        else (
+            list(remaining_gates)
+            if epic4_alignment_ready
+            else ["epic4_consumer_alignment_blocked", *remaining_gates]
+        )
+    )
+
     pre_switch_coverage_report = {
         "counts": {
             "total_consumers": ac1["total_consumers"],
@@ -4250,16 +4315,13 @@ def audit_b_route_consumer_alignment(
         "evidence_locators": evidence_locators,
         "generic_b_route_ready_without_reward_hacks": ac4["generic_b_route_ready_without_reward_hacks"],
         "epic4_alignment_ready": epic4_alignment_ready,
-        "switch_blocked": True,
-        "switch_blocked_reasons": (
-            list(EPIC5_REMAINING_GATES)
-            if epic4_alignment_ready
-            else ["epic4_consumer_alignment_blocked", *EPIC5_REMAINING_GATES]
-        ),
-        "default_b_enabled": False,
+        "switch_blocked": switch_blocked,
+        "a_exit_blocked": a_exit_blocked,
+        "switch_blocked_reasons": switch_blocked_reasons,
+        "default_b_enabled": default_b_enabled,
         "a_write_compatibility_retired": False,
         "second_state_machine_created": False,
-        "epic5_remaining_gates": list(EPIC5_REMAINING_GATES),
+        "epic5_remaining_gates": remaining_gates,
     }
 
     return {
@@ -4272,7 +4334,7 @@ def audit_b_route_consumer_alignment(
         "git_layout_and_codec_audit": ac4,
         "pre_switch_coverage_report": pre_switch_coverage_report,
         "diagnostics": all_diagnostics,
-        "default_b_enabled": False,
+        "default_b_enabled": default_b_enabled,
         "a_write_compatibility_retired": False,
         "second_state_machine_created": False,
         "runtime_verified": False,

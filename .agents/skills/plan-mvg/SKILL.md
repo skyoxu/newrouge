@@ -126,18 +126,9 @@ Each fixed proposal has a hash-bound `semantic-review-publication-<proposal-sha2
 
 Generation execution has three admitted candidate slots, with fresh lineage contexts and a separate three-repair budget for each hard issue. A candidate's sections run in its own ephemeral workspace using the selected backend's environment-default model configuration; Windows timeout cleanup terminates the complete child process tree. Retired lineages are replaced from immutable prepared inputs and never share retired prompts, findings, proposals, or segments. Selection has a bounded transport/schema budget and never receives blocked candidates. The independent semantic Review verifies the selected candidate's hash-bound admission evidence; it cannot replace the winner. Identity/transport failures remain execution failures and do not create semantic findings or regenerate Capability.
 
-## Explicit formal B planning context boundary (existing A lane remains default until Epic 5)
+## B 路线无 Task 正式规划上下文边界（Epic 5 Story 5.8 已切新增需求默认走 B，冻结存量 A 有界保留）
 
-The existing A workflow above remains default until Epic 5 (`default_b_enabled=false`). For explicit B-route
-operation inspection or published plan/revision context, use
-`py -3 scripts/python/dev_cli.py b-route-adoption --stage inspect|read --operation-id <original-id> --context`.
-See [adoption owner](../../../docs/workflows/b-route-adoption.md) and
-[native planning/status](../../../docs/workflows/b-route-native-planning-status.md).
-Explicit `--input-stage 3b` runs also support the ADR-0062 `<= 70,000`-byte segmented 3B pipeline (`_b_route_3b_segmented_runtime.py`) and ADR-0063 isolated runner routing via `docs/workflows/llm-routing.json` (`codex_isolated_model_runner.py` / `gemini_isolated_model_runner.py`).
-Formal no-Task 3B depends on its original qualified source/native/review owners and remains strictly distinct from Stage 3C and Chapter 4–7 implementation;
-this link does not require inventing a Task, authorize a model call, or activate
-B by default. Completed-unit reuse/epoch/reopen is unsupported through this context observation entrypoint.
-Journal recovery (`apply-journal.json` / `public-sync-journal`) stays separate from model resume;
-`workspace_preview`/`attempt`/`stable` never advance `knowledge/indexes/current.json`, `last-known-good.json`, or `refs/heads/main`;
-and a published prefix or Task-local pass never establishes Flow completion, cumulative `full-MVG` milestone completion, or runtime acceptance (`runtime_verified=false`). Keep original IDs/resume_ref and blocked
-reasons; do not replace missing proof with a Knowledge summary or a fresh run.
+Epic 5 Story 5.8 已通过 `OP-b-route-default-switch-58`（`docs/workflows/b-route-default-switch.md`）将新增需求默认入口切为 `B`（`policy.v1.json` `policy_revision: 2`、`default_route: "B"`、`a_write_allowed: true`、`a_write_compatibility_retired=false`），存量冻结 A 仍在有界操作内保留。查询或复验已发布 B 路线规划上下文使用 `py -3 scripts/python/dev_cli.py b-route-adoption --stage inspect|read --operation-id <original-id> --context`，详见 [adoption owner](../../../docs/workflows/b-route-adoption.md) 与 [native planning/status](../../../docs/workflows/b-route-native-planning-status.md)。
+显式 `--input-stage 3b` 运行同时支持 ADR-0062 `<= 70,000` 字节分段 3B 管线（`_b_route_3b_segmented_runtime.py`）与 ADR-0063 经 `docs/workflows/llm-routing.json` 路由的隔离 runner（`codex_isolated_model_runner.py` / `gemini_isolated_model_runner.py`）。
+无 Task 3B 采纳依赖原始合资格来源/原生/审阅 owner，严格区分于 Stage 3C 与 Chapter 4–7 实施；不要求先造 Task，也不通过本观测入口支持已完成单元复用/epoch/reopen。
+journal 恢复（`apply-journal.json` / `public-sync-journal`）与模型 resume 严格分离；`workspace_preview`/`attempt`/`stable` 绝不推进 `knowledge/indexes/current.json`、`last-known-good.json` 或 `refs/heads/main`；已发布前缀或局部验证绝不等同于累计 `full-MVG` 完成或运行时验收（`runtime_verified=false`）。保留原始 ID/`resume_ref` 与阻断原因，不得用 Knowledge 摘要或新 run 替代缺失证据。

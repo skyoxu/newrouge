@@ -1,13 +1,13 @@
 {
   "schema_version": "newrouge.b-route-catalog.v1",
   "catalog_id": "catalog",
-  "revision": 6,
+  "revision": 7,
   "policy_ref": {
     "path": "docs/planning/b-route/policy.v1.json",
     "schema_version": "newrouge.b-route-policy.v1",
     "entity_id": "newrouge-b-route-policy",
-    "revision": 1,
-    "digest": "sha256:c4281f6e04f1f9ea1853762119fe8fd9ca93a633047d88d951a680e9ffbb149e",
+    "revision": 2,
+    "digest": "sha256:749a0bec9bbfc97b2140d97ced353fe7608823fcdd2c9b137a8d8fa593c4b26b",
     "verification_mode": "raw",
     "codec_version": null
   },
@@ -51,20 +51,6 @@
     },
     {
       "scope_id": "file:7f8854b70ffc0c9937a454dce7269ec0b181f58043026c06c5df157bf6ded0ed",
-      "plan_refs": [],
-      "binding_refs": [],
-      "receipt_ref": {
-        "path": "docs/planning/b-route/commits/OP-reward-53-3c-20261128.json",
-        "schema_version": "newrouge.b-route-commit.v1",
-        "entity_id": "OP-reward-53-3c-20261128",
-        "revision": 1,
-        "digest": "sha256:95fcd10657ffc58944a97219be49d17435773d5790b1a2b4719c6035116bbcc1",
-        "verification_mode": "raw",
-        "codec_version": null
-      }
-    },
-    {
-      "scope_id": "file:9ac7f5703f06c6b202fdf4d6ec316e1d00629d948428e0e35b57ec7e2be7cad9",
       "plan_refs": [],
       "binding_refs": [],
       "receipt_ref": {
@@ -1265,6 +1251,34 @@
         "entity_id": "OP-reward-57-s5-20261130",
         "revision": 1,
         "digest": "sha256:69f343cdb029b128fee848a47b1a9825a04936a385f96a49a75b747ed189a899",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "scope_id": "file:9ac7f5703f06c6b202fdf4d6ec316e1d00629d948428e0e35b57ec7e2be7cad9",
+      "plan_refs": [],
+      "binding_refs": [],
+      "receipt_ref": {
+        "path": "docs/planning/b-route/commits/OP-b-route-default-switch-58.json",
+        "schema_version": "newrouge.b-route-commit.v1",
+        "entity_id": "OP-b-route-default-switch-58",
+        "revision": 1,
+        "digest": "sha256:dd9569ff71c411adbb37cf834a57f2943a60e7e30bb414fb0b382d2af15ad526",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "scope_id": "policy:default",
+      "plan_refs": [],
+      "binding_refs": [],
+      "receipt_ref": {
+        "path": "docs/planning/b-route/commits/OP-b-route-default-switch-58.json",
+        "schema_version": "newrouge.b-route-commit.v1",
+        "entity_id": "OP-b-route-default-switch-58",
+        "revision": 1,
+        "digest": "sha256:dd9569ff71c411adbb37cf834a57f2943a60e7e30bb414fb0b382d2af15ad526",
         "verification_mode": "raw",
         "codec_version": null
       }

@@ -841,6 +841,11 @@ def _evaluate_unified_live_decision(
     )
     gate_res = rec_res.get("gate_result") if isinstance(rec_res.get("gate_result"), dict) else None
     route = str(rec_res.get("route") or (gate_res or {}).get("route") or "blocked")
+    route_required = (
+        (gate_res or {}).get("route_required")
+        or rec_res.get("route_required")
+        or ("B" if route == "B" else None)
+    )
 
     if not rec_res.get("ok"):
         pub_rc, blk, norm_stage, inv = _normalize_public_reason(
@@ -853,6 +858,7 @@ def _evaluate_unified_live_decision(
             "ok": False,
             "admitted": False,
             "route": route,
+            "route_required": route_required,
             "reason_code": pub_rc,
             "public_reason_code": pub_rc,
             "reason": str(rec_res.get("reason") or "b_route_gate_blocked"),
@@ -906,6 +912,7 @@ def _evaluate_unified_live_decision(
             "ok": False,
             "admitted": False,
             "route": route,
+            "route_required": route_required,
             "reason_code": pub_rc,
             "public_reason_code": pub_rc,
             "reason": str(eligibility.get("reason") or "task_ineligible"),
@@ -928,6 +935,7 @@ def _evaluate_unified_live_decision(
         "ok": True,
         "admitted": True,
         "route": route,
+        "route_required": route_required,
         "reason_code": codec.ReasonCode.OK.value,
         "public_reason_code": codec.ReasonCode.OK.value,
         "reason": str((gate_res or {}).get("reason") or rec_res.get("reason") or "admitted"),
@@ -972,6 +980,7 @@ def _blocked_page_payload(
     recovery_result: dict[str, Any] | None = None,
     defect_routing_result: dict[str, Any] | None = None,
     task_eligibility: dict[str, Any] | None = None,
+    route_required: str | None = None,
 ) -> dict[str, Any]:
     pub_rc, blk, norm_stage, inv = _normalize_public_reason(
         ok=False,
@@ -979,6 +988,15 @@ def _blocked_page_payload(
         reason_code=reason_code,
         return_stage=return_stage,
         blocked_by=blocked_by,
+    )
+    resolved_route_required = (
+        route_required
+        if route_required is not None
+        else (
+            (gate_result or {}).get("route_required")
+            or (recovery_result or {}).get("route_required")
+            or ("B" if route == "B" else None)
+        )
     )
     return {
         "schema_version": PAGE_TRIGGER_SCHEMA,
@@ -990,6 +1008,7 @@ def _blocked_page_payload(
         "preview": preview,
         "recommendation_only": recommendation_only,
         "route": route,
+        "route_required": resolved_route_required,
         "reason_code": pub_rc,
         "public_reason_code": pub_rc,
         "reason": reason,
@@ -1531,6 +1550,7 @@ def handle_page_b_route_trigger(
         "preview": preview,
         "recommendation_only": recommendation_only,
         "route": decision["route"],
+        "route_required": decision.get("route_required"),
         "reason_code": codec.ReasonCode.OK.value,
         "public_reason_code": codec.ReasonCode.OK.value,
         "reason": decision["reason"],
@@ -2189,6 +2209,7 @@ def _entrypoint_record(
     input_set_digest: str | None,
     scope_ids: list[str] | tuple[str, ...],
     live_flags: dict[str, bool] | None = None,
+    route_required: str | None = None,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     pub_rc, norm_blk, norm_stage, inv = _normalize_public_reason(
@@ -2202,6 +2223,7 @@ def _entrypoint_record(
     row = {
         "entrypoint": entrypoint,
         "route": route,
+        "route_required": route_required if route_required is not None else ("B" if route == "B" else None),
         "admitted": bool(admitted),
         "public_reason_code": pub_rc,
         "blocked_by": norm_blk,
@@ -2250,6 +2272,7 @@ def _eval_cli_entrypoint(root_path: Path, tid: int, *, operation: str | None) ->
         input_set_digest=None if is_legacy else cli_payload.get("input_set_digest"),
         scope_ids=scopes,
         live_flags=live_flags,
+        route_required=cli_payload.get("route_required"),
         extra={"cli_exit_code": rc},
     )
     return row, cli_payload
@@ -2297,6 +2320,7 @@ def _eval_direct_entrypoint(root_path: Path, tid: int, *, operation: str | None)
         input_set_digest=None if is_legacy else primary.get("input_set_digest"),
         scope_ids=scopes,
         live_flags=live_flags,
+        route_required=primary.get("route_required"),
         extra={"direct_consumers": direct_consumers},
     )
 
@@ -2333,6 +2357,7 @@ def _eval_resume_entrypoint(
                 input_set_digest=None if is_leg else op_rec.get("input_set_digest"),
                 scope_ids=[] if is_leg else (op_rec.get("scope_ids") or []),
                 live_flags=_inspect_live_fabrication_and_self_done_flags(root_path, tid, op_rec.get("gate_result")),
+                route_required=op_rec.get("route_required"),
                 extra={"resume_exit_code": 2, "prior_run_found": False},
             )
 
@@ -2367,6 +2392,7 @@ def _eval_resume_entrypoint(
                 input_set_digest=None if is_leg else b_rec.get("input_set_digest"),
                 scope_ids=[] if is_leg else (b_rec.get("scope_ids") or []),
                 live_flags=_inspect_live_fabrication_and_self_done_flags(root_path, tid, b_rec.get("gate_result")),
+                route_required=b_rec.get("route_required"),
                 extra={"resume_exit_code": rc, "prior_run_found": True},
             )
     except FileNotFoundError:
@@ -2394,6 +2420,7 @@ def _eval_resume_entrypoint(
         input_set_digest=None if is_leg else rec_live.get("input_set_digest"),
         scope_ids=[] if is_leg else (rec_live.get("scope_ids") or []),
         live_flags=_inspect_live_fabrication_and_self_done_flags(root_path, tid, rec_live.get("gate_result")),
+        route_required=rec_live.get("route_required"),
         extra={"resume_exit_code": 0 if admitted else 2, "prior_run_found": False},
     )
 
@@ -2430,6 +2457,7 @@ def _eval_route_entrypoint(
                 input_set_digest=None if is_leg else op_rec.get("input_set_digest"),
                 scope_ids=[] if is_leg else (op_rec.get("scope_ids") or []),
                 live_flags=_inspect_live_fabrication_and_self_done_flags(root_path, tid, op_rec.get("gate_result")),
+                route_required=op_rec.get("route_required"),
                 extra={"route_exit_code": 3, "prior_run_found": False},
             )
 
@@ -2462,6 +2490,7 @@ def _eval_route_entrypoint(
                 input_set_digest=None if is_leg else b_rec.get("input_set_digest"),
                 scope_ids=[] if is_leg else (b_rec.get("scope_ids") or []),
                 live_flags=_inspect_live_fabrication_and_self_done_flags(root_path, tid, b_rec.get("gate_result")),
+                route_required=b_rec.get("route_required"),
                 extra={"route_exit_code": rc, "prior_run_found": True},
             )
         if rc != 0 or not payload.get("execution_allowed", True):
@@ -2485,6 +2514,7 @@ def _eval_route_entrypoint(
                     input_set_digest=rec_fb.get("input_set_digest"),
                     scope_ids=rec_fb.get("scope_ids") or [],
                     live_flags=_inspect_live_fabrication_and_self_done_flags(root_path, tid, rec_fb.get("gate_result")),
+                    route_required=rec_fb.get("route_required"),
                     extra={"route_exit_code": rc, "prior_run_found": False},
                 )
             if rec_fb.get("legacy_a_passthrough") and str(payload.get("blocked_by") or "") == "chapter5_readiness":
@@ -2540,6 +2570,7 @@ def _eval_route_entrypoint(
         input_set_digest=None if is_leg else rec_live.get("input_set_digest"),
         scope_ids=[] if is_leg else (rec_live.get("scope_ids") or []),
         live_flags=_inspect_live_fabrication_and_self_done_flags(root_path, tid, rec_live.get("gate_result")),
+        route_required=rec_live.get("route_required"),
         extra={"route_exit_code": 0 if admitted else 3, "prior_run_found": False},
     )
 
@@ -2629,6 +2660,7 @@ def evaluate_entrypoint_parity(
         input_set_digest=page_res.get("input_set_digest"),
         scope_ids=page_res.get("scope_ids") or [],
         live_flags=page_flags,
+        route_required=page_res.get("route_required"),
         extra={
             "page_trigger_admitted": bool(page_res.get("admitted")),
             "publication_pointers_preserved": bool(page_res.get("publication_pointers_preserved")),
@@ -2707,6 +2739,7 @@ def evaluate_entrypoint_parity(
         "task_id": validated_tid,
         "operation": validated_op,
         "route": cli_row["route"],
+        "route_required": cli_row.get("route_required"),
         "admitted": cli_row["admitted"],
         "public_reason_code": cli_row["public_reason_code"],
         "reason_code": cli_row["public_reason_code"],

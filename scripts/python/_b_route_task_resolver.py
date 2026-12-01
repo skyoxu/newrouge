@@ -41,6 +41,45 @@ import _planning_apply_journal as journal
 import chapter3_task_scope
 
 
+def _install_inventory_pass_memo() -> None:
+    if getattr(inventory, "_safe_input_memo_installed", False):
+        return
+    orig_safe_input = inventory.safe_input
+
+    def fast_safe_input(root: Path, value: str, *, allow_logs: bool = False) -> Path:
+        pc = commit._PASS_CACHE.get()
+        if pc is None:
+            return orig_safe_input(root, value, allow_logs=allow_logs)
+        inventory.canonical_path(value, allow_logs=allow_logs)
+        current = root
+        for ancestor in reversed((current, *current.parents)):
+            inventory.no_reparse(ancestor)
+        dir_cache = pc.setdefault("safe_dir", {})
+        for part in value.split("/"):
+            if current not in dir_cache:
+                if current.is_dir():
+                    by_cf: dict[str, list[str]] = {}
+                    for p in current.iterdir():
+                        by_cf.setdefault(p.name.casefold(), []).append(p.name)
+                    dir_cache[current] = by_cf
+                else:
+                    dir_cache[current] = None
+            by_cf_cached = dir_cache[current]
+            if by_cf_cached is not None:
+                aliases = by_cf_cached.get(part.casefold())
+                if aliases and (len(aliases) != 1 or aliases[0] != part):
+                    raise ValueError(f"Case alias or collision: {value!r}")
+            current = current / part
+            inventory.no_reparse(current)
+        return inventory.repo_path(root, value)
+
+    inventory.safe_input = fast_safe_input
+    inventory._safe_input_memo_installed = True
+
+
+_install_inventory_pass_memo()
+
+
 SCHEMA = "newrouge.b-route-task-origin-resolution.v1"
 TRIPLET = {
     "master": ".taskmaster/tasks/tasks.json",
@@ -1752,7 +1791,9 @@ def resolve_task_origin(
     result = _base_result(None, None)
     observations: preflight.Observations | None = None
     graph_bytes_holder: dict[str, Any] = {"bytes": None, "legacy_top": None}
+    policy_default_route: str | None = None
 
+    pass_token1 = commit._PASS_CACHE.set({})
     try:
         root_path = _validate_root(Path(root))
         validated_tid = codec.validate_task_id(task_id)
@@ -1873,6 +1914,14 @@ def resolve_task_origin(
             policy_raw = gov_raw[POLICY_PATH]
             catalog_raw = gov_raw[CATALOG_PATH]
             origins_raw = gov_raw[ORIGINS_PATH]
+            try:
+                _pol_peek = codec.strict_json_loads(policy_raw)
+                if isinstance(_pol_peek, dict) and isinstance(_pol_peek.get("switch_boundary"), dict):
+                    _dr = _pol_peek["switch_boundary"].get("default_route")
+                    if _dr in ("A", "B"):
+                        policy_default_route = _dr
+            except codec.CodecError:
+                pass
             for rel in managed_traces:
                 checked = records.validate_record(observations.read(rel), path=rel)
                 if not checked.ok:
@@ -1996,6 +2045,7 @@ def resolve_task_origin(
             all_b_entries = (origins_row is not None) and (catalog_row is not None) and bool(active_bindings_for_task)
 
             if any_b_entry and not all_b_entries:
+                result["route_required"] = "B"
                 _fail(
                     codec.ReasonCode.MAPPING_MISMATCH,
                     stage=codec.Stage.BUNDLE,
@@ -2010,6 +2060,7 @@ def resolve_task_origin(
                 )
 
             if all_b_entries:
+                result["route_required"] = "B"
                 b_resolved = _resolve_b_applicable_set(
                     observations=observations,
                     catalog=catalog,
@@ -2073,6 +2124,8 @@ def resolve_task_origin(
             type(expected_obj) is dict and expected_obj.get("route_required") == "B"
         ):
             result["route_required"] = "B"
+        elif result["route_required"] is None and policy_default_route == "B":
+            result["route_required"] = "B"
         result["route"] = "blocked"
         result["ok"] = False
         result["applicable_set_digest"] = None
@@ -2090,92 +2143,98 @@ def resolve_task_origin(
                 actual=f"{type(error).__name__}: {error}",
             )
         )
+    finally:
+        commit._PASS_CACHE.reset(pass_token1)
 
     # Final double-read drift check without writing any lock or directory.
     if before_reread is not None:
         before_reread()
-    if observations is not None:
-        drift = observations.finish()
-        initial_legacy_top = graph_bytes_holder.get("legacy_top")
-        initial_legacy_journals = graph_bytes_holder.get("legacy_journals")
-        if initial_legacy_top is not None:
-            try:
-                final_legacy_top, final_legacy_journals = _snapshot_legacy_journal_tree(observations.root, None)
-                if final_legacy_top != initial_legacy_top or final_legacy_journals != initial_legacy_journals:
+    pass_token2 = commit._PASS_CACHE.set({})
+    try:
+        if observations is not None:
+            drift = observations.finish()
+            initial_legacy_top = graph_bytes_holder.get("legacy_top")
+            initial_legacy_journals = graph_bytes_holder.get("legacy_journals")
+            if initial_legacy_top is not None:
+                try:
+                    final_legacy_top, final_legacy_journals = _snapshot_legacy_journal_tree(observations.root, None)
+                    if final_legacy_top != initial_legacy_top or final_legacy_journals != initial_legacy_journals:
+                        drift.append(
+                            _diag(
+                                codec.ReasonCode.FILE_CHANGED,
+                                stage=codec.Stage.BUNDLE,
+                                entity_id=str(validated_tid) if validated_tid is not None else None,
+                                expected="unchanged legacy planning top-level entries and apply-journal presence during read-only resolution",
+                                actual="legacy planning directory or apply-journal changed during resolution",
+                                resume_ref="logs/ci/capability-planning",
+                            )
+                        )
+                except codec.CodecError as error:
+                    drift.append(error.diagnostic.to_dict())
+                except (OSError, ValueError, RuntimeError) as error:
                     drift.append(
                         _diag(
                             codec.ReasonCode.FILE_CHANGED,
                             stage=codec.Stage.BUNDLE,
                             entity_id=str(validated_tid) if validated_tid is not None else None,
-                            expected="unchanged legacy planning top-level entries and apply-journal presence during read-only resolution",
-                            actual="legacy planning directory or apply-journal changed during resolution",
+                            expected="stable legacy planning directory during resolution",
+                            actual=type(error).__name__,
                             resume_ref="logs/ci/capability-planning",
                         )
                     )
-            except codec.CodecError as error:
-                drift.append(error.diagnostic.to_dict())
-            except (OSError, ValueError, RuntimeError) as error:
-                drift.append(
-                    _diag(
-                        codec.ReasonCode.FILE_CHANGED,
-                        stage=codec.Stage.BUNDLE,
-                        entity_id=str(validated_tid) if validated_tid is not None else None,
-                        expected="stable legacy planning directory during resolution",
-                        actual=type(error).__name__,
-                        resume_ref="logs/ci/capability-planning",
-                    )
-                )
-        initial_graph_bytes = graph_bytes_holder["bytes"]
-        if initial_graph_bytes is not None:
-            try:
-                final_graph = journal.operation_state_graph(observations.root)
-                if final_graph["local_bytes"] != initial_graph_bytes:
+            initial_graph_bytes = graph_bytes_holder["bytes"]
+            if initial_graph_bytes is not None:
+                try:
+                    final_graph = journal.operation_state_graph(observations.root)
+                    if final_graph["local_bytes"] != initial_graph_bytes:
+                        drift.append(
+                            _diag(
+                                codec.ReasonCode.FILE_CHANGED,
+                                stage=codec.Stage.BUNDLE,
+                                entity_id=str(validated_tid) if validated_tid is not None else None,
+                                expected="unchanged operation_state_graph during read-only resolution",
+                                actual="operation store changed during resolution",
+                                resume_ref=OP_STORE,
+                            )
+                        )
+                except codec.CodecError as error:
+                    drift.append(error.diagnostic.to_dict())
+                except (OSError, ValueError, RuntimeError) as error:
                     drift.append(
                         _diag(
                             codec.ReasonCode.FILE_CHANGED,
                             stage=codec.Stage.BUNDLE,
                             entity_id=str(validated_tid) if validated_tid is not None else None,
-                            expected="unchanged operation_state_graph during read-only resolution",
-                            actual="operation store changed during resolution",
+                            expected="stable operation_state_graph during resolution",
+                            actual=type(error).__name__,
                             resume_ref=OP_STORE,
                         )
                     )
-            except codec.CodecError as error:
-                drift.append(error.diagnostic.to_dict())
-            except (OSError, ValueError, RuntimeError) as error:
-                drift.append(
-                    _diag(
-                        codec.ReasonCode.FILE_CHANGED,
-                        stage=codec.Stage.BUNDLE,
-                        entity_id=str(validated_tid) if validated_tid is not None else None,
-                        expected="stable operation_state_graph during resolution",
-                        actual=type(error).__name__,
-                        resume_ref=OP_STORE,
-                    )
-                )
-        if drift:
-            old_diags = list(result["diagnostics"])
-            result = _base_result(validated_tid, validated_op)
-            result["diagnostics"] = [*old_diags, *drift]
-            result["stable"] = False
-            result["ok"] = False
-            result["route"] = "blocked"
-            result["applicable_set_digest"] = None
-        else:
-            has_file_changed = any(
-                row.get("reason_code") == codec.ReasonCode.FILE_CHANGED.value
-                for row in result["diagnostics"]
-            )
-            if has_file_changed:
+            if drift:
                 old_diags = list(result["diagnostics"])
                 result = _base_result(validated_tid, validated_op)
-                result["diagnostics"] = old_diags
+                result["diagnostics"] = [*old_diags, *drift]
                 result["stable"] = False
                 result["ok"] = False
                 result["route"] = "blocked"
                 result["applicable_set_digest"] = None
             else:
-                result["stable"] = True
+                has_file_changed = any(
+                    row.get("reason_code") == codec.ReasonCode.FILE_CHANGED.value
+                    for row in result["diagnostics"]
+                )
+                if has_file_changed:
+                    old_diags = list(result["diagnostics"])
+                    result = _base_result(validated_tid, validated_op)
+                    result["diagnostics"] = old_diags
+                    result["stable"] = False
+                    result["ok"] = False
+                    result["route"] = "blocked"
+                    result["applicable_set_digest"] = None
+                else:
+                    result["stable"] = True
+    finally:
+        commit._PASS_CACHE.reset(pass_token2)
 
     # Re-assert mandatory non-authorization invariants.
     for key, val in AUTHORIZATION_FLAGS.items():

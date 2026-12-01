@@ -36,6 +36,8 @@ def _collect_tracked_clean_clone_files() -> list[str]:
         "docs/planning/b-route/catalog.v1.json",
         "docs/planning/b-route/policy.v1.json",
         "docs/planning/b-route/task-origins.v1.json",
+        "docs/planning/b-route/commits/OP-b-route-default-switch-58.json",
+        "docs/planning/b-route/default-switch-record.v1.json",
         ".taskmaster/tasks/tasks.json",
         *dual_path.REQUIRED_LINEAGE_COMMITS,
         *[f"docs/planning/b-route/bindings/{dual_path.DEFAULT_PLAN_ID}/{r}.json" for r in dual_path.REQUIRED_BINDING_REVISIONS],
@@ -604,10 +606,13 @@ class TestBRouteRewardDualPathEvidence(unittest.TestCase):
             tmp = Path(td)
             _copy_clean_clone_fixture(tmp)
             pol_path = tmp / "docs/planning/b-route/policy.v1.json"
-            pol_doc = json.loads(pol_path.read_text(encoding="utf-8"))
+            pol_doc = codec.strict_json_loads(pol_path.read_bytes())
             pol_doc["switch_boundary"]["default_route"] = "B"
             pol_bytes = (json.dumps(pol_doc, indent=2) + "\n").encode("utf-8")
             pol_path.write_bytes(pol_bytes)
+            commit_path = tmp / dual_path.POST_58_SWITCH_COMMIT_REL
+            if commit_path.exists():
+                commit_path.unlink()
 
             # Ungoverned switch without OP-b-route-default-switch-58.json must block AND keep default_b_enabled=False
             res_ungov = dual_path.verify_reward_dual_path_evidence(tmp)
@@ -616,13 +621,16 @@ class TestBRouteRewardDualPathEvidence(unittest.TestCase):
             self.assertFalse(res_ungov["ac6_pre_switch_review_summary_and_policy_boundary"]["ok"])
 
             # Governed switch with committed OP-b-route-default-switch-58.json matching catalog policy_ref & policy:default digests passes
-            commit_path = tmp / dual_path.POST_58_SWITCH_COMMIT_REL
             commit_path.parent.mkdir(parents=True, exist_ok=True)
             commit_bytes = (json.dumps({"operation_id": "OP-b-route-default-switch-58"}, indent=2) + "\n").encode("utf-8")
             commit_path.write_bytes(commit_bytes)
             cat_path = tmp / "docs/planning/b-route/catalog.v1.json"
-            cat_doc = json.loads(cat_path.read_text(encoding="utf-8"))
+            cat_doc = codec.strict_json_loads(cat_path.read_bytes())
             cat_doc["policy_ref"]["digest"] = codec.raw_digest(pol_bytes)
+            cat_doc["scope_heads"] = [
+                sh for sh in cat_doc["scope_heads"]
+                if not (isinstance(sh, dict) and sh.get("scope_id") == "policy:default")
+            ]
             cat_doc["scope_heads"].append({
                 "scope_id": "policy:default",
                 "plan_refs": [],

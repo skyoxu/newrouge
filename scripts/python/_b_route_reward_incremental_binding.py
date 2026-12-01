@@ -1342,13 +1342,19 @@ def _compact_receipt_chain_in_workspace(ws_root: Path, plan_id: str) -> None:
                     EXPECTED_LOGICAL_FLOW_KEY,
                     f"task:{EXPECTED_PRODUCER_TASK_ID}",
                     f"task:{EXPECTED_CONSUMER_TASK_ID}",
+                    "policy:default",
                 }
                 trimmed_heads = []
                 for sh in cat_doc["scope_heads"]:
                     if not isinstance(sh, dict):
                         continue
                     sid = str(sh.get("scope_id") or "")
-                    if sid in keep_exact or sid.startswith(("plan:", "flow:")):
+                    rpath_orig = _norm_rel(str(((sh.get("receipt_ref") or {}).get("path")) or ""))
+                    if (
+                        sid in keep_exact
+                        or sid.startswith(("plan:", "flow:", "policy:"))
+                        or rpath_orig == "docs/planning/b-route/commits/OP-b-route-default-switch-58.json"
+                    ):
                         sh_copy = copy.deepcopy(sh)
                         if isinstance(sh_copy.get("receipt_ref"), dict):
                             rpath = _norm_rel(str(sh_copy["receipt_ref"].get("path") or ""))

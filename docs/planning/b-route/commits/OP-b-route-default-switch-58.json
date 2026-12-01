@@ -1,0 +1,64 @@
+{
+  "schema_version": "newrouge.b-route-commit.v1",
+  "operation_id": "OP-b-route-default-switch-58",
+  "revision": 1,
+  "operation_digest": "sha256:11e8b041783828ec144670671f0a5658f1ede165218a07338d6429a171a270b1",
+  "scopes": [
+    "file:9ac7f5703f06c6b202fdf4d6ec316e1d00629d948428e0e35b57ec7e2be7cad9",
+    "policy:default"
+  ],
+  "authority": [
+    {
+      "path": "docs/adr/ADR-0040-b-route-stages-authority-and-activation.md",
+      "before_digest": "sha256:d278528aed4e02d21e0abe0d19470d8cceccb728e9b97d4254400aa41a6ed027",
+      "after_digest": "sha256:d278528aed4e02d21e0abe0d19470d8cceccb728e9b97d4254400aa41a6ed027"
+    },
+    {
+      "path": "docs/planning/b-route/catalog.v1.json",
+      "before_digest": "sha256:3f7961f728334885493cad0e05df1c4ab434ed17f2997ecd8d735f70d3676169",
+      "after_digest": null
+    },
+    {
+      "path": "docs/planning/b-route/reward-dual-path-evidence.v1.json",
+      "before_digest": "sha256:a13a3211af4526f5483434fbafe4d449c13c7ebce20dedcd3fbfabc83e4258f4",
+      "after_digest": "sha256:a13a3211af4526f5483434fbafe4d449c13c7ebce20dedcd3fbfabc83e4258f4"
+    },
+    {
+      "path": "docs/planning/b-route/task-origins.v1.json",
+      "before_digest": "sha256:df737b237e0ca6bc63faeb4226111fd1a36900898b0f69c8b809e33ce51a5984",
+      "after_digest": "sha256:df737b237e0ca6bc63faeb4226111fd1a36900898b0f69c8b809e33ce51a5984"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-protection/reward-52-prot/snapshot.json",
+      "before_digest": "sha256:ded83f2cfeb0ca721d2c454b1b959008a83060a79865efdb893f14abe2142ffa",
+      "after_digest": "sha256:ded83f2cfeb0ca721d2c454b1b959008a83060a79865efdb893f14abe2142ffa"
+    },
+    {
+      "path": "logs/ci/2026-12-01/story-5-8/rehearsal-receipt.json",
+      "before_digest": "sha256:5ea5bd181864187f81d02819e921549e53c1827fa36c60939b43e7cce4bc68e5",
+      "after_digest": "sha256:5ea5bd181864187f81d02819e921549e53c1827fa36c60939b43e7cce4bc68e5"
+    }
+  ],
+  "targets": [
+    {
+      "path": "docs/planning/b-route/policy.v1.json",
+      "before_digest": "sha256:c4281f6e04f1f9ea1853762119fe8fd9ca93a633047d88d951a680e9ffbb149e",
+      "after_digest": "sha256:749a0bec9bbfc97b2140d97ced353fe7608823fcdd2c9b137a8d8fa593c4b26b",
+      "verification_mode": "immutable_bytes",
+      "codec_version": null,
+      "projection_digest": "sha256:749a0bec9bbfc97b2140d97ced353fe7608823fcdd2c9b137a8d8fa593c4b26b"
+    }
+  ],
+  "plan_refs": [],
+  "binding_refs": [],
+  "resolved_definitions": [],
+  "result": {
+    "target_paths": [
+      "docs/planning/b-route/policy.v1.json"
+    ],
+    "scope_ids": [
+      "file:9ac7f5703f06c6b202fdf4d6ec316e1d00629d948428e0e35b57ec7e2be7cad9",
+      "policy:default"
+    ]
+  }
+}

@@ -3,6 +3,7 @@ from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from copy import deepcopy
 import base64
+import importlib
 import os
 from pathlib import Path
 import uuid
@@ -18,6 +19,404 @@ SCHEMA = 'newrouge.b-route-commit-intent.v1'
 PHASES = ('intent', 'applied', 'verified', 'publishing', 'published', 'complete')
 SCHEMA_PATH = Path(__file__).resolve().parents[2] / 'docs/planning/b-route/schemas/commit-intent.schema.json'
 FLAGS = {'readiness': False, 'runtime_verified': False, 'default_b_enabled': False}
+def _load_default_switch():
+    return importlib.import_module('_b_route_default_switch')
+
+
+_task_doc_digest_cache = {}
+_PUB_HISTORY_CACHE = {}
+_PASS_CACHE = ContextVar('b_route_pass_cache', default=None)
+
+
+@contextmanager
+def pass_cache_scope(*, fresh=False):
+    current = _PASS_CACHE.get()
+    if not fresh and current is not None:
+        yield current
+        return
+    cache = {}
+    token = _PASS_CACHE.set(cache)
+    try:
+        yield cache
+    finally:
+        _PASS_CACHE.reset(token)
+
+
+def _install_records_memo():
+    if getattr(records, '_commit_memo_installed', False):
+        return
+    if not getattr(records._Bytes, '_instance_memo_installed', False):
+        def fast_contained(self, path, *, _bypass_cache=False):
+            if self.root is None:
+                return None
+            contained_cache = self.__dict__.setdefault('_inst_contained_cache', {})
+            if not _bypass_cache and type(path) is str and path in contained_cache:
+                return contained_cache[path]
+            pc = None if _bypass_cache else _PASS_CACHE.get()
+            step_cache = pc.setdefault('bytes_step', {}) if pc is not None else self.__dict__.setdefault('_inst_step_cache', {})
+            try:
+                root_resolved = self.__dict__.get('_inst_root_resolved')
+                if root_resolved is None and pc is not None:
+                    root_resolved = pc.setdefault('bytes_root', {}).get(self.root)
+                    if root_resolved is not None:
+                        self.__dict__['_inst_root_resolved'] = root_resolved
+                if not _bypass_cache and root_resolved is not None:
+                    base, base_spellings = root_resolved
+                else:
+                    base = self.root.resolve(strict=True)
+                    base_spellings = [base]
+                    spelling = str(base)
+                    alternate = None
+                    if base.drive:
+                        if spelling.upper().startswith('\\\\?\\UNC\\'):
+                            alternate = records.Path('\\\\' + spelling[8:])
+                        elif spelling.startswith('\\\\?\\') and len(base.drive) == 6 and base.drive[-1] == ':':
+                            alternate = records.Path(spelling[4:])
+                        elif base.drive.startswith('\\\\') and not spelling.startswith('\\\\?\\'):
+                            alternate = records.Path('\\\\?\\UNC\\' + spelling[2:])
+                        elif len(base.drive) == 2 and base.drive[-1] == ':':
+                            alternate = records.Path('\\\\?\\' + spelling)
+                    if alternate is not None:
+                        if not alternate.samefile(base):
+                            records._fail(codec.ReasonCode.PATH_UNPROVABLE, path=path, stage=codec.Stage.PATH,
+                                          expected='equivalent existing root spelling', actual=str(alternate))
+                        base_spellings.append(alternate.resolve(strict=True))
+                    self.__dict__['_inst_root_resolved'] = (base, base_spellings)
+                    if pc is not None:
+                        pc.setdefault('bytes_root', {})[self.root] = (base, base_spellings)
+                active_links = set()
+                steps = 0
+
+                def link_kind(info):
+                    tag = getattr(info, 'st_reparse_tag', 0)
+                    attributes = getattr(info, 'st_file_attributes', 0)
+                    known = tag in (getattr(records.stat, 'IO_REPARSE_TAG_SYMLINK', -1),
+                                    getattr(records.stat, 'IO_REPARSE_TAG_MOUNT_POINT', -2))
+                    if (tag or attributes & getattr(records.stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0x400)) and not known:
+                        records._fail(codec.ReasonCode.PATH_UNPROVABLE, path=path, stage=codec.Stage.PATH,
+                                      expected='supported symlink or junction tag', actual={'tag': tag, 'attributes': attributes})
+                    return records.stat.S_ISLNK(info.st_mode) or known
+
+                def walk(current, parts):
+                    nonlocal steps
+                    for part in parts:
+                        steps += 1
+                        if steps > 4096:
+                            records._fail(codec.ReasonCode.PATH_UNPROVABLE, path=path, stage=codec.Stage.PATH,
+                                          expected='at most 4096 path steps', actual='step limit exceeded')
+                        if part in ('', '.'):
+                            continue
+                        if part == '..':
+                            current = current.parent
+                        else:
+                            if not _bypass_cache:
+                                cached_step = step_cache.get((current, part))
+                                if cached_step is not None:
+                                    current = cached_step
+                                    continue
+                            try:
+                                parent_info = current.lstat()
+                            except FileNotFoundError:
+                                parent_info = None
+                            if parent_info is not None:
+                                link_kind(parent_info)
+                                if not records.stat.S_ISDIR(parent_info.st_mode):
+                                    records._fail(codec.ReasonCode.PATH_UNPROVABLE, path=path, stage=codec.Stage.PATH,
+                                                  expected='directory prefix', actual=str(current))
+                            candidate = current / part
+                            try:
+                                info = candidate.lstat()
+                            except FileNotFoundError:
+                                current = candidate
+                                continue
+                            if link_kind(info):
+                                if candidate in active_links or len(active_links) >= 64:
+                                    records._fail(codec.ReasonCode.PATH_UNPROVABLE, path=path, stage=codec.Stage.PATH,
+                                                  expected='acyclic link expansion within 64 active links', actual=str(candidate))
+                                active_links.add(candidate)
+                                try:
+                                    raw_target = records.os.readlink(candidate)
+                                    if raw_target.startswith('\\\\?\\'):
+                                        try:
+                                            if '/' in raw_target:
+                                                raise ValueError('namespace-dependent separator')
+                                            native = records.PureWindowsPath(raw_target)
+                                            tail = raw_target[len(native.anchor):]
+                                            for component in tail.split('\\'):
+                                                if component:
+                                                    if component in ('.', '..'):
+                                                        raise ValueError('namespace-dependent component')
+                                                    codec.validate_reference_path(component)
+                                        except (codec.CodecError, ValueError):
+                                            records._fail(codec.ReasonCode.PATH_UNPROVABLE, path=path, stage=codec.Stage.PATH,
+                                                          expected='portable extended link suffix', actual=raw_target)
+                                    target = records.Path(raw_target)
+                                    if target.anchor:
+                                        if not target.is_absolute():
+                                            if target.drive:
+                                                records._fail(codec.ReasonCode.PATH_UNPROVABLE, path=path, stage=codec.Stage.PATH,
+                                                              expected='absolute or relative link target', actual=str(target))
+                                            target = candidate.parent / target
+                                        current = walk(records.Path(target.anchor), target.parts[1:])
+                                    else:
+                                        current = walk(candidate.parent, target.parts)
+                                finally:
+                                    active_links.remove(candidate)
+                            else:
+                                resolved_child = candidate.resolve(strict=True)
+                                if not _bypass_cache:
+                                    step_cache[(current, part)] = resolved_child
+                                current = resolved_child
+                    return current
+
+                current = base
+                for part in path.split('/'):
+                    current = walk(current, (part,))
+                    matched = next((spelling for spelling in base_spellings
+                                    if len(current.parts) >= len(spelling.parts)
+                                    and records.Path(*current.parts[:len(spelling.parts)]) == spelling), None)
+                    if matched is None:
+                        records._fail(codec.ReasonCode.UNSAFE_PATH, path=path, stage=codec.Stage.PATH,
+                                      expected='root-contained public segment target', actual=str(current))
+                result = base / current.relative_to(matched)
+                if type(path) is str:
+                    contained_cache[path] = result
+                return result
+            except codec.CodecError:
+                raise
+            except (OSError, RuntimeError, ValueError, RecursionError) as error:
+                records._fail(codec.ReasonCode.PATH_UNPROVABLE, path=path, stage=codec.Stage.PATH,
+                              expected='provable candidate path', actual=type(error).__name__)
+
+        def fast_lookup(self, path, *, _bypass_cache=False):
+            lookup_cache = self.__dict__.setdefault('_inst_lookup_cache', {})
+            if not _bypass_cache and type(path) is str and path in lookup_cache:
+                return lookup_cache[path]
+            original = records._path(path)
+            key = original
+            resolved = self._contained(path, _bypass_cache=_bypass_cache)
+            if resolved is not None:
+                root_resolved = self.__dict__.get('_inst_root_resolved')
+                base = root_resolved[0] if root_resolved is not None else self.root.resolve(strict=True)
+                key = resolved.relative_to(base).as_posix()
+            key = self.addresses.setdefault(records.Path(key), key)
+            if key != original:
+                self.aliases[path] = key
+            if type(path) is str:
+                lookup_cache[path] = key
+            return key
+
+        def fast_stable(self):
+            self.__dict__.pop('_inst_contained_cache', None)
+            self.__dict__.pop('_inst_lookup_cache', None)
+            self.__dict__.pop('_inst_step_cache', None)
+            self.__dict__.pop('_inst_root_resolved', None)
+            for spelling, key in list(self.aliases.items()):
+                if self.lookup(spelling, _bypass_cache=True) != key:
+                    records._fail(codec.ReasonCode.FILE_CHANGED, path=spelling, expected=key, actual='lookup target changed')
+            for path, data in self.observed.items():
+                if codec.read_reference_bytes(self.root, path) != data:
+                    records._fail(codec.ReasonCode.FILE_CHANGED, path=path, expected='same observed original bytes', actual='changed bytes')
+
+        records._Bytes._contained = fast_contained
+        records._Bytes.lookup = fast_lookup
+        records._Bytes.stable = fast_stable
+        records._Bytes._instance_memo_installed = True
+
+    orig_publication_history = records._publication_history
+
+    def fast_publication_history(root, *, catalog_raw, receipt_ref, extra_candidates=None):
+        if root is None:
+            return orig_publication_history(
+                root,
+                catalog_raw=catalog_raw,
+                receipt_ref=receipt_ref,
+                extra_candidates=extra_candidates,
+            )
+        root_path = records.Path(root)
+        valid_extra = extra_candidates is None or (
+            type(extra_candidates) is dict
+            and all(type(k) is str and type(v) is bytes for k, v in extra_candidates.items())
+        )
+        candidates = {records.CATALOG_PATH: catalog_raw}
+        if extra_candidates:
+            if isinstance(extra_candidates, records.Mapping):
+                candidates.update(extra_candidates)
+            else:
+                return orig_publication_history(
+                    root,
+                    catalog_raw=catalog_raw,
+                    receipt_ref=receipt_ref,
+                    extra_candidates=extra_candidates,
+                )
+        cache_key = None
+        if type(catalog_raw) is bytes and type(receipt_ref) is dict and valid_extra:
+            try:
+                extra_dg = codec.canonical_digest(
+                    {k: codec.raw_digest(v) for k, v in extra_candidates.items()}
+                ) if extra_candidates else ''
+                cache_key = (
+                    str(root_path.resolve()),
+                    codec.raw_digest(catalog_raw),
+                    codec.canonical_digest(receipt_ref),
+                    extra_dg,
+                )
+            except Exception:
+                cache_key = None
+        if cache_key is not None and cache_key in _PUB_HISTORY_CACHE:
+            obs_digests = _PUB_HISTORY_CACHE[cache_key]
+            all_match = False
+            try:
+                probe = records._Bytes(candidates, root_path)
+                all_match = (
+                    all(
+                        codec.raw_digest(probe.read(obs_path)) == expected_dg
+                        for obs_path, expected_dg in obs_digests
+                    )
+                    and not probe.aliases
+                )
+            except Exception:
+                all_match = False
+            if all_match:
+                return None
+            _PUB_HISTORY_CACHE.pop(cache_key, None)
+        bundle = records._PublicationHistory(candidates, root_path, records.CATALOG_PATH, None, None)
+        catalog = bundle.load(records.CATALOG_PATH)
+        bundle.reference(receipt_ref)
+        bundle.expand()
+        bundle.relationships(catalog)
+        bundle.bytes.stable()
+        if cache_key is not None and not bundle.bytes.aliases:
+            if len(_PUB_HISTORY_CACHE) >= 128:
+                _PUB_HISTORY_CACHE.clear()
+            obs_tuple = tuple(
+                (obs_path, codec.raw_digest(obs_raw))
+                for obs_path, obs_raw in sorted(bundle.bytes.observed.items())
+            )
+            _PUB_HISTORY_CACHE[cache_key] = obs_tuple
+            if not extra_candidates:
+                for rec_path, rec_val in bundle.records.items():
+                    if type(rec_val) is dict and rec_val.get('schema_version') == 'newrouge.b-route-commit.v1':
+                        try:
+                            synth_ref = {
+                                'path': rec_path,
+                                'schema_version': rec_val['schema_version'],
+                                'entity_id': rec_val['operation_id'],
+                                'revision': rec_val['revision'],
+                                'digest': codec.raw_digest(bundle.bytes.read(rec_path)),
+                                'verification_mode': 'raw',
+                                'codec_version': None,
+                            }
+                            skey = (cache_key[0], cache_key[1], codec.canonical_digest(synth_ref), '')
+                            if len(_PUB_HISTORY_CACHE) < 128:
+                                _PUB_HISTORY_CACHE[skey] = obs_tuple
+                        except Exception:
+                            pass
+        return None
+
+    records._publication_history = fast_publication_history
+
+    if not getattr(codec, '_ref_path_memo_installed', False):
+        orig_resolve_reference_path = codec.resolve_reference_path
+
+        def fast_resolve_reference_path(root, value):
+            pc = _PASS_CACHE.get()
+            if pc is None:
+                return orig_resolve_reference_path(root, value)
+            path = codec.validate_reference_path(value)
+            try:
+                root_cache = pc.setdefault('ref_root', {})
+                root_obj = records.Path(root)
+                if root_obj in root_cache:
+                    base = root_cache[root_obj]
+                else:
+                    base = root_obj.resolve(strict=True)
+                    if not base.is_dir():
+                        codec._fail(codec.ReasonCode.PATH_UNPROVABLE, codec.Stage.PATH,
+                                    expected='repository directory', actual='not a directory')
+                    root_cache[root_obj] = base
+                seg_cache = pc.setdefault('ref_seg', {})
+                candidate = base
+                for part in path.split('/'):
+                    if part in ('', '.'):
+                        continue
+                    skey = (candidate, part)
+                    if skey in seg_cache:
+                        candidate = seg_cache[skey]
+                    else:
+                        candidate = (candidate / part).resolve(strict=True)
+                        if not candidate.is_relative_to(base):
+                            codec._fail(codec.ReasonCode.UNSAFE_PATH, codec.Stage.PATH,
+                                        expected='resolved path within repository', actual='root-external target')
+                        seg_cache[skey] = candidate
+                return candidate
+            except FileNotFoundError:
+                codec._fail(codec.ReasonCode.FILE_NOT_FOUND, codec.Stage.PATH,
+                            expected='existing reference target', actual='missing path')
+            except (OSError, RuntimeError, ValueError) as error:
+                if isinstance(error, codec.CodecError):
+                    raise
+                codec._fail(codec.ReasonCode.PATH_UNPROVABLE, codec.Stage.PATH,
+                            expected='provable contained path', actual='resolution failed')
+
+        codec.resolve_reference_path = fast_resolve_reference_path
+        codec._ref_path_memo_installed = True
+
+    orig_task_doc_digest = records.task_document_digest
+
+    def fast_task_doc_digest(path, raw):
+        if type(path) is str and type(raw) is bytes:
+            key = (path, codec.raw_digest(raw))
+            if key in _task_doc_digest_cache:
+                return _task_doc_digest_cache[key]
+            res = orig_task_doc_digest(path, raw)
+            if len(_task_doc_digest_cache) >= 512:
+                _task_doc_digest_cache.clear()
+            _task_doc_digest_cache[key] = res
+            return res
+        return orig_task_doc_digest(path, raw)
+
+    records.task_document_digest = fast_task_doc_digest
+
+    default_schema_dir = records.SCHEMA_DIRECTORY
+    orig_schema_validator = records._schema_validator
+    orig_validate_schema = records._validate_schema
+    _schema_ok_cache = set()
+
+    def fast_validate_schema(value, path):
+        if (
+            type(value) is dict
+            and type(value.get('schema_version')) is str
+            and records.SCHEMA_DIRECTORY == default_schema_dir
+            and records._schema_validator is orig_schema_validator
+            and value['schema_version'] in codec.SCHEMA_IDENTITY_REGISTRY
+            and codec.SCHEMA_IDENTITY_REGISTRY[value['schema_version']] is not None
+        ):
+            try:
+                records._schema_validator(value['schema_version'])
+            except Exception:
+                return orig_validate_schema(value, path)
+            try:
+                digest = codec.canonical_digest(value)
+            except Exception:
+                return orig_validate_schema(value, path)
+            key = (value['schema_version'], digest)
+            if key in _schema_ok_cache:
+                return None
+            orig_validate_schema(value, path)
+            if len(_schema_ok_cache) >= 4096:
+                _schema_ok_cache.clear()
+            _schema_ok_cache.add(key)
+            return None
+        return orig_validate_schema(value, path)
+
+    records._validate_schema = fast_validate_schema
+    records._commit_memo_installed = True
+
+
+_install_records_memo()
+
+
 _BOUNDARY = ContextVar('b_route_commit_boundary', default=None)
 _READ_OPERATION_ID = ContextVar('b_route_read_operation_id', default=None)
 _READ_PRESYNC_BYTES = ContextVar('b_route_read_presync_bytes', default=None)
@@ -100,6 +499,10 @@ def _is_chapter4_binding(envelope):
 
 def _is_stage5_obligations(envelope):
     return envelope['schema_version'] == journal.STAGE5_OBLIGATIONS_SCHEMA
+
+
+def _is_policy_switch(envelope):
+    return envelope['schema_version'] == journal.POLICY_SWITCH_SCHEMA
 
 
 def _has_projection_targets(envelope):
@@ -372,8 +775,9 @@ def _catalog_frame(root, envelope, raw, before_files, *, origins_raw=None):
     scopes = set(envelope['frozen']['scope_ids'])
     ids = {ref['entity_id'] for head in catalog['scope_heads'] for family in ('plan_refs', 'binding_refs')
            for ref in head[family] if set(resource_scopes(plan_ids=[ref['entity_id']])) & scopes}
-    ids.add(envelope['frozen']['allocations']['plan_id'])
-    tasks = {int(key) for key in envelope['frozen']['allocations']['task_definitions']}
+    if not _is_policy_switch(envelope):
+        ids.add(envelope['frozen']['allocations']['plan_id'])
+    tasks = {int(key) for key in envelope['frozen']['allocations'].get('task_definitions', {})}
     rows = [row for row in catalog['task_index'] if row['task_id'] in tasks
             or ids & {ref['entity_id'] for ref in row['plan_refs']}]
     tasks.update(row['task_id'] for row in rows)
@@ -435,6 +839,12 @@ def _verify_observations(root, envelope, intent, *, published=False, initial=Fal
     if _is_stage5_obligations(envelope):
         import _b_route_stage5_obligations as stage5_obligations
         stage5_obligations.verify_observations(root, envelope, intent, facts=facts, published=published)
+        _validated_local_facts(root, envelope, intent, facts, initial=initial)
+        _capture_boundary(root, envelope, intent, facts)
+        return
+    if _is_policy_switch(envelope):
+        default_switch = _load_default_switch()
+        default_switch.verify_observations(root, envelope, intent, facts=facts, published=published)
         _validated_local_facts(root, envelope, intent, facts, initial=initial)
         _capture_boundary(root, envelope, intent, facts)
         return
@@ -844,7 +1254,7 @@ def _original_activity(root, envelope):
     Reuse the native activity/coordinator owners in their existing order. This
     acquires no new mutex and does not execute a verifier or dispatch work.
     """
-    if envelope['schema_version'] in (journal.COMPENSATION_SCHEMA, journal.TASK_COMPILATION_SCHEMA, journal.CHAPTER4_BINDING_SCHEMA, journal.STAGE5_OBLIGATIONS_SCHEMA):
+    if envelope['schema_version'] in (journal.COMPENSATION_SCHEMA, journal.TASK_COMPILATION_SCHEMA, journal.CHAPTER4_BINDING_SCHEMA, journal.STAGE5_OBLIGATIONS_SCHEMA, journal.POLICY_SWITCH_SCHEMA):
         yield
         return
     from _b_route_planning_runtime import run_location
@@ -1019,7 +1429,10 @@ def execute(root, *, operation_id, stage):
                         _require(checked == envelope, 'same reserved operation', operation_id)
                         intent = _initial(root, envelope, snapshot)
                         return _step(root, envelope, intent, stage)
-            if _is_task_compilation(envelope):
+            if _is_policy_switch(envelope):
+                default_switch = _load_default_switch()
+                ctx = default_switch.commit_context(root, operation_id=operation_id)
+            elif _is_task_compilation(envelope):
                 import _b_route_task_compilation as task_compilation
                 ctx = task_compilation.commit_context(root, operation_id=operation_id)
             else:
@@ -1051,6 +1464,9 @@ def execute(root, *, operation_id, stage):
             elif _is_stage5_obligations(envelope):
                 import _b_route_stage5_obligations as stage5_obligations
                 stage5_obligations.verify_saved(root, envelope)
+            elif _is_policy_switch(envelope):
+                default_switch = _load_default_switch()
+                default_switch.verify_saved(root, envelope)
             else:
                 import _b_route_adoption_review as review
                 review.verify_saved(root, envelope['frozen']['request'])
@@ -1124,6 +1540,9 @@ def inspect_recovery(root, *, operation_id):
                 elif _is_stage5_obligations(envelope):
                     import _b_route_stage5_obligations as stage5_obligations
                     stage5_obligations.verify_saved(root, envelope)
+                elif _is_policy_switch(envelope):
+                    default_switch = _load_default_switch()
+                    default_switch.verify_saved(root, envelope)
                 else:
                     review.verify_saved(root, envelope['frozen']['request'])
                 published = _publication_proven(root, envelope, intent)
