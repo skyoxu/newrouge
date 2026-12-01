@@ -1,5 +1,6 @@
 """Durable roll-forward for a reviewed multi-file planning apply."""
 import base64
+import copy
 import hashlib
 import json
 import os
@@ -122,6 +123,7 @@ STAGE5_OBLIGATIONS_SCHEMA = "newrouge.b-route-stage5-obligations-operation.v1"
 STAGE5_OBLIGATIONS_REQUEST = "newrouge.b-route-stage5-obligations-request.v1"
 PENDING_SCHEMA = "newrouge.b-route-adoption-pending.v1"
 OPERATION_STORE = "logs/ci/b-route-operations"
+_VALIDATED_OP_BY_DIGEST: dict[str, dict] = {}
 
 
 def _operation_fail(code, expected, actual, *, operation_id=None, resume_ref=None):
@@ -335,6 +337,50 @@ def _operation_validate(root, value):
     return value
 
 
+def _recheck_operation_paths(root, value):
+    import stat
+    import _b_route_codec as codec
+    frozen = value["frozen"]
+    request = frozen["request"]
+    _operation_references(root, frozen["authority_refs"])
+    if request['schema_version'] == COMPENSATION_REQUEST:
+        references = [request['selection']['plan_ref']]
+        if request['selection']['binding_ref'] is not None:
+            references.append(request['selection']['binding_ref'])
+        if 'host_review_ref' in request:
+            references.append(request['host_review_ref'])
+    elif request['schema_version'] == TASK_COMPILATION_REQUEST:
+        references = [request['audit_ref'], request['preview_ref']]
+        for optional_key in ('protection_ref', 'manifest_ref', 'change_intents_ref'):
+            if request.get(optional_key) is not None:
+                references.append(request[optional_key])
+    elif request['schema_version'] == CHAPTER4_BINDING_REQUEST:
+        references = []
+        for entry in frozen['refinement']['public_sync_entries']:
+            _operation_no_reparse(_operation_path(root, entry['path']))
+    elif request['schema_version'] == STAGE5_OBLIGATIONS_REQUEST:
+        references = []
+        for entry in frozen['binding_meta']['public_sync_entries']:
+            _operation_no_reparse(_operation_path(root, entry['path']))
+    else:
+        material = request['material']
+        references = [request['review_ref'], *([request['host_review_ref']] if 'host_review_ref' in request else []),
+                      material['handoff_ref'], material['protection_ref'],
+                      *material['authority_refs'], *material['lineage_refs']]
+    for reference in references:
+        _operation_no_reparse(_operation_path(root, reference["path"]))
+    targets = set()
+    for target in frozen["targets"]:
+        path = _operation_path(root, target["path"])
+        info = _operation_no_reparse(path)
+        if info is not None and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1):
+            _operation_fail(codec.ReasonCode.UNSAFE_PATH, "plain unaliased formal target", target["path"])
+        key = os.path.normcase(str(path))
+        if key in targets:
+            _operation_fail(codec.ReasonCode.CONFLICT, "unique target paths", "duplicate target")
+        targets.add(key)
+
+
 def _operation_index_row(value):
     return {"operation_id": value["operation_id"], "directory_key": _operation_key(value["operation_id"]),
             "scope_ids": value["frozen"]["scope_ids"], "frozen_digest": value["frozen_digest"], "state": value["state"]}
@@ -374,7 +420,23 @@ def operation_inventory(root):
                 if 'operation.json' not in names or not names <= allowed_ch4:
                     _operation_fail(codec.ReasonCode.IDENTITY_UNPROVABLE, "complete single operation file", child.name,
                         resume_ref=child.relative_to(root).as_posix())
-                value = _operation_validate(root, _operation_read(root, child / 'operation.json'))
+                op_file = child / 'operation.json'
+                op_info = _operation_no_reparse(op_file)
+                if op_info is None:
+                    _operation_fail(codec.ReasonCode.FILE_NOT_FOUND, "existing operation record", "missing record",
+                                    resume_ref=op_file.relative_to(root).as_posix())
+                if not stat.S_ISREG(op_info.st_mode) or op_info.st_nlink != 1:
+                    _operation_fail(codec.ReasonCode.UNSAFE_PATH, "single plain operation file", "nonregular or aliased file")
+                op_raw = codec.read_reference_bytes(root, op_file.relative_to(root).as_posix())
+                op_dg = codec.raw_digest(op_raw)
+                if op_dg in _VALIDATED_OP_BY_DIGEST:
+                    value = copy.deepcopy(_VALIDATED_OP_BY_DIGEST[op_dg])
+                    _recheck_operation_paths(root, value)
+                else:
+                    value = _operation_validate(root, codec.strict_json_loads(op_raw))
+                    if len(_VALIDATED_OP_BY_DIGEST) >= 128:
+                        _VALIDATED_OP_BY_DIGEST.clear()
+                    _VALIDATED_OP_BY_DIGEST[op_dg] = copy.deepcopy(value)
                 if value['schema_version'] not in (CHAPTER4_BINDING_SCHEMA, STAGE5_OBLIGATIONS_SCHEMA) and not names <= allowed_base:
                     _operation_fail(codec.ReasonCode.IDENTITY_UNPROVABLE, "complete single operation file", child.name,
                         resume_ref=child.relative_to(root).as_posix())

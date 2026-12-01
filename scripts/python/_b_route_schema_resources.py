@@ -90,9 +90,26 @@ def _validator(schema_id, contents, auxiliary):
         fail(codec.ReasonCode.SCHEMA_RESOURCE_ERROR, "valid offline resources", type(error).__name__)
 
 
+_VALIDATED_SCHEMA_CACHE: set[tuple[str, bool, str]] = set()
+
+
 def validate(value, schema_id, directory=None, *, auxiliary=False):
     try:
-        error = next(validator(schema_id, directory, auxiliary=auxiliary).iter_errors(value), None)
+        v = validator(schema_id, directory, auxiliary=auxiliary)
+    except codec.CodecError:
+        raise
+    except Exception as error:
+        fail(codec.ReasonCode.SCHEMA_RESOURCE_ERROR, "locally resolvable schema", type(error).__name__)
+    dg = None
+    if directory is None:
+        try:
+            dg = codec.canonical_digest(value)
+        except Exception:
+            dg = None
+        if dg is not None and (str(schema_id), bool(auxiliary), dg) in _VALIDATED_SCHEMA_CACHE:
+            return
+    try:
+        error = next(v.iter_errors(value), None)
     except codec.CodecError:
         raise
     except Exception as error:
@@ -101,3 +118,7 @@ def validate(value, schema_id, directory=None, *, auxiliary=False):
         pointer = "/" + "/".join(str(p).replace("~", "~0").replace("/", "~1") for p in error.absolute_path)
         raise codec.CodecError(codec.Diagnostic(codec.ReasonCode.SCHEMA_VALIDATION_FAILED,
             codec.Stage.SCHEMA, expected={"json_pointer": pointer, "rule": error.validator}, actual=error.message))
+    if directory is None and dg is not None:
+        if len(_VALIDATED_SCHEMA_CACHE) >= 1024:
+            _VALIDATED_SCHEMA_CACHE.clear()
+        _VALIDATED_SCHEMA_CACHE.add((str(schema_id), bool(auxiliary), dg))

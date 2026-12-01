@@ -1823,3 +1823,55 @@ def build_b_route_reward_continue_verify_cmd(args) -> list[str]:
             raise ValueError("b-route-reward-continue-verify optional --report must be a nonempty string")
         cmd += ["--report", str(report)]
     return cmd
+
+
+REWARD_DUAL_PATH_VERIFY_FORBIDDEN_FLAGS = (
+    *REWARD_CORE_VERIFY_FORBIDDEN_FLAGS,
+    "enable_b",
+    "switch_default",
+    "skip_contract_probes",
+)
+
+
+def build_verify_b_route_reward_dual_path_evidence_cmd(args) -> list[str]:
+    for flag in REWARD_DUAL_PATH_VERIFY_FORBIDDEN_FLAGS:
+        if getattr(args, flag, False):
+            raise ValueError("b-route-reward-dual-path-verify is strictly read-only and forbids mutation/switch/draft/skip flags")
+    for attr_name, attr_val in vars(args).items():
+        if attr_name.startswith("skip_") and attr_val:
+            raise ValueError(f"b-route-reward-dual-path-verify is strictly read-only and forbids skip flag: {attr_name}")
+    cmd = [
+        sys.executable,
+        "-B",
+        str(Path(__file__).resolve().with_name("verify_b_route_reward_dual_path_evidence.py")),
+    ]
+    root = getattr(args, "root", ".")
+    if root is None or type(root) is bool or not str(root).strip():
+        raise ValueError("b-route-reward-dual-path-verify requires nonempty --root")
+    cmd += ["--root", str(root)]
+    for attr_name, flag_name in (
+        ("plan_id", "--plan-id"),
+        ("evidence", "--evidence"),
+        ("scope_report", "--scope-report"),
+    ):
+        val = getattr(args, attr_name, None)
+        if val is not None:
+            if type(val) is bool or not str(val).strip():
+                raise ValueError(f"b-route-reward-dual-path-verify optional {flag_name} must be a nonempty string")
+            cmd += [flag_name, str(val)]
+    receipts = getattr(args, "receipt", None) or []
+    if isinstance(receipts, str):
+        receipts = [receipts]
+    for rec in receipts:
+        if type(rec) is bool or not str(rec).strip():
+            raise ValueError("b-route-reward-dual-path-verify optional --receipt must be a nonempty string")
+        cmd += ["--receipt", str(rec)]
+    report = getattr(args, "report", None)
+    if report is not None:
+        if type(report) is bool or not str(report).strip():
+            raise ValueError("b-route-reward-dual-path-verify optional --report must be a nonempty string")
+        cmd += ["--report", str(report)]
+    return cmd
+
+
+build_b_route_reward_dual_path_verify_cmd = build_verify_b_route_reward_dual_path_evidence_cmd

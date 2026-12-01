@@ -10441,7 +10441,7 @@
     "story_id": "B-ROUTE-PLAN-4ce0846fa35f4e91a84e2e32d8817285",
     "title": "Implement BCL-only Reward production commands, immutable presentation snapshot, and deterministic persistence rules",
     "description": "Deliver pure C# BCL-only Game.Core governed Reward production commands (confirm, skip, route-return), immutable read-only presentation snapshot boundary, deterministic ADR-0032 OfferLockSnapshot and two-boundary autosave persistence rules, and fail-closed Continue load validation with Game.Core.Tests xUnit coverage.",
-    "status": "pending",
+    "status": "done",
     "priority": "P1",
     "layer": "core",
     "depends_on": [
@@ -10539,7 +10539,7 @@
     "story_id": "B-ROUTE-PLAN-4ce0846fa35f4e91a84e2e32d8817285",
     "title": "Implement standalone Reward.tscn C# thin adapter, production *ForTest decoupling, and GdUnit4 real-input verification",
     "description": "Deliver standalone Game.Godot/Scenes/Reward.tscn thin C# adapter (Game.Godot/Scripts/Reward/**), decouple production RewardScene.gd and Main.gd from *ForTest and mutable dictionary hooks, enforce duplicate-submit guard (==1 first writeback, 0 duplicates), surface fail-closed Continue recovery options, protect layout/art/animation manual zones, cover real-input/re-entry/route-return via Tests.Godot GdUnit4, and preserve manual:reward-visual-and-feel-signoff and governance:b-route-reward-scope-verify non-Flow sinks.",
-    "status": "pending",
+    "status": "done",
     "priority": "P1",
     "layer": "adapter",
     "depends_on": [

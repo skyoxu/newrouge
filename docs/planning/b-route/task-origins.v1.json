@@ -1,7 +1,7 @@
 {
   "schema_version": "newrouge.b-route-origins.v1",
   "origins_id": "task-origins",
-  "revision": 4,
+  "revision": 6,
   "tasks": [
     {
       "task_id": 134,
@@ -40,11 +40,11 @@
       ],
       "binding_refs": [
         {
-          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json",
           "schema_version": "newrouge.b-route-binding.v1",
           "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
-          "revision": 3,
-          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "revision": 5,
+          "digest": "sha256:27bb230702dc431e34c5b750f0015627be9e2087e0acdf27a4ca389d61bc9865",
           "verification_mode": "raw",
           "codec_version": null
         }
@@ -87,11 +87,11 @@
       ],
       "binding_refs": [
         {
-          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json",
           "schema_version": "newrouge.b-route-binding.v1",
           "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
-          "revision": 3,
-          "digest": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+          "revision": 5,
+          "digest": "sha256:27bb230702dc431e34c5b750f0015627be9e2087e0acdf27a4ca389d61bc9865",
           "verification_mode": "raw",
           "codec_version": null
         }

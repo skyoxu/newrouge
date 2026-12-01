@@ -294,6 +294,21 @@ def _normalize_evidence_level(kind: str, raw_level: str | None) -> str:
 # AC-1: Separate Build / Prewarm Artifact Identity & Reuse
 # ---------------------------------------------------------------------------
 
+def _is_volatile_nuget_metadata(rel_posix: str) -> bool:
+    """Return True for volatile NuGet restore metadata under obj/ touched with absolute snapshot paths."""
+    low = rel_posix.lower()
+    if "/obj/" not in f"/{low}":
+        return False
+    name = PurePosixPath(low).name
+    return (
+        name == "project.assets.json"
+        or name.endswith(".nuget.dgspec.json")
+        or name.endswith(".nuget.cache")
+        or name.endswith(".nuget.g.props")
+        or name.endswith(".nuget.g.targets")
+    )
+
+
 def compute_build_artifact_identity(
     execution_root: Path,
     *,
@@ -334,7 +349,9 @@ def compute_build_artifact_identity(
             exec_root / "Game.Core.Tests" / "bin" / configuration,
             exec_root / "Game.Core.Tests" / "obj",
         ):
-            artifact_files.update(_collect_artifact_files(art_dir, exec_root))
+            for rel, sha in _collect_artifact_files(art_dir, exec_root).items():
+                if not _is_volatile_nuget_metadata(rel):
+                    artifact_files[rel] = sha
         artifact_files = dict(sorted(artifact_files.items()))
         has_compiled_output = any(
             (rel.startswith(f"Game.Core.Tests/bin/{configuration}/") or rel.startswith(f"Game.Core/bin/{configuration}/"))

@@ -108,7 +108,6 @@ if args and args[0] == "test":
             "Game.Core.Tests/bin/Debug/net8.0/Game.Core.Tests.dll",
             "Game.Core.Tests/bin/Debug/net8.0/Game.Core.Tests.deps.json",
             "Game.Core.Tests/bin/Debug/net8.0/Game.Core.Tests.runtimeconfig.json",
-            "Game.Core.Tests/obj/project.assets.json",
         )
         missing_art = [r for r in required_for_no_build if not Path(r).is_file()]
         if missing_art:
@@ -752,15 +751,18 @@ class EvidenceReuseTests(unittest.TestCase):
         self.assertEqual(rec1["metrics"]["build_reuses"], 2)
         self.assertGreaterEqual(rec1["metrics"]["missed_build_elapsed_seconds"], 0.0)
 
-        # Verify complete bin + obj build artifacts are hashed in build_artifacts.dotnet_build.
+        # Verify compiled bin outputs are hashed while volatile NuGet restore metadata under obj/ is excluded.
         dotnet_art_files = rec1["build_artifacts"]["dotnet_build"]["artifact_files"]
         self.assertIn("Game.Core.Tests/bin/Debug/net8.0/Game.Core.Tests.dll", dotnet_art_files)
         self.assertIn("Game.Core.Tests/bin/Debug/net8.0/Game.Core.Tests.deps.json", dotnet_art_files)
         self.assertIn("Game.Core.Tests/bin/Debug/net8.0/Game.Core.Tests.runtimeconfig.json", dotnet_art_files)
-        self.assertIn("Game.Core.Tests/obj/project.assets.json", dotnet_art_files)
-        self.assertIn("Game.Core/obj/project.assets.json", dotnet_art_files)
+        self.assertNotIn("Game.Core.Tests/obj/project.assets.json", dotnet_art_files)
+        self.assertNotIn("Game.Core/obj/project.assets.json", dotnet_art_files)
+        self.assertNotIn("Game.Core.Tests/obj/Game.Core.Tests.csproj.nuget.dgspec.json", dotnet_art_files)
+        # Mutating volatile NuGet restore metadata in Run 1 snapshot must NOT break --reuse-build-from!
+        (run1_dir / "snapshot/Game.Core/obj/project.assets.json").write_text('{"mutated_path": true}\n', encoding="utf-8")
 
-        # 2. Cross-run --reuse-build-from hydrates complete bin+obj & prewarm outputs;
+        # 2. Cross-run --reuse-build-from hydrates compiled bin outputs & prewarm outputs;
         # failing dotnet OR failing downstream GdUnit suite STILL FAILS!
         inv_log2 = self.root / "logs/ci/ac1-inv2.jsonl"
         run1_rel = run1_dir.relative_to(self.root).as_posix()
@@ -789,7 +791,7 @@ class EvidenceReuseTests(unittest.TestCase):
         self.assertEqual(by_id2["reward-core"]["status"], "failed")
         self.assertTrue((run2_dir / "snapshot/Game.Core.Tests/bin/Debug/net8.0/Game.Core.Tests.deps.json").is_file())
         self.assertTrue((run2_dir / "snapshot/Game.Core.Tests/bin/Debug/net8.0/Game.Core.Tests.runtimeconfig.json").is_file())
-        self.assertTrue((run2_dir / "snapshot/Game.Core.Tests/obj/project.assets.json").is_file())
+        self.assertFalse((run2_dir / "snapshot/Game.Core.Tests/obj/project.assets.json").exists())
         calls2 = [json.loads(line) for line in inv_log2.read_text(encoding="utf-8").splitlines() if line.strip()]
         self.assertTrue(all(c["no_build"] for c in calls2 if c["kind"] == "dotnet"))
 

@@ -587,10 +587,10 @@ def _verify_ac1(
         rec = origins_by_id.get(tid)
         plan_refs = [r.get("entity_id") for r in (rec.get("plan_refs") or []) if isinstance(r, dict)] if isinstance(rec, dict) else []
         bind_revs = [r.get("revision") for r in (rec.get("binding_refs") or []) if isinstance(r, dict) and r.get("entity_id") == plan_id] if isinstance(rec, dict) else []
-        if isinstance(rec, dict) and plan_id in plan_refs and 3 in bind_revs:
+        if isinstance(rec, dict) and plan_id in plan_refs and any(type(rv) is int and rv >= 3 for rv in bind_revs):
             verified_task_origins.append(tid)
         else:
-            diagnostics.append(_diag(codec.ReasonCode.MAPPING_MISMATCH, codec.Stage.CONTENT, f"task_{tid}_origin", f"B-route origin with plan {plan_id} and binding rev 3", rec, "docs/planning/b-route/task-origins.v1.json"))
+            diagnostics.append(_diag(codec.ReasonCode.MAPPING_MISMATCH, codec.Stage.CONTENT, f"task_{tid}_origin", f"B-route origin with plan {plan_id} and binding rev >= 3", rec, "docs/planning/b-route/task-origins.v1.json"))
 
     adr_text = reward_core._safe_read_text(root, ADR_0032_PATH, diagnostics)
     adr_ok = bool(adr_text and "ADR-0032" in adr_text)

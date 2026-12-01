@@ -180,16 +180,26 @@ def _classify_target(root, target, *, sealed=None):
     return journal.classify_frozen_target(root, target)
 
 
+_VALIDATE_LOCAL_CACHE: dict[tuple[str, str, str | None, str | None], dict | None] = {}
+
+
 def validate_local(root, envelope):
     """Validate optional local commit metadata without erasing operation history."""
     intent_ref, pending_ref = _paths(envelope['operation_id'])
     raw = _read(root, intent_ref, optional=True)
     pending = _read(root, pending_ref, optional=True)
+    cache_key = (envelope['operation_id'], envelope['frozen_digest'], _digest(raw), _digest(pending))
+    if cache_key in _VALIDATE_LOCAL_CACHE:
+        cached = _VALIDATE_LOCAL_CACHE[cache_key]
+        return None if cached is None else deepcopy(cached)
     expected_marker = {'schema_version': SCHEMA + '.pending', 'operation_id': envelope['operation_id'],
                        'frozen_digest': envelope['frozen_digest']}
     if pending is not None:
         _require(codec.strict_json_loads(pending) == expected_marker, 'exact owned pending marker', pending_ref)
     if raw is None:
+        if len(_VALIDATE_LOCAL_CACHE) >= 128:
+            _VALIDATE_LOCAL_CACHE.clear()
+        _VALIDATE_LOCAL_CACHE[cache_key] = None
         return None
     value = codec.strict_json_loads(raw)
     _schema(value)
@@ -235,6 +245,9 @@ def validate_local(root, envelope):
                  'all frozen scopes select one receipt', intent_ref)
     _require(value['phase'] not in ('publishing', 'published', 'complete') or value['catalog_after'] is not None,
              'durable catalog payload before publication', intent_ref)
+    if len(_VALIDATE_LOCAL_CACHE) >= 128:
+        _VALIDATE_LOCAL_CACHE.clear()
+    _VALIDATE_LOCAL_CACHE[cache_key] = deepcopy(value)
     return value
 
 

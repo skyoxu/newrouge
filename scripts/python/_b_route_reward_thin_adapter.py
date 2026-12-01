@@ -379,9 +379,9 @@ def _verify_ac1(
         for ref in (origin_entry.get("binding_refs") or [])
         if isinstance(ref, dict) and ref.get("entity_id") == plan_id
     ] if isinstance(origin_entry, dict) else []
-    origin_ok = isinstance(origin_entry, dict) and plan_id in origin_plan_ids and 3 in origin_binding_revs
+    origin_ok = isinstance(origin_entry, dict) and plan_id in origin_plan_ids and any(type(rv) is int and rv >= 3 for rv in origin_binding_revs)
     if not origin_ok:
-        diagnostics.append(_diag(codec.ReasonCode.MAPPING_MISMATCH, codec.Stage.CONTENT, "task_135_origin", f"B-route origin with plan_refs={plan_id} and binding revision 3", origin_entry, "docs/planning/b-route/task-origins.v1.json"))
+        diagnostics.append(_diag(codec.ReasonCode.MAPPING_MISMATCH, codec.Stage.CONTENT, "task_135_origin", f"B-route origin with plan_refs={plan_id} and binding revision >= 3", origin_entry, "docs/planning/b-route/task-origins.v1.json"))
 
     gp_task = next((t for t in (tasks_gameplay or []) if isinstance(t, dict) and t.get("taskmaster_id") == EXPECTED_CONSUMER_TASK_ID), None)
     gp_ok = isinstance(gp_task, dict) and gp_task.get("id") == EXPECTED_BUSINESS_ID and gp_task.get("layer") == "adapter" and "consumer" in (gp_task.get("labels") or [])

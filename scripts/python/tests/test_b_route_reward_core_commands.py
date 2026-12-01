@@ -36,8 +36,9 @@ def _copy_minimal_story54_workspace(dest: Path) -> None:
         "docs/planning/b-route/task-origins.v1.json",
         "docs/planning/b-route/reward-scope-baseline.v1.json",
         f"docs/planning/b-route/plans/{reward_core.DEFAULT_PLAN_ID}/1.json",
-        f"docs/planning/b-route/bindings/{reward_core.DEFAULT_PLAN_ID}/3.json",
         ".taskmaster/tasks/tasks.json",
+        ".taskmaster/tasks/tasks_back.json",
+        ".taskmaster/tasks/tasks_gameplay.json",
         reward_core.CORE_CSPROJ_PATH,
         reward_core.OVERLAY_CONTRACTS_PATH,
         reward_core.REWARD_STATE_OWNER_PATH,
@@ -48,6 +49,14 @@ def _copy_minimal_story54_workspace(dest: Path) -> None:
         *reward_core.PRESERVED_STABLE_TESTS,
         *reward_core.STORY_55_UNTOUCHED_FILES,
     ]
+    for dir_rel in (
+        f"docs/planning/b-route/bindings/{reward_core.DEFAULT_PLAN_ID}",
+        "docs/planning/b-route/commits",
+    ):
+        src_dir = REPO_ROOT / dir_rel
+        if src_dir.is_dir():
+            for json_src in sorted(src_dir.glob("*.json")):
+                copy_files.append(json_src.relative_to(REPO_ROOT).as_posix())
     for rel in copy_files:
         src = REPO_ROOT / rel
         dst = dest / rel

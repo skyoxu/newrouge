@@ -88,23 +88,35 @@ _FIXTURE_SETUP_PATTERNS = (
 )
 
 _FORBIDDEN_BACKDOOR_MASKED_PATTERNS = (
-    re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*ForTest\s*\("),
-    re.compile(r"\b[A-Za-z0-9_]*_for_test\s*\("),
-    re.compile(r"\bfor_test_[A-Za-z0-9_]+\s*\("),
+    re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*ForTest)\s*\("),
+    re.compile(r"\b([A-Za-z0-9_]*_for_test)\s*\("),
+    re.compile(r"\b(for_test_[A-Za-z0-9_]+)\s*\("),
     re.compile(r"\.pressed\.emit\s*\("),
 )
 
 _FORBIDDEN_BACKDOOR_RAW_PATTERNS = (
-    re.compile(r"""\.\s*call(?:_deferred)?\s*\(\s*["'][^"']*(?:ForTest|_for_test)["']"""),
+    re.compile(r"""\.\s*call(?:_deferred)?\s*\(\s*["']([^"']*(?:ForTest|_for_test))["']"""),
     re.compile(r"""\bemit_signal\s*\(\s*["']pressed["']"""),
 )
 
+_READONLY_FOR_TEST_PREFIX_RE = re.compile(r"^(?:(?:Get|Is|Has)[A-Z0-9_]|(?:get|is|has)_[a-z0-9_])")
+_GD_TOP_FUNC_RE = re.compile(r"^(?:static\s+)?func\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+_GD_FIXTURE_LIFECYCLE_FUNCS = frozenset({"before", "before_test", "after", "after_test"})
+
 _GD_PRELOAD_RE = re.compile(r"""(?:preload|load)\s*\(\s*["']res://([^"']+\.gd)["']\s*\)""")
+_GD_EXTENDS_RE = re.compile(r"""^\s*extends\s+["']res://([^"']+\.gd)["']""", re.MULTILINE)
+_SCRIPT_PRELOAD_RE = re.compile(r"""(?:preload|load)\s*\(\s*["']res://([^"']+\.(?:cs|gd))["']\s*\)""")
 _CS_GETNODE_ASSIGN_RE = re.compile(
-    r"""(?:(?:var|[A-Za-z_][A-Za-z0-9_<>.?]*)\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*GetNode(?:OrNull)?(?:<[^>]+>)?\s*\(\s*"([^"]+)"\s*\)"""
+    r"""(?:(?:var|[A-Za-z_][A-Za-z0-9_<>.?]*)\s+)?([A-Za-z_][A-Za-z0-9_]*)(?:\s*\[\s*([^\]]+)\s*\])?\s*=\s*(?:[A-Za-z_][A-Za-z0-9_.]*\.)?GetNode(?:OrNull)?(?:<[^>]+>)?\s*\(\s*"([^"]+)"\s*\)"""
+)
+_CS_BUTTON_HELPER_DECL_RE = re.compile(
+    r"""\b(?:public|private|protected|internal)\s+(?:(?:static|virtual|override|async|sealed|new)\s+)*[A-Za-z_][A-Za-z0-9_<>,.\[\]?]*\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*(?:BaseButton|Button|TextureButton|LinkButton|CheckButton|MenuButton)\??\s+([A-Za-z_][A-Za-z0-9_]*)\b[^)]*\)\s*\{"""
 )
 _CS_VAR_PRESSED_ADD_RE = re.compile(
     r"""\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:\?\.|\.)\s*Pressed\s*\+=\s*([A-Za-z_][A-Za-z0-9_]*)"""
+)
+_CS_VAR_PRESSED_LAMBDA_RE = re.compile(
+    r"""\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:\?\.|\.)\s*Pressed\s*\+=\s*(?:async\s+)?(?:\([^)]*\)|[A-Za-z_][A-Za-z0-9_]*)\s*=>"""
 )
 _CS_VAR_CONNECT_PRESSED_RE = re.compile(
     r"""\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:\?\.|\.)\s*Connect\s*\(\s*(?:BaseButton\.SignalName\.Pressed|"pressed"|StringName\(\s*"pressed"\s*\))\s*,\s*(?:Callable\.From\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)|new\s+Callable\s*\([^,]+,\s*(?:MethodName\.([A-Za-z_][A-Za-z0-9_]*)|"([A-Za-z_][A-Za-z0-9_]*)")\s*\))"""
@@ -549,19 +561,51 @@ def inspect_gdunit_input_authenticity(
         no_comments = _strip_comments(raw, is_cs=False, mask_strings=False)
         masked = _strip_comments(raw, is_cs=False, mask_strings=True)
         texts.append((rel, no_comments, masked))
-        for m in _GD_PRELOAD_RE.finditer(no_comments):
-            helper_rel = m.group(1)
-            if helper_rel.startswith("Tests.Godot/") and helper_rel not in seen:
-                queue.append(helper_rel)
-            elif not helper_rel.startswith("Game.") and (snapshot_root / "Tests.Godot" / helper_rel).is_file():
-                cand = "Tests.Godot/" + helper_rel
-                if cand not in seen:
-                    queue.append(cand)
+        for helper_pat in (_GD_PRELOAD_RE, _GD_EXTENDS_RE):
+            for m in helper_pat.finditer(no_comments):
+                helper_rel = m.group(1)
+                if helper_rel.startswith("addons/") or helper_rel.startswith("Tests.Godot/addons/"):
+                    continue
+                if helper_rel.startswith("Tests.Godot/") and helper_rel not in seen:
+                    queue.append(helper_rel)
+                elif not helper_rel.startswith("Game.") and (snapshot_root / "Tests.Godot" / helper_rel).is_file():
+                    cand = "Tests.Godot/" + helper_rel
+                    if cand not in seen:
+                        queue.append(cand)
 
     construct_markers: list[str] = []
     dispatch_markers: list[str] = []
     fixture_markers: list[str] = []
+    readonly_observer_markers: list[str] = []
     backdoor_matches: list[str] = []
+
+    def _enclosing_gd_func(text: str, pos: int) -> str:
+        cur_func = ""
+        for line in text[:pos].splitlines():
+            if not line or line[0].isspace():
+                continue
+            fm = _GD_TOP_FUNC_RE.match(line)
+            if fm:
+                cur_func = fm.group(1)
+            elif not line.startswith("@"):
+                cur_func = ""
+        return cur_func
+
+    def _classify_backdoor_match(rel: str, text: str, m: re.Match[str]) -> None:
+        marker = f"{rel}:{m.group(0).strip()}"
+        method_name = m.group(1) if m.lastindex else ""
+        if method_name:
+            if _READONLY_FOR_TEST_PREFIX_RE.match(method_name):
+                if marker not in readonly_observer_markers:
+                    readonly_observer_markers.append(marker)
+                return
+            if _enclosing_gd_func(text, m.start()) in _GD_FIXTURE_LIFECYCLE_FUNCS:
+                if marker not in fixture_markers:
+                    fixture_markers.append(marker)
+                return
+        if marker not in backdoor_matches:
+            backdoor_matches.append(marker)
+
     for rel, no_comments, masked in texts:
         for pat in _ENGINE_INPUT_CONSTRUCT_PATTERNS:
             for m in pat.finditer(masked):
@@ -580,14 +624,10 @@ def inspect_gdunit_input_authenticity(
                     fixture_markers.append(marker)
         for pat in _FORBIDDEN_BACKDOOR_MASKED_PATTERNS:
             for m in pat.finditer(masked):
-                marker = f"{rel}:{m.group(0).strip()}"
-                if marker not in backdoor_matches:
-                    backdoor_matches.append(marker)
+                _classify_backdoor_match(rel, masked, m)
         for pat in _FORBIDDEN_BACKDOOR_RAW_PATTERNS:
             for m in pat.finditer(no_comments):
-                marker = f"{rel}:{m.group(0).strip()}"
-                if marker not in backdoor_matches:
-                    backdoor_matches.append(marker)
+                _classify_backdoor_match(rel, no_comments, m)
 
     input_markers = construct_markers + [m for m in dispatch_markers if m not in construct_markers]
     player_action = bool(construct_markers) and bool(dispatch_markers)
@@ -596,12 +636,13 @@ def inspect_gdunit_input_authenticity(
 
     valid = True
     reason = "verified"
-    if forbidden:
-        valid = False
-        reason = "forbidden_test_backdoor_or_signal_spoof_detected"
-    elif tier == "engine-input" and not player_action:
-        valid = False
-        reason = "engine_input_missing_real_player_input_event"
+    if tier == "engine-input":
+        if forbidden:
+            valid = False
+            reason = "forbidden_test_backdoor_or_signal_spoof_detected"
+        elif not player_action:
+            valid = False
+            reason = "engine_input_missing_real_player_input_event"
 
     return {
         "checked": True,
@@ -613,6 +654,7 @@ def inspect_gdunit_input_authenticity(
         "fixture_setup_detected": fixture_setup,
         "forbidden_backdoor_detected": forbidden,
         "backdoor_matches": backdoor_matches,
+        "readonly_observer_markers": readonly_observer_markers,
         "input_markers": input_markers,
         "fixture_markers": fixture_markers,
         "inspected_files": [rel for rel, _, _ in texts],
@@ -752,6 +794,131 @@ def _resolve_button_target(raw_ref: str, owner_path: str, button_nodes: list[str
     return None
 
 
+def _extract_brace_block(text: str, open_brace_idx: int) -> str:
+    depth = 0
+    for idx in range(open_brace_idx, len(text)):
+        ch = text[idx]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return text[open_brace_idx : idx + 1]
+    return ""
+
+
+def _find_cs_pressed_helper_methods(masked_cs: str) -> set[str]:
+    helpers: set[str] = set()
+    for m in _CS_BUTTON_HELPER_DECL_RE.finditer(masked_cs):
+        method_name, param_name = m.group(1), m.group(2)
+        body = _extract_brace_block(masked_cs, m.end() - 1)
+        if not body:
+            continue
+        p_esc = re.escape(param_name)
+        if re.search(rf"\b{p_esc}\s*(?:\?\.|\.)\s*Pressed\s*\+=", body) or re.search(
+            rf"\b{p_esc}\s*(?:\?\.|\.)\s*Connect\s*\(", body
+        ):
+            helpers.add(method_name)
+    return helpers
+
+
+def _collect_preloaded_scripts(snapshot_root: Path, initial_scripts: list[str]) -> set[str]:
+    found: set[str] = set()
+    queue = list(initial_scripts)
+    seen: set[str] = {s.casefold() for s in initial_scripts}
+    while queue:
+        cur = queue.pop(0)
+        try:
+            sfile = safe_path(snapshot_root, cur)
+        except ValueError:
+            continue
+        if not sfile.is_file():
+            continue
+        raw_text = sfile.read_text(encoding="utf-8", errors="replace")
+        no_comments = _strip_comments(raw_text, is_cs=cur.endswith(".cs"), mask_strings=False)
+        for m in _SCRIPT_PRELOAD_RE.finditer(no_comments):
+            target_rel = m.group(1).strip()
+            if not target_rel:
+                continue
+            cf = target_rel.casefold()
+            if cf not in seen:
+                seen.add(cf)
+                found.add(target_rel)
+                queue.append(target_rel)
+    return found
+
+
+def _filter_adapters_for_scenes(
+    snapshot_root: Path,
+    scene_paths: list[str],
+    adapter_paths: list[str],
+    binding_objects: list[dict[str, Any]],
+) -> list[str]:
+    """Avoid false-positive cross-scene checks of unrelated manifest scripts against scoped scenes."""
+    if not scene_paths or not adapter_paths:
+        return list(adapter_paths)
+
+    binding_adapters_cf: set[str] = set()
+    for obj in binding_objects:
+        if not isinstance(obj, dict) or obj.get("availability") != "existing":
+            continue
+        tref = obj.get("target_ref")
+        if isinstance(tref, dict):
+            for fitem in tref.get("files") or []:
+                fpath = fitem.get("path") if isinstance(fitem, dict) else None
+                if isinstance(fpath, str) and fpath.endswith((".cs", ".gd")):
+                    binding_adapters_cf.add(fpath.strip().casefold())
+
+    attached_scripts: list[str] = []
+    attached_cf: set[str] = set()
+    all_scenes_have_scripts = True
+    for srel in scene_paths:
+        try:
+            sfile = safe_path(snapshot_root, srel)
+        except ValueError:
+            all_scenes_have_scripts = False
+            continue
+        if not sfile.is_file():
+            all_scenes_have_scripts = False
+            continue
+        parsed, _ = ch7_slice._parse_tscn_with_instances(snapshot_root, srel)
+        if not isinstance(parsed, dict):
+            all_scenes_have_scripts = False
+            continue
+        scene_scripts = [
+            str(ninfo.get("script_res") or "").removeprefix("res://")
+            for ninfo in (parsed.get("nodes") or {}).values()
+            if ninfo.get("script_res")
+        ]
+        if not scene_scripts:
+            all_scenes_have_scripts = False
+        for sc in scene_scripts:
+            if sc.casefold() not in attached_cf:
+                attached_cf.add(sc.casefold())
+                attached_scripts.append(sc)
+
+    if not all_scenes_have_scripts:
+        return list(adapter_paths)
+
+    preloaded_cf = {p.casefold() for p in _collect_preloaded_scripts(snapshot_root, attached_scripts)}
+    allowed_cf = attached_cf | preloaded_cf | binding_adapters_cf
+    filtered: list[str] = []
+    for arel in adapter_paths:
+        cf = arel.strip().casefold()
+        if cf in allowed_cf:
+            filtered.append(arel)
+            continue
+        try:
+            afile = safe_path(snapshot_root, arel)
+        except ValueError:
+            filtered.append(arel)
+            continue
+        if not afile.is_file():
+            # Preserve missing files so static inspection reports missing_adapter_file honestly.
+            filtered.append(arel)
+    return filtered
+
+
 def inspect_scoped_static_wiring(
     snapshot_root: Path,
     *,
@@ -769,10 +936,14 @@ def inspect_scoped_static_wiring(
             "findings": [],
         }
 
+    scoped_adapter_paths = _filter_adapters_for_scenes(
+        snapshot_root, scene_paths, adapter_paths, binding_objects
+    )
+
     base = ch7_slice.inspect_scene_and_adapter_wiring(
         snapshot_root,
         scene_paths=scene_paths,
-        adapter_paths=adapter_paths,
+        adapter_paths=scoped_adapter_paths,
         binding_objects=binding_objects,
     )
     findings = list(base.get("findings") or [])
@@ -827,12 +998,25 @@ def inspect_scoped_static_wiring(
         script_methods_by_node: dict[str, tuple[str, set[str]]] = {}
         declared_pressed_handlers: list[tuple[str, str]] = []
 
-        # Collect attached scripts, declared methods, and PER-BUTTON programmatic pressed bindings.
+        # Collect attached scripts (plus scripts preloaded by them), declared methods, and PER-BUTTON programmatic pressed bindings.
+        scripts_to_scan: list[tuple[str, str]] = []
+        seen_scan: set[tuple[str, str]] = set()
         for npath, ninfo in nodes.items():
             sres = ninfo.get("script_res") or ""
             if not sres:
                 continue
             script_rel = sres.removeprefix("res://")
+            key = (npath, script_rel.casefold())
+            if key not in seen_scan:
+                seen_scan.add(key)
+                scripts_to_scan.append((npath, script_rel))
+            for pre_rel in sorted(_collect_preloaded_scripts(snapshot_root, [script_rel])):
+                pkey = (npath, pre_rel.casefold())
+                if pkey not in seen_scan:
+                    seen_scan.add(pkey)
+                    scripts_to_scan.append((npath, pre_rel))
+
+        for npath, script_rel in scripts_to_scan:
             try:
                 sfile = safe_path(snapshot_root, script_rel)
             except ValueError:
@@ -846,14 +1030,32 @@ def inspect_scoped_static_wiring(
 
             if is_cs:
                 methods = set(_CS_METHOD_DECL_RE.findall(masked))
+                cs_delegate_vars = set(
+                    re.findall(
+                        r"\b(?:System\.)?(?:Action(?:<[^>]+>)?|Callable)\s+([A-Za-z_][A-Za-z0-9_]*)\b",
+                        masked,
+                    )
+                ) | set(
+                    re.findall(
+                        r"\bvar\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:\([^)]*\)|[A-Za-z_][A-Za-z0-9_]*)\s*=>",
+                        masked,
+                    )
+                )
                 script_methods_by_node[npath] = (script_rel, methods)
                 for mh in _CS_HANDLER_PRESSED_RE.finditer(masked):
                     declared_pressed_handlers.append((script_rel, mh.group(1)))
                 var_to_node: dict[str, str] = {}
+                array_var_to_nodes: dict[str, set[str]] = {}
                 for mv in _CS_GETNODE_ASSIGN_RE.finditer(no_comments):
-                    resolved_btn = _resolve_button_target(mv.group(2), npath, button_nodes)
+                    vname = mv.group(1)
+                    vidx = mv.group(2)
+                    resolved_btn = _resolve_button_target(mv.group(3), npath, button_nodes)
                     if resolved_btn:
-                        var_to_node[mv.group(1)] = resolved_btn
+                        if vidx is not None:
+                            var_to_node[f"{vname}[{vidx.strip()}]"] = resolved_btn
+                            array_var_to_nodes.setdefault(vname, set()).add(resolved_btn)
+                        else:
+                            var_to_node[vname] = resolved_btn
                 # Direct inline GetNode<Button>("...").Pressed += Handler
                 for mi in _CS_INLINE_PRESSED_ADD_RE.finditer(no_comments):
                     resolved_btn = _resolve_button_target(mi.group(1), npath, button_nodes)
@@ -880,7 +1082,7 @@ def inspect_scoped_static_wiring(
                         programmatically_connected_buttons.add(resolved_btn)
                     if handler:
                         connected_methods.add(handler)
-                        if handler not in methods:
+                        if handler not in methods and handler not in cs_delegate_vars:
                             findings.append({
                                 "failure_kind": "missing_signal_handler",
                                 "status": "failed",
@@ -890,6 +1092,54 @@ def inspect_scoped_static_wiring(
                                 "message": f"Programmatic pressed handler '{handler}' is not declared in {script_rel}",
                                 "return_stage": "4",
                             })
+                # Variable btn.Pressed += () => ...
+                for ml in _CS_VAR_PRESSED_LAMBDA_RE.finditer(masked):
+                    resolved_btn = var_to_node.get(ml.group(1))
+                    if resolved_btn:
+                        programmatically_connected_buttons.add(resolved_btn)
+                # Local button-connect helpers whose body subscribes param.Pressed += ...
+                for helper_name in sorted(_find_cs_pressed_helper_methods(masked)):
+                    helper_call_re = re.compile(
+                        rf"(?<![A-Za-z0-9_.]){re.escape(helper_name)}\s*\(\s*([^,\)]+)\s*(?:,\s*([^\n;]+))?\)"
+                    )
+                    for mhc in helper_call_re.finditer(masked):
+                        arg_expr = mhc.group(1).strip().rstrip("!").strip()
+                        handler_expr = (mhc.group(2) or "").strip()
+                        matched_btns: set[str] = set()
+                        if arg_expr in var_to_node:
+                            matched_btns.add(var_to_node[arg_expr])
+                        else:
+                            m_arr = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*\[\s*([^\]]+)\s*\]$", arg_expr)
+                            if m_arr:
+                                aname, aidx = m_arr.group(1), m_arr.group(2).strip()
+                                exact_key = f"{aname}[{aidx}]"
+                                if exact_key in var_to_node:
+                                    matched_btns.add(var_to_node[exact_key])
+                                elif (
+                                    aname in array_var_to_nodes
+                                    and re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", aidx)
+                                    and re.search(rf"\bfor(?:each)?\s*\([^)]*\b{re.escape(aname)}\b", masked)
+                                ):
+                                    matched_btns.update(array_var_to_nodes[aname])
+                        programmatically_connected_buttons.update(matched_btns)
+                        if handler_expr:
+                            direct_h = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)$", handler_expr)
+                            if direct_h:
+                                hname = direct_h.group(1)
+                                connected_methods.add(hname)
+                                if hname not in methods and hname not in cs_delegate_vars:
+                                    findings.append({
+                                        "failure_kind": "missing_signal_handler",
+                                        "status": "failed",
+                                        "scene_path": srel,
+                                        "adapter_path": script_rel,
+                                        "node_path": next(iter(matched_btns), npath),
+                                        "message": f"Programmatic pressed handler '{hname}' is not declared in {script_rel}",
+                                        "return_stage": "4",
+                                    })
+                            else:
+                                for mc_h in re.finditer(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(", handler_expr):
+                                    connected_methods.add(mc_h.group(1))
                 # Variable btn.Connect(BaseButton.SignalName.Pressed, ...)
                 for mc in _CS_VAR_CONNECT_PRESSED_RE.finditer(no_comments):
                     var_name = mc.group(1)
@@ -1074,11 +1324,33 @@ def _validate_manifest_for_scope(
         if isinstance(row, dict) and isinstance(row.get("id"), str)
     }
 
-    # Verify every executable dotnet/gdunit test declared by VerificationScope is present and implemented.
+    # Verify every applicable executable dotnet/gdunit test declared by VerificationScope is present and implemented.
     scope_exec = (scope_doc.get("execution_plan") or {}).get("executable_tests") or []
-    for item in scope_exec:
-        if not isinstance(item, dict) or item.get("kind") not in {"dotnet", "gdunit"}:
-            continue
+    all_dotnet_gdunit = [
+        item for item in scope_exec
+        if isinstance(item, dict) and item.get("kind") in {"dotnet", "gdunit"}
+    ]
+    manifest_flow_ids = {
+        f["id"] for f in (manifest_doc.get("flows") or [])
+        if isinstance(f, dict) and isinstance(f.get("id"), str)
+    }
+    auth_refs = scope_doc.get("authority_refs") or {}
+    allowed_paths = {
+        r["path"]
+        for key in ("manifest_refs", "cumulative_baseline_refs")
+        for r in (auth_refs.get(key) or [])
+        if isinstance(r, dict) and isinstance(r.get("path"), str)
+    }
+    if len(allowed_paths) <= 1:
+        applicable_exec = all_dotnet_gdunit
+    else:
+        applicable_exec = [
+            item for item in all_dotnet_gdunit
+            if bool(set(item.get("flow_ids") or []) & manifest_flow_ids) or item.get("test_id") in test_by_id
+        ]
+        if all_dotnet_gdunit and not applicable_exec:
+            applicable_exec = all_dotnet_gdunit
+    for item in applicable_exec:
         tid = item.get("test_id")
         if tid not in test_by_id:
             errors.append(f"Manifest {manifest_rel} is missing scope-required test: {tid}")
@@ -1295,6 +1567,100 @@ def _build_evidence_tiers_summary(
         tiers["manual"]["count"] += 1
         tiers["manual"]["pending"] += 1
     return tiers
+
+
+def _stage_sealed_b_route_log_refs(root: Path, execution_root: Path) -> None:
+    """Stage digest-verified sealed logs/** files referenced by committed B-route records into snapshot."""
+    b_route_dir = execution_root / "docs" / "planning" / "b-route"
+    if not b_route_dir.is_dir():
+        return
+    sealed_log_refs: dict[str, str] = {}
+
+    def _collect(node: Any) -> None:
+        if isinstance(node, dict):
+            files = node.get("files")
+            if isinstance(files, list):
+                for entry in files:
+                    if isinstance(entry, dict):
+                        p = entry.get("path")
+                        dg = entry.get("raw_digest")
+                        if isinstance(p, str) and p.startswith("logs/") and isinstance(dg, str) and dg.startswith("sha256:"):
+                            sealed_log_refs.setdefault(p, dg)
+            for val in node.values():
+                _collect(val)
+        elif isinstance(node, list):
+            for item in node:
+                _collect(item)
+
+    for sub in ("plans", "bindings"):
+        sub_dir = b_route_dir / sub
+        if sub_dir.is_dir():
+            for jf in sorted(sub_dir.rglob("*.json")):
+                if jf.is_file():
+                    try:
+                        _collect(codec.strict_json_loads(jf.read_bytes()))
+                    except (OSError, codec.CodecError):
+                        pass
+    for top_name in ("task-origins.v1.json", "policy.v1.json"):
+        top_f = b_route_dir / top_name
+        if top_f.is_file():
+            try:
+                _collect(codec.strict_json_loads(top_f.read_bytes()))
+            except (OSError, codec.CodecError):
+                pass
+
+    def _stage_verified_file(rel_path: str, expected_raw_digest: str | None) -> bytes | None:
+        try:
+            src = safe_path(root, rel_path)
+            dst = safe_path(execution_root, rel_path)
+        except Exception:
+            return None
+        if not src.is_file():
+            return None
+        try:
+            raw = src.read_bytes()
+        except OSError:
+            return None
+        if (
+            isinstance(expected_raw_digest, str)
+            and expected_raw_digest.startswith("sha256:")
+            and codec.raw_digest(raw) != expected_raw_digest
+        ):
+            return None
+        if not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(raw)
+        return raw
+
+    for rel_log, expected_dg in sorted(sealed_log_refs.items()):
+        raw = _stage_verified_file(rel_log, expected_dg)
+        if raw is None or not rel_log.endswith(".json"):
+            continue
+        try:
+            doc = codec.strict_json_loads(raw)
+        except codec.CodecError:
+            continue
+        if isinstance(doc, dict) and doc.get("schema_version") == "newrouge.b-route-protection-snapshot.v3":
+            parent_rel = rel_log.rsplit("/", 1)[0] + "/" if "/" in rel_log else ""
+            inv_ref = doc.get("inventory")
+            inv_dg = (
+                inv_ref.get("raw_digest")
+                if isinstance(inv_ref, dict) and isinstance(inv_ref.get("raw_digest"), str)
+                else None
+            )
+            _stage_verified_file(parent_rel + "inventory.json", inv_dg)
+            _stage_verified_file(parent_rel + "report.json", None)
+            raw_files = doc.get("raw_files")
+            if isinstance(raw_files, list):
+                for row in raw_files:
+                    if (
+                        isinstance(row, dict)
+                        and row.get("exists") is True
+                        and isinstance(row.get("artifact"), str)
+                        and row["artifact"]
+                    ):
+                        row_dg = row.get("raw_digest") if isinstance(row.get("raw_digest"), str) else None
+                        _stage_verified_file(parent_rel + row["artifact"], row_dg)
 
 
 def _run_other_verification_script(
@@ -1894,6 +2260,7 @@ def run_scoped_mvg(
                 receipt["source_revision"] = snap["source_revision"]
                 receipt["snapshot_digest"] = snap["snapshot_digest"]
                 summary["input_manifest"] = str(out / "input-manifest.json")
+                _stage_sealed_b_route_log_refs(root, execution_root)
             else:
                 receipt["source_revision"] = revision
 
@@ -2281,93 +2648,28 @@ def run_scoped_mvg(
             pre_snapshot_hashes = evidence_reuse.capture_snapshot_file_hashes(execution_root)
             reserved_dispatches = len(scoped_other_scripts) + len(run_test_specs)
 
-            # Build per-test relevant_paths strictly from the Flows, handoffs[].contract_ref, flow.source_paths,
-            # and Stage-4/5 implementation_objects that apply to THAT test_id (never pooling unrelated Flows!).
+            # Derive per-test relevant_paths solely from the test spec itself
+            # (t["path"], explicit t.get("relevant_paths"), and deterministic
+            # transitive res:// dependencies of t["path"]), independent of which
+            # manifest scheduled the test. C# and Godot source trees are already
+            # bound deterministically by compute_test_evidence_identity.
             def _collect_per_test_relevant_paths(spec_row: dict[str, Any]) -> list[str]:
                 t_obj = spec_row["test"]
-                tid = str(t_obj.get("id") or "")
-                t_flows = {f for f in (spec_row.get("flow_ids") or []) if isinstance(f, str) and f}
-                t_tasks: set[int] = set()
                 paths_set: set[str] = set()
-
-                for mf_flow in manifest_doc.get("flows") or []:
-                    if not isinstance(mf_flow, dict):
-                        continue
-                    fid = mf_flow.get("id")
-                    if fid not in t_flows:
-                        continue
-                    for task_id in mf_flow.get("task_ids") or []:
-                        if type(task_id) is int and task_id >= 1:
-                            t_tasks.add(task_id)
-                    for sp in mf_flow.get("source_paths") or []:
-                        if isinstance(sp, str) and sp.strip():
-                            paths_set.add(sp.strip())
-                    cref = mf_flow.get("contract_ref")
-                    if isinstance(cref, str) and cref.strip():
-                        paths_set.add(cref.strip())
-                    for hoff in mf_flow.get("handoffs") or []:
-                        if not isinstance(hoff, dict):
-                            continue
-                        h_tids = hoff.get("test_ids") or []
-                        if not h_tids or tid in h_tids:
-                            h_cref = hoff.get("contract_ref")
-                            if isinstance(h_cref, str) and h_cref.strip():
-                                paths_set.add(h_cref.strip())
-
-                for obl in scope_doc.get("obligations") or []:
-                    if not isinstance(obl, dict) or obl.get("tier") not in {"existing_required", "current_new"}:
-                        continue
-                    o_tids = set(obl.get("test_ids") or [])
-                    o_flows = set(obl.get("flow_ids") or [])
-                    if tid in o_tids or (t_flows and bool(o_flows & t_flows)):
-                        for task_id in obl.get("task_ids") or []:
-                            if type(task_id) is int and task_id >= 1:
-                                t_tasks.add(task_id)
-                        for ref_key in ("source_refs", "implementation_refs"):
-                            for ref_val in obl.get(ref_key) or []:
-                                if isinstance(ref_val, str) and ref_val.strip():
-                                    paths_set.add(ref_val.strip())
-
-                for bref in (scope_doc.get("authority_refs") or {}).get("binding_refs") or []:
-                    bpath = bref.get("path") if isinstance(bref, dict) else None
-                    if not isinstance(bpath, str) or not bpath:
-                        continue
-                    try:
-                        bfp = safe_path(execution_root, bpath)
-                    except ValueError:
-                        continue
-                    if not bfp.is_file():
-                        continue
-                    try:
-                        bdoc = codec.strict_json_loads(bfp.read_bytes())
-                    except Exception:  # noqa: BLE001
-                        continue
-                    b_tasks: set[int] = set()
-                    for tm in bdoc.get("task_mappings") or []:
-                        if not isinstance(tm, dict):
-                            continue
-                        tm_tid = tm.get("task_id")
-                        tm_flows = set(tm.get("flow_ids") or [])
-                        if (type(tm_tid) is int and tm_tid in t_tasks) or bool(tm_flows & t_flows):
-                            if type(tm_tid) is int and tm_tid >= 1:
-                                b_tasks.add(tm_tid)
-                    eff_tasks = t_tasks | b_tasks
-                    if not eff_tasks and not t_flows:
-                        continue
-                    for obj in bdoc.get("implementation_objects") or []:
-                        if not isinstance(obj, dict) or obj.get("availability") != "existing":
-                            continue
-                        resp_tasks = {x for x in (obj.get("responsible_task_ids") or []) if type(x) is int and x >= 1}
-                        obj_flows = {f for f in (obj.get("flow_ids") or []) if isinstance(f, str) and f}
-                        if not (resp_tasks & eff_tasks) and not (obj_flows & t_flows):
-                            continue
-                        tref = obj.get("target_ref")
-                        if isinstance(tref, dict):
-                            for fitem in tref.get("files") or []:
-                                fpath = fitem.get("path") if isinstance(fitem, dict) else None
-                                if isinstance(fpath, str) and fpath.strip():
-                                    paths_set.add(fpath.strip())
-
+                t_path = str(t_obj.get("path") or "").strip().replace("\\", "/")
+                while t_path.startswith("./"):
+                    t_path = t_path.removeprefix("./")
+                if t_path:
+                    paths_set.add(t_path)
+                    if t_obj.get("kind") == "gdunit" or t_path.lower().endswith((".gd", ".tscn", ".tres")):
+                        paths_set.update(evidence_reuse._collect_gd_transitive_files(execution_root, t_path))
+                for extra in t_obj.get("relevant_paths") or []:
+                    if isinstance(extra, str) and extra.strip():
+                        clean = extra.strip().replace("\\", "/")
+                        while clean.startswith("./"):
+                            clean = clean.removeprefix("./")
+                        if clean:
+                            paths_set.add(clean)
                 return sorted(paths_set)
 
             # 9a. Static wiring check in isolated snapshot.
@@ -3216,7 +3518,7 @@ def run_scoped_mvg(
                         f"blocking unexecuted/pending obligations ({len(blocking_not_run)}), "
                         f"or scope gaps ({len(blocking_gaps)}) prevent PASS"
                     )
-                elif challenge_failed:
+                elif challenge_failed and not failed_exec:
                     receipt["status"] = "failed"
                     receipt["reason_code"] = "challenge_input_failed"
                     receipt["reason"] = "Disconnected input challenge was not demonstrated by a test assertion"

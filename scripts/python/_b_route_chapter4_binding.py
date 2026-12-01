@@ -957,8 +957,9 @@ def _verify_existing_asset_content(
     # Enforce layer path rules by implementation object kind.
     if kind in ("command", "read_only_state"):
         _require(
-            rel_path.startswith("Game.Core/Contracts/") and rel_path.endswith(".cs"),
-            "Game.Core/Contracts/**.cs path for command/read_only_state contract asset",
+            (rel_path.startswith("Game.Core/Contracts/") or rel_path.startswith("Game.Core/Services/"))
+            and rel_path.endswith(".cs"),
+            "Game.Core/Contracts/**.cs or Game.Core/Services/**.cs path for command/read_only_state asset",
             rel_path,
             codec.ReasonCode.INVALID_REFERENCE,
             entity_id=obj_id,
@@ -1032,6 +1033,17 @@ def _verify_existing_asset_content(
         if rel_path.startswith("Game.Core/Contracts/"):
             _validate_contract_source(rel_path, text, event_types_map)
         else:
+            if rel_path.startswith("Game.Core/"):
+                bcl_issues = validate_contracts._validate_bcl_only(rel_path, text)
+                _require(
+                    not bcl_issues,
+                    "BCL-only Game.Core implementation without Godot.* or non-BCL dependencies",
+                    bcl_issues,
+                    codec.ReasonCode.SEMANTIC_ERROR,
+                    entity_id=obj_id,
+                    resume_ref=rel_path,
+                    return_stage="4",
+                )
             _check_no_empty_interfaces_or_dtos(rel_path, text)
         cleaned = _strip_csharp_comments(text)
         # Extract simple symbol token from expected_type (supports Namespace.Type, Type<T>, Type.Member).
@@ -2714,10 +2726,18 @@ def _build_stage4_binding(
         )
 
     # Retain any prior implementation objects not superseded by id (preserving cumulative obligations).
+    # Drop superseded 3C command:/state: placeholders once Stage-4 refines the canonical id.
     for prior_obj in prior_binding.get("implementation_objects", []):
-        if prior_obj["id"] not in seen_obj_ids:
-            impl_objects.append(deepcopy(prior_obj))
-            seen_obj_ids.add(prior_obj["id"])
+        pid = prior_obj["id"]
+        if pid in seen_obj_ids:
+            continue
+        if prior_obj.get("lifecycle") == "planned_for_chapter4_refinement":
+            if pid.startswith("command:") and pid[len("command:"):] in command_ids_refined:
+                continue
+            if pid.startswith("state:") and pid[len("state:"):] in state_ids_refined:
+                continue
+        impl_objects.append(deepcopy(prior_obj))
+        seen_obj_ids.add(pid)
     impl_objects.sort(key=lambda item: item["id"])
 
     # Enforce complete Stage-4 coverage of EVERY 3B plan command and state definition.
@@ -3169,8 +3189,8 @@ def build(
     plan = codec.strict_json_loads(snapshot.read(plan_ref["path"]))
     prior_binding = codec.strict_json_loads(snapshot.read(prior_binding_ref["path"]))
     _require(
-        prior_binding.get("stage") in ("3C", "4"),
-        "prior binding stage 3C or 4",
+        prior_binding.get("stage") in ("3C", "4", "5"),
+        "prior binding stage 3C, 4, or 5",
         prior_binding.get("stage"),
         codec.ReasonCode.CONFLICT,
         entity_id=plan_id,

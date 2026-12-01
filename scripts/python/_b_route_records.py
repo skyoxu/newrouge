@@ -20,6 +20,9 @@ BASE = "docs/planning/b-route/"
 CATALOG_PATH = BASE + "catalog.v1.json"
 PROJECTION_CODEC = codec.PROJECTION_CODEC
 SCHEMA_DIRECTORY = Path(__file__).resolve().parents[2] / BASE / "schemas"
+_DEFAULT_SCHEMA_DIRECTORY = SCHEMA_DIRECTORY
+_TASK_DOC_DIGEST_CACHE: dict[tuple[str, str], str] = {}
+_VALIDATED_RECORD_SCHEMA_CACHE: set[tuple[str, str]] = set()
 
 
 def _fail(code: codec.ReasonCode, *, path: str | None = None,
@@ -133,6 +136,20 @@ def _validate_schema(value: dict, path: str | None) -> None:
               expected="approved record identity adapter", actual=schema)
     try:
         validator = _schema_validator(schema)
+    except codec.CodecError:
+        raise
+    except Exception as error:
+        _fail(codec.ReasonCode.SCHEMA_RESOURCE_ERROR, path=path, stage=codec.Stage.SCHEMA,
+              expected="locally resolvable schema", actual=type(error).__name__)
+    dg = None
+    if SCHEMA_DIRECTORY == _DEFAULT_SCHEMA_DIRECTORY and type(value) is dict:
+        try:
+            dg = codec.canonical_digest(value)
+        except Exception:
+            dg = None
+        if dg is not None and (schema, dg) in _VALIDATED_RECORD_SCHEMA_CACHE:
+            return
+    try:
         error = next(validator.iter_errors(value), None)
     except codec.CodecError:
         raise
@@ -168,6 +185,10 @@ def _validate_schema(value: dict, path: str | None) -> None:
         _fail(code,
               path=path, pointer=pointer, stage=codec.Stage.SCHEMA,
               expected={"rule": error.validator, "constraint": error.validator_value}, actual=error.message)
+    if SCHEMA_DIRECTORY == _DEFAULT_SCHEMA_DIRECTORY and dg is not None:
+        if len(_VALIDATED_RECORD_SCHEMA_CACHE) >= 1024:
+            _VALIDATED_RECORD_SCHEMA_CACHE.clear()
+        _VALIDATED_RECORD_SCHEMA_CACHE.add((schema, dg))
 
 
 def _managed_path(value: dict) -> str:
@@ -446,6 +467,10 @@ class _Bytes:
         self.observed = {}
         self.aliases = {}
         self.addresses = {}
+        self._contained_cache = {}
+        self._lookup_cache = {}
+        self._step_cache = {}
+        self._root_resolved = None
         for path, data in records.items():
             key = self.lookup(path)
             if type(data) is not bytes:
@@ -456,30 +481,36 @@ class _Bytes:
             self.candidates[key] = data
             self.original_paths[key] = path
 
-    def _contained(self, path: str) -> Path | None:
+    def _contained(self, path: str, *, _bypass_cache: bool = False) -> Path | None:
         if self.root is None:
             return None
+        if not _bypass_cache and path in self._contained_cache:
+            return self._contained_cache[path]
         try:
-            base = self.root.resolve(strict=True)
-            base_spellings = [base]
-            spelling = str(base)
-            alternate = None
-            if base.drive:
-                if spelling.upper().startswith("\\\\?\\UNC\\"):
-                    alternate = Path("\\\\" + spelling[8:])
-                elif spelling.startswith("\\\\?\\") and len(base.drive) == 6 and base.drive[-1] == ":":
-                    alternate = Path(spelling[4:])
-                elif base.drive.startswith("\\\\") and not spelling.startswith("\\\\?\\"):
-                    alternate = Path("\\\\?\\UNC\\" + spelling[2:])
-                elif len(base.drive) == 2 and base.drive[-1] == ":":
-                    alternate = Path("\\\\?\\" + spelling)
-            # Only the fully existing repository root gets another comparison
-            # spelling, proven by object identity. Never rewrite a missing tail.
-            if alternate is not None:
-                if not alternate.samefile(base):
-                    _fail(codec.ReasonCode.PATH_UNPROVABLE, path=path, stage=codec.Stage.PATH,
-                          expected="equivalent existing root spelling", actual=str(alternate))
-                base_spellings.append(alternate.resolve(strict=True))
+            if not _bypass_cache and self._root_resolved is not None:
+                base, base_spellings = self._root_resolved
+            else:
+                base = self.root.resolve(strict=True)
+                base_spellings = [base]
+                spelling = str(base)
+                alternate = None
+                if base.drive:
+                    if spelling.upper().startswith("\\\\?\\UNC\\"):
+                        alternate = Path("\\\\" + spelling[8:])
+                    elif spelling.startswith("\\\\?\\") and len(base.drive) == 6 and base.drive[-1] == ":":
+                        alternate = Path(spelling[4:])
+                    elif base.drive.startswith("\\\\") and not spelling.startswith("\\\\?\\"):
+                        alternate = Path("\\\\?\\UNC\\" + spelling[2:])
+                    elif len(base.drive) == 2 and base.drive[-1] == ":":
+                        alternate = Path("\\\\?\\" + spelling)
+                # Only the fully existing repository root gets another comparison
+                # spelling, proven by object identity. Never rewrite a missing tail.
+                if alternate is not None:
+                    if not alternate.samefile(base):
+                        _fail(codec.ReasonCode.PATH_UNPROVABLE, path=path, stage=codec.Stage.PATH,
+                              expected="equivalent existing root spelling", actual=str(alternate))
+                    base_spellings.append(alternate.resolve(strict=True))
+                self._root_resolved = (base, base_spellings)
             active_links = set()
             steps = 0
 
@@ -505,6 +536,11 @@ class _Bytes:
                     if part == "..":
                         current = current.parent
                     else:
+                        if not _bypass_cache:
+                            cached_step = self._step_cache.get((current, part))
+                            if cached_step is not None:
+                                current = cached_step
+                                continue
                         try:
                             parent_info = current.lstat()
                         except FileNotFoundError:
@@ -554,7 +590,10 @@ class _Bytes:
                             finally:
                                 active_links.remove(candidate)
                         else:
-                            current = candidate.resolve(strict=True)
+                            resolved_child = candidate.resolve(strict=True)
+                            if not _bypass_cache:
+                                self._step_cache[(current, part)] = resolved_child
+                            current = resolved_child
                 return current
 
             current = base
@@ -568,7 +607,9 @@ class _Bytes:
                 if matched is None:
                     _fail(codec.ReasonCode.UNSAFE_PATH, path=path, stage=codec.Stage.PATH,
                           expected="root-contained public segment target", actual=str(current))
-            return base / current.relative_to(matched)
+            result = base / current.relative_to(matched)
+            self._contained_cache[path] = result
+            return result
         except codec.CodecError:
             raise
         except (OSError, RuntimeError, ValueError, RecursionError) as error:
@@ -588,12 +629,14 @@ class _Bytes:
         self.observed[key] = data
         return data
 
-    def lookup(self, path: str) -> str:
+    def lookup(self, path: str, *, _bypass_cache: bool = False) -> str:
+        if not _bypass_cache and path in self._lookup_cache:
+            return self._lookup_cache[path]
         original = _path(path)
         key = original
-        resolved = self._contained(path)
+        resolved = self._contained(path, _bypass_cache=_bypass_cache)
         if resolved is not None:
-            base = self.root.resolve(strict=True)
+            base = self._root_resolved[0] if self._root_resolved is not None else self.root.resolve(strict=True)
             key = resolved.relative_to(base).as_posix()
         # Path equality follows the native host's path comparison rules, even
         # when the candidate file does not exist. Keep the first spelling as the
@@ -601,11 +644,16 @@ class _Bytes:
         key = self.addresses.setdefault(Path(key), key)
         if key != original:
             self.aliases[path] = key
+        self._lookup_cache[path] = key
         return key
 
     def stable(self) -> None:
+        self._contained_cache.clear()
+        self._lookup_cache.clear()
+        self._step_cache.clear()
+        self._root_resolved = None
         for spelling, key in list(self.aliases.items()):
-            if self.lookup(spelling) != key:
+            if self.lookup(spelling, _bypass_cache=True) != key:
                 _fail(codec.ReasonCode.FILE_CHANGED, path=spelling, expected=key, actual="lookup target changed")
         for path, data in self.observed.items():
             if codec.read_reference_bytes(self.root, path) != data:
@@ -1100,12 +1148,51 @@ class _PublicationHistory(_Bundle):
         return
 
 
+_PUB_HISTORY_CACHE: dict[tuple[str, str, str, str], tuple[tuple[str, str], ...]] = {}
+
+
 def _publication_history(root, *, catalog_raw, receipt_ref, extra_candidates=None):
     """Validate actual formal evidence for a separately proven catalog lineage."""
+    root_path = Path(root)
+    valid_extra = extra_candidates is None or (
+        type(extra_candidates) is dict
+        and all(type(k) is str and type(v) is bytes for k, v in extra_candidates.items())
+    )
     candidates = {CATALOG_PATH: catalog_raw}
     if extra_candidates:
-        candidates.update(extra_candidates)
-    bundle = _PublicationHistory(candidates, Path(root), CATALOG_PATH, None, None)
+        if isinstance(extra_candidates, Mapping):
+            candidates.update(extra_candidates)
+        else:
+            candidates = extra_candidates
+    cache_key = None
+    if type(catalog_raw) is bytes and type(receipt_ref) is dict and valid_extra:
+        try:
+            extra_dg = codec.canonical_digest(
+                {k: codec.raw_digest(v) for k, v in extra_candidates.items()}
+            ) if extra_candidates else ""
+            cache_key = (
+                str(root_path.resolve()),
+                codec.raw_digest(catalog_raw),
+                codec.canonical_digest(receipt_ref),
+                extra_dg,
+            )
+        except Exception:
+            cache_key = None
+    if cache_key is not None and cache_key in _PUB_HISTORY_CACHE:
+        obs_digests = _PUB_HISTORY_CACHE[cache_key]
+        probe = _Bytes(candidates, root_path)
+        all_match = True
+        try:
+            for obs_path, expected_dg in obs_digests:
+                if codec.raw_digest(probe.read(obs_path)) != expected_dg:
+                    all_match = False
+                    break
+        except Exception:
+            all_match = False
+        if all_match:
+            return
+        _PUB_HISTORY_CACHE.pop(cache_key, None)
+    bundle = _PublicationHistory(candidates, root_path, CATALOG_PATH, None, None)
     catalog = bundle.load(CATALOG_PATH)
     # A superseded operation must retain its own real immutable receipt and
     # target closure even when no current head selects that receipt anymore.
@@ -1113,6 +1200,13 @@ def _publication_history(root, *, catalog_raw, receipt_ref, extra_candidates=Non
     bundle.expand()
     bundle.relationships(catalog)
     bundle.bytes.stable()
+    if cache_key is not None and not bundle.bytes.aliases:
+        if len(_PUB_HISTORY_CACHE) >= 128:
+            _PUB_HISTORY_CACHE.clear()
+        _PUB_HISTORY_CACHE[cache_key] = tuple(
+            (obs_path, codec.raw_digest(obs_raw))
+            for obs_path, obs_raw in sorted(bundle.bytes.observed.items())
+        )
 
 
 class _PublishedBundle(_Bundle):
@@ -1479,6 +1573,11 @@ def task_document_digest(path, raw):
     No arbitrary nested status is ignored; root metadata, row order, definition
     fields and direct subtask fields retain their original owner semantics.
     """
+    cache_key = None
+    if type(path) is str and type(raw) is bytes:
+        cache_key = (_path(path).casefold(), codec.raw_digest(raw))
+        if cache_key in _TASK_DOC_DIGEST_CACHE:
+            return _TASK_DOC_DIGEST_CACHE[cache_key]
     from copy import deepcopy
     from _b_route_protection import task_definition_projection
     value = deepcopy(codec.strict_json_loads(raw))
@@ -1493,7 +1592,12 @@ def task_document_digest(path, raw):
         value = [task_definition_projection(row) for row in value]
     else:
         _fail(codec.ReasonCode.INVALID_REFERENCE, path=path, expected='actual Task triplet path', actual=path)
-    return codec.canonical_digest(value)
+    res = codec.canonical_digest(value)
+    if cache_key is not None:
+        if len(_TASK_DOC_DIGEST_CACHE) >= 128:
+            _TASK_DOC_DIGEST_CACHE.clear()
+        _TASK_DOC_DIGEST_CACHE[cache_key] = res
+    return res
 
 
 def validate_compensation_sources(frozen, *, candidates, root, task_join, verify_tasks=True):

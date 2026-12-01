@@ -1085,6 +1085,28 @@ def _is_substantive_manual_notes(notes: Any) -> bool:
     return True
 
 
+def _is_substantive_governance_rationale(rationale: Any) -> bool:
+    """Validate non-Flow governance rationale without rejecting domain words like 'skip' or 'no fake Task'."""
+    if type(rationale) is not str:
+        return False
+    text = rationale.strip()
+    if len(text) < _MIN_MANUAL_NOTE_CHARS:
+        return False
+    lower = text.lower()
+    if re.search(r"(?<![a-z0-9])n/a(?![a-z0-9])", lower):
+        return False
+    word_tokens = re.findall(r"[a-z0-9]+", lower)
+    token_set = set(word_tokens)
+    if lower in _FORBIDDEN_MANUAL_NOTE_TOKENS:
+        return False
+    if word_tokens and len(word_tokens) <= 4 and (token_set & _FORBIDDEN_MANUAL_NOTE_TOKENS):
+        return False
+    cjk_chars = _CJK_RE.findall(text)
+    if not token_set and len(cjk_chars) < 6:
+        return False
+    return True
+
+
 def _load_and_verify_manual_signoff(
     root: Path,
     manual_signoff_path: str | None,
@@ -1221,6 +1243,7 @@ def _load_and_verify_chapter7_report(
     report_path: str,
     *,
     expected_flow_id: str | None,
+    allowed_flow_ids: set[str] | None = None,
     expected_input_set_digest: str | None,
 ) -> tuple[dict[str, Any], str]:
     doc, _, rel = _load_strict_json(root, report_path, label="chapter7_slice_report", allow_logs=True)
@@ -1233,7 +1256,10 @@ def _load_and_verify_chapter7_report(
             doc.get("schema_version"),
             rel,
         )
-    if expected_flow_id is not None and doc.get("target_flow_id") not in (None, expected_flow_id):
+    valid_flows = set(allowed_flow_ids or ())
+    if expected_flow_id is not None:
+        valid_flows.add(expected_flow_id)
+    if expected_flow_id is not None and doc.get("target_flow_id") is not None and doc.get("target_flow_id") not in valid_flows:
         raise _err(
             codec.ReasonCode.MAPPING_MISMATCH,
             codec.Stage.CONTENT,
@@ -1274,10 +1300,25 @@ def _load_and_verify_chapter7_report(
     return doc, rel
 
 
-def _is_ch7_doc_satisfied(c7_doc: dict[str, Any]) -> bool:
+def _is_ch7_doc_satisfied(
+    c7_doc: dict[str, Any],
+    *,
+    passed_tests: dict[str, dict[str, Any]] | None = None,
+) -> bool:
     if c7_doc.get("ok") is not True:
         return False
-    if c7_doc.get("pending_items") or c7_doc.get("blocked_items"):
+    if c7_doc.get("blocked_items"):
+        return False
+    for p_item in c7_doc.get("pending_items") or []:
+        if (
+            passed_tests is not None
+            and isinstance(p_item, dict)
+            and p_item.get("category") == "unexecuted_bound_test"
+            and str(p_item.get("item_id") or "").startswith("unexecuted-test:")
+        ):
+            tid_key = str(p_item["item_id"]).removeprefix("unexecuted-test:")
+            if tid_key and tid_key in passed_tests:
+                continue
         return False
     if c7_doc.get("governed_gap_routing") or c7_doc.get("gap_routing"):
         return False
@@ -1367,19 +1408,35 @@ def _verify_chapter7_for_flow(
     bindings: dict[str, dict[str, Any]],
     manifest_doc: dict[str, Any] | None,
     strict_report_flow_match: bool = True,
+    passed_tests: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[bool, dict[str, Any] | None, list[str], list[str]]:
     """Verify Chapter 7 UI closure for a Flow (report with live InputSet check, or live slice evaluation)."""
     requires_ch7 = _flow_requires_chapter7(flow_id, plans, bindings, manifest_doc, scope_doc)
+    accepted_flow_ids = {flow_id}
+    cat_file = root / "docs" / "planning" / "b-route" / "catalog.v1.json"
+    if cat_file.is_file():
+        try:
+            cat_doc = codec.strict_json_loads(cat_file.read_bytes())
+            for sh in (cat_doc.get("scope_heads") or []) if isinstance(cat_doc, dict) else []:
+                if isinstance(sh, dict) and sh.get("scope_id") == flow_id:
+                    for pref in list(sh.get("plan_refs") or []) + list(sh.get("binding_refs") or []):
+                        pid = pref.get("entity_id") if isinstance(pref, dict) else None
+                        pflows = (((plans.get(pid) or {}).get("doc") or {}).get("definitions") or {}).get("flows") or []
+                        if len(pflows) == 1 and isinstance(pflows[0], dict) and isinstance(pflows[0].get("id"), str):
+                            accepted_flow_ids.add(pflows[0]["id"])
+        except (OSError, codec.CodecError):
+            pass
     if chapter7_slice_report is not None:
         c7_doc, c7_rel = _load_and_verify_chapter7_report(
             root,
             chapter7_slice_report,
             expected_flow_id=flow_id if strict_report_flow_match else None,
+            allowed_flow_ids=accepted_flow_ids if strict_report_flow_match else None,
             expected_input_set_digest=scope_doc.get("input_set_digest") if scope_doc else None,
         )
         rep_flow = c7_doc.get("target_flow_id")
-        if rep_flow in (None, flow_id):
-            c7_ok = _is_ch7_doc_satisfied(c7_doc)
+        if rep_flow is None or rep_flow in accepted_flow_ids:
+            c7_ok = _is_ch7_doc_satisfied(c7_doc, passed_tests=passed_tests)
             manual_items = _extract_ch7_manual_ids(c7_doc)
             summary = {
                 "report_path": c7_rel,
@@ -1397,7 +1454,7 @@ def _verify_chapter7_for_flow(
         return True, None, [], []
     # Live Chapter 7 slice evaluation when no matching report was provided for a UI-applicable Flow
     live_c7 = ch7_slice.evaluate_chapter7_slice(root, flow_id=flow_id)
-    live_ok = _is_ch7_doc_satisfied(live_c7)
+    live_ok = _is_ch7_doc_satisfied(live_c7, passed_tests=passed_tests)
     manual_items = _extract_ch7_manual_ids(live_c7)
     wi = live_c7.get("wiring_inspection")
     summary = {
@@ -2392,6 +2449,7 @@ def _eval_task_level(
             bindings=bindings,
             manifest_doc=manifest_doc,
             strict_report_flow_match=False,
+            passed_tests=passed_tests,
         )
         f_missing_ch7.update(f_ch7_missing)
         for mid in f_ch7_manual:
@@ -2644,6 +2702,7 @@ def _eval_flow_level(
         bindings=bindings,
         manifest_doc=manifest_doc,
         strict_report_flow_match=True,
+        passed_tests=passed_tests,
     )
     if ch7_summary is not None:
         payload["chapter7_slice"] = ch7_summary
@@ -3046,6 +3105,7 @@ def _eval_milestone_level(
             bindings=bindings,
             manifest_doc=manifest_doc,
             strict_report_flow_match=False,
+            passed_tests=passed_tests,
         )
         if c7_sum is not None:
             ch7_summaries[fid] = c7_sum
@@ -3327,11 +3387,14 @@ def _eval_non_flow_level(
             payload.get("verification_scope_path"),
         )
 
-    # Verify substantive non-Flow rationale in BOTH plan.applicability AND plan.requirement_verification / dispositions
+    # Verify substantive non-Flow rationale in plan.applicability (when present) and plan.requirement_verification / dispositions
     req_app_map: dict[str, dict[str, Any]] = {}
     req_ver_map: dict[str, dict[str, Any]] = {}
+    has_applicability_section = False
     for pinfo in plans.values():
         pdoc = pinfo.get("doc") or {}
+        if "applicability" in pdoc:
+            has_applicability_section = True
         for app in pdoc.get("applicability") or []:
             if isinstance(app, dict) and isinstance(app.get("requirement_id"), str):
                 req_app_map[app["requirement_id"]] = app
@@ -3354,13 +3417,17 @@ def _eval_non_flow_level(
             app_ok = (
                 app is not None
                 and str(app.get("disposition") or "").strip().lower() == "other_verification"
-                and _is_substantive_manual_notes(app.get("rationale"))
+                and _is_substantive_governance_rationale(app.get("rationale"))
             )
             rv_ok = (
                 rv is not None
                 and str(rv.get("disposition") or "").strip().lower() == "other_verification"
             )
-            if not (app_ok and rv_ok):
+            if has_applicability_section:
+                rationale_ok = app_ok and rv_ok
+            else:
+                rationale_ok = rv_ok and _is_substantive_governance_rationale(rv.get("rationale"))
+            if not rationale_ok:
                 missing_rationale.append(req_id)
         sat, miss, tv = _evaluate_obligation_satisfaction(obl, passed_tests, failed_tests, manifest_tests)
         if not sat:

@@ -41,7 +41,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-03-2026 17:10
-last_updated: '2026-11-30'
+last_updated: '2026-12-01'
 project: newrouge
 project_key: newrouge-b-route
 tracking_system: taskmaster-authoritative-planning-view
@@ -131,7 +131,7 @@ development_status:
   5-4-实现奖励受控生产命令与只读状态边界: done
   5-5-将原生reward场景接入必要c-薄适配: done
   5-6-使奖励重入与continue沿既有存档边界恢复: done
-  5-7-以windows真实输入完成奖励双路径取证: backlog
+  5-7-以windows真实输入完成奖励双路径取证: done
   5-8-在证据齐备后切换新增需求默认入口为b: backlog
   5-9-核对a退出资格并交付统一门禁能力: backlog
   5-10-在条件成熟后实际撤权并清理a写入兼容: backlog

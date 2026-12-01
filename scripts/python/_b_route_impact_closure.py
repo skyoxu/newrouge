@@ -1157,13 +1157,24 @@ def _pending_journals(root: Path) -> list[str]:
         if type(doc) is not dict:
             found.append(rel)
             return
-        state = doc.get("status", doc.get("state"))
+        state = doc.get("status", doc.get("state", doc.get("phase")))
         if state is None:
             if require_status:
                 found.append(rel)
             return
         if str(state).strip().lower() not in TERMINAL_JOURNAL_STATES:
             found.append(rel)
+
+    def _is_terminal_json(rel: str) -> bool:
+        try:
+            loaded = _read_json(root, rel, allow_logs=True)
+        except codec.CodecError:
+            return False
+        if loaded is None or type(loaded[0]) is not dict:
+            return False
+        doc = loaded[0]
+        st = doc.get("phase", doc.get("status", doc.get("state")))
+        return st is not None and str(st).strip().lower() in TERMINAL_JOURNAL_STATES
 
     def listing(rel: str) -> tuple[list[str], list[str]]:
         files, dirs, safe = _safe_listdir(root, rel, allow_logs=True)
@@ -1177,10 +1188,24 @@ def _pending_journals(root: Path) -> list[str]:
             check(f"{OPERATIONS_STORE}/{name}", require_status=False)
     _files, op_dirs = listing(f"{OPERATIONS_STORE}/operations")
     for directory in op_dirs:
-        files, _sub = listing(f"{OPERATIONS_STORE}/operations/{directory}")
+        base_op = f"{OPERATIONS_STORE}/operations/{directory}"
+        files, _sub = listing(base_op)
+        has_pending_marker = any(name.endswith(".pending.json") for name in files)
+        if has_pending_marker:
+            for name in files:
+                if name.endswith(".pending.json"):
+                    found.append(f"{base_op}/{name}")
+        settled_by_commit = (
+            not has_pending_marker
+            and "commit.json" in files
+            and _is_terminal_json(f"{base_op}/commit.json")
+            and ("public-sync-journal.json" not in files or _is_terminal_json(f"{base_op}/public-sync-journal.json"))
+        )
         for name in files:
-            if name.endswith(".json"):
-                check(f"{OPERATIONS_STORE}/operations/{directory}/{name}", require_status=False)
+            if name == "operation.json" and settled_by_commit:
+                continue
+            if name.endswith(".json") and not name.endswith(".pending.json"):
+                check(f"{base_op}/{name}", require_status=False)
     for marker in PENDING_MARKERS:
         if _file_exists(root, marker) or os.path.lexists(root.joinpath(*marker.split("/"))):
             found.append(marker)

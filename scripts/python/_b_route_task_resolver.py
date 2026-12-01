@@ -75,6 +75,24 @@ _NA_LABEL_RE = re.compile(
 )
 _B_TRACE_KEYS = frozenset({"plan_refs", "binding_refs", "origin_route", "b_route_origin"})
 
+_FROZEN_CACHE_MAX = 16
+_PARSED_FROZEN_JSON_BY_DIGEST: dict[str, Any] = {}
+_VERIFIED_SNAPSHOT_BY_DIGEST: dict[
+    tuple[str, str, str, str | None, tuple[tuple[str, str], ...]],
+    tuple[dict[str, Any], dict[str, Any]],
+] = {}
+
+
+def _parse_frozen_json_cached(raw: bytes) -> Any:
+    dg = codec.raw_digest(raw)
+    if dg in _PARSED_FROZEN_JSON_BY_DIGEST:
+        return deepcopy(_PARSED_FROZEN_JSON_BY_DIGEST[dg])
+    parsed = codec.strict_json_loads(raw)
+    if len(_PARSED_FROZEN_JSON_BY_DIGEST) >= _FROZEN_CACHE_MAX:
+        _PARSED_FROZEN_JSON_BY_DIGEST.pop(next(iter(_PARSED_FROZEN_JSON_BY_DIGEST)))
+    _PARSED_FROZEN_JSON_BY_DIGEST[dg] = deepcopy(parsed)
+    return parsed
+
 
 def _diag(
     code: codec.ReasonCode,
@@ -1254,14 +1272,54 @@ def _load_frozen_a_snapshot(
     snapshot_path: str,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Verify a Story 1.5 protection snapshot and record all its archive bytes in Observations."""
-    observations.read(snapshot_path)
-    snapshot, report, _raw_files = protection._load_snapshot(root, snapshot_path)
+    snap_raw = observations.read(snapshot_path)
+    snap_dg = codec.raw_digest(snap_raw)
     parent = snapshot_path.rsplit("/", 1)[0] + "/" if "/" in snapshot_path else ""
-    observations.read(parent + "inventory.json")
-    observations.read(parent + "report.json", optional=True)
+    report_raw = observations.read(parent + "report.json", optional=True)
+    report_dg = codec.raw_digest(report_raw) if report_raw is not None else None
+
+    if any(k[0] == snapshot_path and k[1] == snap_dg and k[3] == report_dg for k in _VERIFIED_SNAPSHOT_BY_DIGEST):
+        inv_raw_opt = observations.read(parent + "inventory.json", optional=True)
+        if inv_raw_opt is not None:
+            inv_dg_opt = codec.raw_digest(inv_raw_opt)
+            matching_key = next(
+                (
+                    k for k in _VERIFIED_SNAPSHOT_BY_DIGEST
+                    if k[0] == snapshot_path and k[1] == snap_dg and k[2] == inv_dg_opt and k[3] == report_dg
+                ),
+                None,
+            )
+            if matching_key is not None:
+                cached_snap = _VERIFIED_SNAPSHOT_BY_DIGEST[matching_key][0]
+                artifact_digests: list[tuple[str, str]] = []
+                all_present = True
+                for row in cached_snap["raw_files"]:
+                    if row.get("exists") is True and row.get("artifact"):
+                        art_raw_opt = observations.read(parent + row["artifact"], optional=True)
+                        if art_raw_opt is None:
+                            all_present = False
+                            break
+                        artifact_digests.append((row["artifact"], codec.raw_digest(art_raw_opt)))
+                if all_present:
+                    cache_key = (snapshot_path, snap_dg, inv_dg_opt, report_dg, tuple(artifact_digests))
+                    cached_verified = _VERIFIED_SNAPSHOT_BY_DIGEST.get(cache_key)
+                    if cached_verified is not None:
+                        return deepcopy(cached_verified[0]), deepcopy(cached_verified[1])
+
+    snapshot, report, _raw_files = protection._load_snapshot(root, snapshot_path)
+    inv_raw = observations.read(parent + "inventory.json")
+    inv_dg = codec.raw_digest(inv_raw)
+    report_raw2 = observations.read(parent + "report.json", optional=True)
+    report_dg2 = codec.raw_digest(report_raw2) if report_raw2 is not None else None
+    verified_digests: list[tuple[str, str]] = []
     for row in snapshot["raw_files"]:
         if row.get("exists") is True and row.get("artifact"):
-            observations.read(parent + row["artifact"])
+            art_raw = observations.read(parent + row["artifact"])
+            verified_digests.append((row["artifact"], codec.raw_digest(art_raw)))
+    cache_key = (snapshot_path, snap_dg, inv_dg, report_dg2, tuple(verified_digests))
+    if len(_VERIFIED_SNAPSHOT_BY_DIGEST) >= _FROZEN_CACHE_MAX:
+        _VERIFIED_SNAPSHOT_BY_DIGEST.pop(next(iter(_VERIFIED_SNAPSHOT_BY_DIGEST)))
+    _VERIFIED_SNAPSHOT_BY_DIGEST[cache_key] = (deepcopy(snapshot), deepcopy(report))
     return snapshot, report
 
 
@@ -1404,7 +1462,8 @@ def _resolve_frozen_a_candidate(
         if owner == "authority" and not ref_path.endswith(".json"):
             matched_refs.append({"owner": owner, "ref": ref["ref"], "kind": "authority"})
             continue
-        doc = codec.strict_json_loads(observations.read(ref_path))
+        ref_raw = observations.read(ref_path)
+        doc = _parse_frozen_json_cached(ref_raw)
         if type(doc) is not dict:
             _fail(
                 codec.ReasonCode.INVALID_TYPE,

@@ -229,7 +229,11 @@ _CS_GETNODE_UNTYPED_RE = re.compile(
 _CS_CLASS_RE = re.compile(
     r"\b(?:public|internal|private|protected)?\s*(?:sealed\s+|abstract\s+|partial\s+)*class\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?::\s*([A-Za-z_][A-Za-z0-9_\.]*))?"
 )
-_GD_NODE_REF_RE = re.compile(r'(?:get_node(?:_or_null)?\(\s*"([^"]+)"\s*\)|\$(?:"([^"]+)"|([A-Za-z0-9_/%]+)))')
+_GD_NODE_REF_RE = re.compile(r'(?:get_node(_or_null)?\(\s*"([^"]+)"\s*\)|\$(?:"([^"]+)"|([A-Za-z0-9_/%]+)))')
+_GD_PREV_IDENT_DOT_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*$")
+_GD_NULL_FALLBACK_IF_RE = re.compile(r"^\s*if\s+([A-Za-z_][A-Za-z0-9_]*)\s*==\s*null\s*:")
+_GD_ASSIGN_LHS_RE = re.compile(r"^\s*(?:var\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(?::[^=]+)?=\s*")
+_PROJECT_AUTOLOAD_ENTRY_RE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\"\*?res://([^\"]+)\"")
 _GD_FUNC_RE = re.compile(r"^\s*func\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", re.MULTILINE)
 _CS_METHOD_RE = re.compile(
     r"(?:^|[;\}\n])\s*(?:(?:public|private|protected|internal)\s+)?(?:(?:static|virtual|override|async|sealed|new|partial)\s+)*(?:void|Task(?:<[^>]+>)?|[A-Za-z_][A-Za-z0-9_<>\.\?]*)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(",
@@ -991,13 +995,42 @@ def _parse_tscn_with_instances(
     return parsed, findings
 
 
+def _parse_project_autoloads(root_path: Path) -> set[str]:
+    """Read Godot [autoload] singleton names from project.godot when present."""
+    proj = root_path / "project.godot"
+    if not proj.is_file():
+        return set()
+    autoloads: set[str] = set()
+    in_autoload = False
+    for raw_line in proj.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw_line.strip()
+        if line.startswith("[") and line.endswith("]"):
+            in_autoload = line == "[autoload]"
+            continue
+        if not in_autoload or not line or line.startswith(";"):
+            continue
+        m = _PROJECT_AUTOLOAD_ENTRY_RE.match(line)
+        if m:
+            autoloads.add(m.group(1))
+    return autoloads
+
+
+def _is_declared_autoload_ref(node_ref: str, autoload_names: set[str]) -> bool:
+    cleaned = str(node_ref or "").strip().replace("\\", "/")
+    if not cleaned.startswith("/root/") or not autoload_names:
+        return False
+    tail = cleaned[len("/root/") :]
+    first_seg = tail.split("/", 1)[0]
+    return first_seg in autoload_names
+
+
 def _resolve_scene_node(
     parsed_scene: dict[str, Any],
     raw_ref: str,
     *,
     owner_path: str = ".",
 ) -> dict[str, Any] | None:
-    """Resolve a Godot node path relative to owner_path (supports '.', '..', and '%UniqueName', no bare-name fallback)."""
+    """Resolve a Godot node path relative to owner_path (supports '.', '..', '%UniqueName', and '/root/<RootName>/...')."""
     ref = str(raw_ref or "").strip()
     if not ref:
         return None
@@ -1018,7 +1051,15 @@ def _resolve_scene_node(
 
     cleaned = ref.replace("\\", "/")
     if cleaned.startswith("/"):
-        # Absolute tree paths are outside local scene-tree relative binding unless anchored at root name.
+        if cleaned.startswith("/root/"):
+            root_node = nodes.get(".")
+            root_name = str(root_node.get("name") or "") if isinstance(root_node, dict) else ""
+            tail = cleaned[len("/root/") :]
+            parts = [p for p in tail.split("/") if p]
+            if root_name and parts and parts[0] == root_name:
+                if len(parts) == 1:
+                    return root_node
+                return _resolve_scene_node(parsed_scene, "/".join(parts[1:]), owner_path=".")
         return None
     base_parts = [] if norm_owner == "." else [p for p in norm_owner.split("/") if p]
     for seg in cleaned.split("/"):
@@ -1285,6 +1326,7 @@ def inspect_scene_and_adapter_wiring(
                     }
                 )
 
+    autoload_names = _parse_project_autoloads(root_path)
     # Check adapter GetNode<T> bindings, type compatibility, and lifecycle anti-patterns.
     for arel in all_adapter_paths:
         afile, canon_arel, path_err = _resolve_contained_path(
@@ -1376,6 +1418,8 @@ def inspect_scene_and_adapter_wiring(
                 for m_gn in _CS_GETNODE_RE.finditer(no_comments):
                     expected_t = m_gn.group(1).strip()
                     node_ref = m_gn.group(2).strip()
+                    if _is_declared_autoload_ref(node_ref, autoload_names):
+                        continue
                     matched_node = None
                     matched_scene = None
                     for srel, owner_npath in candidate_targets:
@@ -1428,6 +1472,8 @@ def inspect_scene_and_adapter_wiring(
                             )
                 for m_untyped in _CS_GETNODE_UNTYPED_RE.finditer(no_comments):
                     node_ref = m_untyped.group(1).strip()
+                    if _is_declared_autoload_ref(node_ref, autoload_names):
+                        continue
                     if not any(
                         _resolve_scene_node(parsed_scenes[srel], node_ref, owner_path=owner_npath) is not None
                         for srel, owner_npath in candidate_targets
@@ -1448,28 +1494,57 @@ def inspect_scene_and_adapter_wiring(
                         )
         elif canon_arel.endswith(".gd") and candidate_targets:
             no_comments_gd = _strip_comments(atext, is_cs=False, mask_strings=False)
+            gd_lines = no_comments_gd.splitlines()
+            resolved_gd_vars: set[str] = set()
             for m_gd in _GD_NODE_REF_RE.finditer(no_comments_gd):
-                node_ref = (m_gd.group(1) or m_gd.group(2) or m_gd.group(3) or "").strip()
+                is_or_null = bool(m_gd.group(1))
+                node_ref = (m_gd.group(2) or m_gd.group(3) or m_gd.group(4) or "").strip()
                 if not node_ref:
                     continue
-                if not any(
+                if _is_declared_autoload_ref(node_ref, autoload_names):
+                    continue
+                prefix = no_comments_gd[max(0, m_gd.start() - 64) : m_gd.start()]
+                if is_or_null:
+                    m_recv = _GD_PREV_IDENT_DOT_RE.search(prefix)
+                    if m_recv and m_recv.group(1) != "self":
+                        # Optional lookup on a child/external node, not self's scene tree.
+                        continue
+                line_idx = no_comments_gd[: m_gd.start()].count("\n")
+                cur_line = gd_lines[line_idx] if line_idx < len(gd_lines) else ""
+                m_lhs = _GD_ASSIGN_LHS_RE.match(cur_line)
+                lhs_var = m_lhs.group(1) if m_lhs else ""
+                matched_any = any(
                     _resolve_scene_node(parsed_scenes[srel], node_ref, owner_path=owner_npath) is not None
                     for srel, owner_npath in candidate_targets
-                ):
-                    findings.append(
-                        {
-                            "failure_kind": "broken_node_binding",
-                            "status": "failed",
-                            "scene_path": candidate_targets[0][0],
-                            "adapter_path": canon_arel,
-                            "node_path": node_ref,
-                            "message": (
-                                f"Broken node binding in {canon_arel}: node ref '{node_ref}' "
-                                f"not found in {candidate_targets[0][0]}"
-                            ),
-                            "return_stage": "4",
-                        }
-                    )
+                )
+                if matched_any:
+                    if lhs_var:
+                        resolved_gd_vars.add(lhs_var)
+                    continue
+                if is_or_null and lhs_var and lhs_var in resolved_gd_vars and line_idx > 0:
+                    prev_non_empty = ""
+                    for p_idx in range(line_idx - 1, max(-1, line_idx - 4), -1):
+                        if gd_lines[p_idx].strip():
+                            prev_non_empty = gd_lines[p_idx]
+                            break
+                    m_if = _GD_NULL_FALLBACK_IF_RE.match(prev_non_empty)
+                    if m_if and m_if.group(1) == lhs_var:
+                        # Defensive fallback get_node_or_null after an already-resolved primary path.
+                        continue
+                findings.append(
+                    {
+                        "failure_kind": "broken_node_binding",
+                        "status": "failed",
+                        "scene_path": candidate_targets[0][0],
+                        "adapter_path": canon_arel,
+                        "node_path": node_ref,
+                        "message": (
+                            f"Broken node binding in {canon_arel}: node ref '{node_ref}' "
+                            f"not found in {candidate_targets[0][0]}"
+                        ),
+                        "return_stage": "4",
+                    }
+                )
 
     # Check Stage-4 binding_objects declared node_paths and expected_type against .tscn.
     for obj in binding_objects:

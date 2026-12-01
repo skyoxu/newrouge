@@ -451,8 +451,13 @@ def _index_records(ctx: _Ctx, index: _Index) -> None:
                 if category != "out_of_scope_future" and fid not in future_flows:
                     flows_here.add(fid)
             for test_id in test_ids:
+                owned_manifest_flows = [
+                    fid for fid in flow_ids
+                    if fid in index.flows and test_id in index.flows[fid]["test_ids"]
+                ]
                 for fid in flow_ids:
-                    index.test_flows.setdefault(test_id, set()).add(fid)
+                    if not owned_manifest_flows or fid not in index.flows or fid in owned_manifest_flows:
+                        index.test_flows.setdefault(test_id, set()).add(fid)
         for item in doc.get("implementation_objects") or []:
             if type(item) is not dict or type(item.get("id")) is not str or not item["id"].strip():
                 continue
