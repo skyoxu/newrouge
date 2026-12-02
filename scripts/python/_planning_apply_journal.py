@@ -123,7 +123,9 @@ STAGE5_OBLIGATIONS_SCHEMA = "newrouge.b-route-stage5-obligations-operation.v1"
 STAGE5_OBLIGATIONS_REQUEST = "newrouge.b-route-stage5-obligations-request.v1"
 POLICY_SWITCH_SCHEMA = "newrouge.b-route-policy-switch-operation.v1"
 POLICY_SWITCH_REQUEST = "newrouge.b-route-policy-switch-request.v1"
-EXTRA_OPERATION_SCHEMAS = ("policy-switch-operation",)
+A_REVOCATION_SCHEMA = "newrouge.b-route-a-revocation-operation.v1"
+A_REVOCATION_REQUEST = "newrouge.b-route-a-revocation-request.v1"
+EXTRA_OPERATION_SCHEMAS = ("policy-switch-operation", "a-revocation-operation")
 PENDING_SCHEMA = "newrouge.b-route-adoption-pending.v1"
 OPERATION_STORE = "logs/ci/b-route-operations"
 _VALIDATED_OP_BY_DIGEST: dict[str, dict] = {}
@@ -142,6 +144,8 @@ def operation_validator(schema_id, directory=None):
             except OSError as error:
                 schemas.fail(codec.ReasonCode.SCHEMA_RESOURCE_ERROR, "local offline schema resources", str(error))
         elif schema_id == POLICY_SWITCH_SCHEMA and extra_name == "policy-switch-operation":
+            schemas.fail(codec.ReasonCode.SCHEMA_RESOURCE_ERROR, "local offline schema resources", str(extra_path))
+        elif schema_id == A_REVOCATION_SCHEMA and extra_name == "a-revocation-operation":
             schemas.fail(codec.ReasonCode.SCHEMA_RESOURCE_ERROR, "local offline schema resources", str(extra_path))
     try:
         import jsonschema  # noqa: F401
@@ -175,6 +179,8 @@ def _operation_schema(value, definition=None, *, schema_id=None):
             schema_id = STAGE5_OBLIGATIONS_SCHEMA
         elif version in (POLICY_SWITCH_SCHEMA, POLICY_SWITCH_REQUEST):
             schema_id = POLICY_SWITCH_SCHEMA
+        elif version in (A_REVOCATION_SCHEMA, A_REVOCATION_REQUEST):
+            schema_id = A_REVOCATION_SCHEMA
         elif (definition == 'Target' and type(value) is dict
               and value.get('verification_mode') == 'task_definition_projection'
               and 'before_projection_digest' in value):
@@ -303,6 +309,7 @@ def _operation_validate(root, value):
                        CHAPTER4_BINDING_SCHEMA if request['schema_version'] == CHAPTER4_BINDING_REQUEST else
                        STAGE5_OBLIGATIONS_SCHEMA if request['schema_version'] == STAGE5_OBLIGATIONS_REQUEST else
                        POLICY_SWITCH_SCHEMA if request['schema_version'] == POLICY_SWITCH_REQUEST else
+                       A_REVOCATION_SCHEMA if request['schema_version'] == A_REVOCATION_REQUEST else
                        ADOPTION_V2_SCHEMA if request['schema_version'] == ADOPTION_V2_REQUEST else OPERATION_SCHEMA)
     if value['schema_version'] != expected_schema:
         _operation_fail(codec.ReasonCode.SCHEMA_MISMATCH, 'same request/envelope version', value['schema_version'])
@@ -355,6 +362,52 @@ def _operation_validate(root, value):
         reh_ref = request['prerequisites'].get('rehearsal_receipt_ref')
         if reh_ref is not None:
             _operation_path(root, reh_ref)
+    elif request['schema_version'] == A_REVOCATION_REQUEST:
+        if value['schema_version'] != A_REVOCATION_SCHEMA or frozen['producer'] != 'a_revocation':
+            _operation_fail(codec.ReasonCode.CONFLICT, 'exact a_revocation producer dispatch', value['schema_version'])
+        references = []
+        action = request.get('action')
+        cand_pol = request.get('candidate_policy')
+        cand_sb = cand_pol.get('switch_boundary') if type(cand_pol) is dict else {}
+        gate_binding = request.get('gate_binding') or {}
+        comp = request.get('compensates')
+        rev_meta = frozen.get('revocation_meta') or {}
+        prior_ref = gate_binding.get('prior_eligibility_ref')
+        prior_dg = gate_binding.get('prior_eligibility_digest')
+        if (prior_ref is None) != (prior_dg is None):
+            _operation_fail(codec.ReasonCode.CONFLICT, 'paired prior_eligibility_ref and prior_eligibility_digest', value['operation_id'])
+        if prior_ref is not None:
+            _operation_path(root, prior_ref)
+        if len(frozen['targets']) != 1 or rev_meta.get('action') != action:
+            _operation_fail(codec.ReasonCode.CONFLICT, 'single governed policy target matching action', value['operation_id'])
+        for target in frozen['targets']:
+            if target.get('path') != 'docs/planning/b-route/policy.v1.json':
+                _operation_fail(codec.ReasonCode.UNSAFE_PATH, 'governed policy target only; journal never deletes source files', target.get('path'))
+            if target.get('after_payload') != cand_pol:
+                _operation_fail(codec.ReasonCode.CONFLICT, 'target after_payload matches candidate_policy', value['operation_id'])
+        if action == 'revoke_a_write_compatibility':
+            if (
+                cand_sb.get('a_write_allowed') is not False
+                or list(cand_sb.get('allowed_a_operations') or []) != ['resume-task', 'chapter6-route']
+                or comp is not None
+                or gate_binding.get('eligibility_status') != 'allowed'
+            ):
+                _operation_fail(codec.ReasonCode.CONFLICT, 'consistent revoke_a_write_compatibility payload', value['operation_id'])
+        elif action == 'compensate_a_revocation':
+            if (
+                cand_sb.get('a_write_allowed') is not True
+                or list(cand_sb.get('allowed_a_operations') or []) != ['resume-task', 'chapter6-route', 'run-single-task-chapter6']
+                or type(comp) is not dict
+                or type(comp.get('operation_id')) is not str
+                or not comp['operation_id']
+                or comp['operation_id'] == value['operation_id']
+                or gate_binding.get('eligibility_status') != 'compensation_reviewed'
+            ):
+                _operation_fail(codec.ReasonCode.CONFLICT, 'consistent compensate_a_revocation payload', value['operation_id'])
+            comp_receipt_rel = 'docs/planning/b-route/commits/' + comp['operation_id'] + '.json'
+            _operation_no_reparse(_operation_path(root, comp_receipt_rel))
+        else:
+            _operation_fail(codec.ReasonCode.CONFLICT, 'known a_revocation action', action)
     else:
         if value['schema_version'] not in (OPERATION_SCHEMA, ADOPTION_V2_SCHEMA):
             _operation_fail(codec.ReasonCode.CONFLICT, 'exact adoption producer dispatch', value['schema_version'])
@@ -417,6 +470,14 @@ def _recheck_operation_paths(root, value):
         reh_ref = request['prerequisites'].get('rehearsal_receipt_ref')
         if reh_ref is not None:
             _operation_no_reparse(_operation_path(root, reh_ref))
+    elif request['schema_version'] == A_REVOCATION_REQUEST:
+        references = []
+        prior_ref = request['gate_binding'].get('prior_eligibility_ref')
+        if prior_ref is not None:
+            _operation_no_reparse(_operation_path(root, prior_ref))
+        comp = request.get('compensates')
+        if type(comp) is dict and type(comp.get('operation_id')) is str and comp['operation_id']:
+            _operation_no_reparse(_operation_path(root, 'docs/planning/b-route/commits/' + comp['operation_id'] + '.json'))
     else:
         material = request['material']
         references = [request['review_ref'], *([request['host_review_ref']] if 'host_review_ref' in request else []),
@@ -579,6 +640,7 @@ def draft_operation(root, *, request_raw, frozen, state='prepared'):
                CHAPTER4_BINDING_SCHEMA if request['schema_version'] == CHAPTER4_BINDING_REQUEST else
                STAGE5_OBLIGATIONS_SCHEMA if request['schema_version'] == STAGE5_OBLIGATIONS_REQUEST else
                POLICY_SWITCH_SCHEMA if request['schema_version'] == POLICY_SWITCH_REQUEST else
+               A_REVOCATION_SCHEMA if request['schema_version'] == A_REVOCATION_REQUEST else
                ADOPTION_V2_SCHEMA if request['schema_version'] == ADOPTION_V2_REQUEST else OPERATION_SCHEMA)
     value = {'schema_version': version, 'codec_version': codec.CODEC_VERSION,
         'operation_id': request['operation_id'], 'state': state,
@@ -612,6 +674,7 @@ def prepare_operation(root, *, operation_id, request_raw, frozen):
                CHAPTER4_BINDING_SCHEMA if request['schema_version'] == CHAPTER4_BINDING_REQUEST else
                STAGE5_OBLIGATIONS_SCHEMA if request['schema_version'] == STAGE5_OBLIGATIONS_REQUEST else
                POLICY_SWITCH_SCHEMA if request['schema_version'] == POLICY_SWITCH_REQUEST else
+               A_REVOCATION_SCHEMA if request['schema_version'] == A_REVOCATION_REQUEST else
                ADOPTION_V2_SCHEMA if request['schema_version'] == ADOPTION_V2_REQUEST else OPERATION_SCHEMA)
     value = {"schema_version": version, "codec_version": codec.CODEC_VERSION,
         "operation_id": operation_id, "state": "prepared",

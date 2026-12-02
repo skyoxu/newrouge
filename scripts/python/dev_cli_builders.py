@@ -2006,3 +2006,69 @@ def build_b_route_a_exit_gate_cmd(args) -> list[str]:
     if getattr(args, "require_allowed", False):
         cmd.append("--require-allowed")
     return cmd
+
+
+A_REVOCATION_FORBIDDEN_FLAGS: tuple[str, ...] = (
+    "force",
+    "use_cached_allow",
+    "bypass_59_gate",
+    "delete_code",
+    "delete_source",
+    "mutate_tasks",
+    "write_tasks",
+    "set_status",
+    "draft",
+    "allow_unready",
+    "refresh_knowledge",
+    "mark_done",
+    "create_tasks",
+    "create_readiness",
+)
+
+
+def build_b_route_a_revocation_cmd(args) -> list[str]:
+    for flag in A_REVOCATION_FORBIDDEN_FLAGS:
+        if getattr(args, flag, False):
+            raise ValueError(f"b-route-a-revocation forbids flag: {flag}")
+    for attr_name in vars(args):
+        if attr_name.startswith("skip_"):
+            raise ValueError(f"b-route-a-revocation forbids skip flag: {attr_name}")
+    cmd = [
+        sys.executable,
+        "-B",
+        str(Path(__file__).resolve().with_name("revoke_b_route_a_compatibility.py")),
+    ]
+    root = getattr(args, "root", ".")
+    if root is None or type(root) is bool or not str(root).strip():
+        raise ValueError("b-route-a-revocation requires nonempty --root")
+    cmd += ["--root", str(root)]
+    mode_flags = (
+        ("inspect", "--inspect"),
+        ("verify_bounded_block", "--verify-bounded-block"),
+        ("verify_readiness", "--verify-readiness"),
+        ("completion_check", "--completion-check"),
+        ("apply", "--apply"),
+        ("compensate", "--compensate"),
+        ("recover", "--recover"),
+        ("recover_inspect", "--recover-inspect"),
+    )
+    chosen_modes = [flag for attr, flag in mode_flags if getattr(args, attr, False)]
+    if len(chosen_modes) > 1:
+        raise ValueError(f"b-route-a-revocation accepts at most one mode flag, got: {chosen_modes}")
+    cmd += chosen_modes
+    for attr_name, flag_name in (
+        ("operation_id", "--operation-id"),
+        ("prior_eligibility", "--prior-eligibility"),
+        ("compensates_operation_id", "--compensates-operation-id"),
+        ("report", "--report"),
+    ):
+        val = getattr(args, attr_name, None)
+        if val is not None:
+            if type(val) is bool or not str(val).strip():
+                raise ValueError(f"b-route-a-revocation optional {flag_name} must be a nonempty string")
+            cmd += [flag_name, str(val)]
+    if getattr(args, "require_scope_leases", False):
+        cmd.append("--require-scope-leases")
+    if getattr(args, "require_complete", False):
+        cmd.append("--require-complete")
+    return cmd

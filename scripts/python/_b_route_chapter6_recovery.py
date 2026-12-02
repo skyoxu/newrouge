@@ -2115,6 +2115,7 @@ def evaluate_chapter6_recovery(
                 durable_signals=durable_signals,
                 extra={"reopen_check": reopen_check_a},
             )
+        a_exec_ok = True
         if presence.get("has_adr_0040") and (root_path / task_resolver.TRIPLET["master"]).is_file():
             gate_a = ch6_gate.evaluate_chapter6_gate(
                 root_path,
@@ -2141,11 +2142,37 @@ def evaluate_chapter6_recovery(
                     route_required=gate_a.get("route_required"),
                     extra={"gate_result": gate_a},
                 )
+            a_exec_ok = bool(gate_a.get("execution_allowed", True))
+            if not a_exec_ok and not recommendation_only:
+                d_rev = ch6_gate._diag(
+                    codec.ReasonCode.CONFLICT,
+                    stage=codec.Stage.BUNDLE,
+                    entity_id=str(validated_tid),
+                    expected={"a_write_allowed": True, "route_required": "B"},
+                    actual={"operation": operation, "a_write_allowed": False, "route_required": "B"},
+                    resume_ref=task_resolver.POLICY_PATH,
+                )
+                return _blocked_recovery_result(
+                    task_id=validated_tid,
+                    operation=operation,
+                    consumer=consumer,
+                    recommendation_only=recommendation_only,
+                    route="blocked",
+                    reason_code=codec.ReasonCode.CONFLICT.value,
+                    reason="frozen_a_write_revoked",
+                    return_stage="3C",
+                    resume_ref=task_resolver.POLICY_PATH,
+                    diagnostics=[d_rev],
+                    started=started,
+                    durable_signals=durable_signals,
+                    route_required="B",
+                    extra={"gate_result": gate_a},
+                )
         elapsed = round(max(0.0, time.monotonic() - started), 6)
         return {
             "schema_version": SCHEMA,
             "ok": True,
-            "execution_allowed": True,
+            "execution_allowed": a_exec_ok,
             "task_id": validated_tid,
             "operation": operation,
             "consumer": consumer,
@@ -2379,10 +2406,47 @@ def evaluate_chapter6_recovery(
             },
         )
 
+    gate_exec_allowed = bool(gate_res.get("execution_allowed", True))
+    if (
+        gate_res.get("route") == "A"
+        and (gate_res.get("frozen_a_boundary") or {}).get("a_write_allowed") is False
+    ):
+        gate_exec_allowed = False
+    if not gate_exec_allowed and not recommendation_only:
+        d_rev = ch6_gate._diag(
+            codec.ReasonCode.CONFLICT,
+            stage=codec.Stage.BUNDLE,
+            entity_id=str(validated_tid),
+            expected={"a_write_allowed": True, "route_required": "B"},
+            actual={"operation": operation, "a_write_allowed": False, "route_required": "B"},
+            resume_ref=task_resolver.POLICY_PATH,
+        )
+        return _blocked_recovery_result(
+            task_id=validated_tid,
+            operation=operation,
+            consumer=consumer,
+            recommendation_only=recommendation_only,
+            route="blocked",
+            reason_code=codec.ReasonCode.CONFLICT.value,
+            reason="frozen_a_write_revoked",
+            return_stage="3C",
+            resume_ref=task_resolver.POLICY_PATH,
+            diagnostics=[d_rev],
+            started=started,
+            durable_signals=durable_signals,
+            route_required="B",
+            extra={
+                "input_set_digest": gate_res.get("input_set_digest"),
+                "applicable_set_digest": gate_res.get("applicable_set_digest"),
+                "scope_ids": list(gate_res.get("scope_ids") or []),
+                "gate_result": gate_res,
+            },
+        )
+
     return {
         "schema_version": SCHEMA,
         "ok": True,
-        "execution_allowed": True,
+        "execution_allowed": gate_exec_allowed,
         "task_id": validated_tid,
         "operation": operation,
         "consumer": consumer,

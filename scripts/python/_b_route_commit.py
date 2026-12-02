@@ -23,6 +23,10 @@ def _load_default_switch():
     return importlib.import_module('_b_route_default_switch')
 
 
+def _load_a_revocation():
+    return importlib.import_module('_b_route_a_revocation')
+
+
 _task_doc_digest_cache = {}
 _PUB_HISTORY_CACHE = {}
 _PASS_CACHE = ContextVar('b_route_pass_cache', default=None)
@@ -505,6 +509,10 @@ def _is_policy_switch(envelope):
     return envelope['schema_version'] == journal.POLICY_SWITCH_SCHEMA
 
 
+def _is_a_revocation(envelope):
+    return envelope['schema_version'] == journal.A_REVOCATION_SCHEMA
+
+
 def _has_projection_targets(envelope):
     return _is_task_compilation(envelope) or (
         _is_chapter4_binding(envelope)
@@ -775,7 +783,7 @@ def _catalog_frame(root, envelope, raw, before_files, *, origins_raw=None):
     scopes = set(envelope['frozen']['scope_ids'])
     ids = {ref['entity_id'] for head in catalog['scope_heads'] for family in ('plan_refs', 'binding_refs')
            for ref in head[family] if set(resource_scopes(plan_ids=[ref['entity_id']])) & scopes}
-    if not _is_policy_switch(envelope):
+    if not _is_policy_switch(envelope) and not _is_a_revocation(envelope):
         ids.add(envelope['frozen']['allocations']['plan_id'])
     tasks = {int(key) for key in envelope['frozen']['allocations'].get('task_definitions', {})}
     rows = [row for row in catalog['task_index'] if row['task_id'] in tasks
@@ -845,6 +853,12 @@ def _verify_observations(root, envelope, intent, *, published=False, initial=Fal
     if _is_policy_switch(envelope):
         default_switch = _load_default_switch()
         default_switch.verify_observations(root, envelope, intent, facts=facts, published=published)
+        _validated_local_facts(root, envelope, intent, facts, initial=initial)
+        _capture_boundary(root, envelope, intent, facts)
+        return
+    if _is_a_revocation(envelope):
+        a_revocation = _load_a_revocation()
+        a_revocation.verify_observations(root, envelope, intent, facts=facts, published=published)
         _validated_local_facts(root, envelope, intent, facts, initial=initial)
         _capture_boundary(root, envelope, intent, facts)
         return
@@ -1254,7 +1268,7 @@ def _original_activity(root, envelope):
     Reuse the native activity/coordinator owners in their existing order. This
     acquires no new mutex and does not execute a verifier or dispatch work.
     """
-    if envelope['schema_version'] in (journal.COMPENSATION_SCHEMA, journal.TASK_COMPILATION_SCHEMA, journal.CHAPTER4_BINDING_SCHEMA, journal.STAGE5_OBLIGATIONS_SCHEMA, journal.POLICY_SWITCH_SCHEMA):
+    if envelope['schema_version'] in (journal.COMPENSATION_SCHEMA, journal.TASK_COMPILATION_SCHEMA, journal.CHAPTER4_BINDING_SCHEMA, journal.STAGE5_OBLIGATIONS_SCHEMA, journal.POLICY_SWITCH_SCHEMA, journal.A_REVOCATION_SCHEMA):
         yield
         return
     from _b_route_planning_runtime import run_location
@@ -1432,6 +1446,9 @@ def execute(root, *, operation_id, stage):
             if _is_policy_switch(envelope):
                 default_switch = _load_default_switch()
                 ctx = default_switch.commit_context(root, operation_id=operation_id)
+            elif _is_a_revocation(envelope):
+                a_revocation = _load_a_revocation()
+                ctx = a_revocation.commit_context(root, operation_id=operation_id)
             elif _is_task_compilation(envelope):
                 import _b_route_task_compilation as task_compilation
                 ctx = task_compilation.commit_context(root, operation_id=operation_id)
@@ -1467,6 +1484,9 @@ def execute(root, *, operation_id, stage):
             elif _is_policy_switch(envelope):
                 default_switch = _load_default_switch()
                 default_switch.verify_saved(root, envelope)
+            elif _is_a_revocation(envelope):
+                a_revocation = _load_a_revocation()
+                a_revocation.verify_saved(root, envelope)
             else:
                 import _b_route_adoption_review as review
                 review.verify_saved(root, envelope['frozen']['request'])
@@ -1543,6 +1563,9 @@ def inspect_recovery(root, *, operation_id):
                 elif _is_policy_switch(envelope):
                     default_switch = _load_default_switch()
                     default_switch.verify_saved(root, envelope)
+                elif _is_a_revocation(envelope):
+                    a_revocation = _load_a_revocation()
+                    a_revocation.verify_saved(root, envelope)
                 else:
                     review.verify_saved(root, envelope['frozen']['request'])
                 published = _publication_proven(root, envelope, intent)

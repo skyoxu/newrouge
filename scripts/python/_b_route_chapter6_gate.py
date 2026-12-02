@@ -757,7 +757,12 @@ def _evaluate_gate_core(
         )
 
     # 1. Story 3.3 unified origin classification.
-    origin = task_resolver.resolve_task_origin(root_path, tid, operation=operation)
+    origin_op = operation
+    if origin_op is None:
+        pol_preview = _preview_json(root_path / task_resolver.POLICY_PATH)
+        if pol_preview is not None and (pol_preview.get("switch_boundary") or {}).get("a_write_allowed") is False:
+            origin_op = "run-single-task-chapter6"
+    origin = task_resolver.resolve_task_origin(root_path, tid, operation=origin_op)
     if origin.get("route") == "blocked" or not origin.get("ok") or not origin.get("stable"):
         diags = list(origin.get("diagnostics") or [])
         if not diags:
@@ -935,6 +940,34 @@ def _evaluate_gate_core(
 
     # 3. Frozen A path (in a repo with B governance).
     if route == "A":
+        fab = origin.get("frozen_a_boundary") or {}
+        a_write_allowed = fab.get("a_write_allowed", True)
+        if a_write_allowed is False and (operation is None or operation not in task_resolver.A_READ_ONLY_OPERATIONS):
+            d = _diag(
+                codec.ReasonCode.CONFLICT,
+                stage=codec.Stage.BUNDLE,
+                entity_id=entity_id,
+                expected={"a_write_allowed": True, "route_required": "B"},
+                actual={"operation": operation, "a_write_allowed": False, "route_required": "B"},
+                resume_ref=task_resolver.POLICY_PATH,
+            )
+            return (
+                _blocked_result(
+                    task_id=tid,
+                    operation=operation,
+                    consumer=consumer,
+                    lock_mode=lock_mode,
+                    route="blocked",
+                    reason_code=codec.ReasonCode.CONFLICT.value,
+                    reason="frozen_a_write_revoked",
+                    return_stage="3C",
+                    diagnostics=[d],
+                    started=started,
+                    route_required="B",
+                    extra={"frozen_a_boundary": deepcopy(fab)},
+                ),
+                None,
+            )
         orphan_diag = _check_orphan_b_readiness_markers(root_path, tid)
         if orphan_diag is not None:
             return (
@@ -1120,19 +1153,20 @@ def _evaluate_gate_core(
             )
 
         elapsed = round(max(0.0, time.monotonic() - started), 6)
+        a_exec_allowed = bool(a_write_allowed is not False)
         return (
             {
                 "schema_version": SCHEMA,
                 "ok": True,
                 "stable": True,
-                "execution_allowed": True,
+                "execution_allowed": a_exec_allowed,
                 "task_id": tid,
                 "operation": operation,
                 "consumer": consumer,
                 "route": "A",
                 "legacy_a_passthrough": False,
                 "reason_code": codec.ReasonCode.OK.value,
-                "reason": "frozen_a_ready",
+                "reason": "frozen_a_ready" if a_exec_allowed else "frozen_a_readonly",
                 "return_stage": None,
                 "lock_mode": lock_mode,
                 "uses_global_writer_lock": False,
@@ -1143,7 +1177,7 @@ def _evaluate_gate_core(
                 "binding_refs": [],
                 "frozen_a_boundary": deepcopy(origin.get("frozen_a_boundary")),
                 "readiness": rdy_payload.get("readiness"),
-                "closure_allowed": True,
+                "closure_allowed": a_exec_allowed,
                 "requires_chapter6_reverification": False,
                 "old_done_covers_new_obligations": False,
                 "self_done_required": False,
@@ -2452,15 +2486,22 @@ def validate_taskmaster_status_write_guard(
             resume_ref=op_scope.CAP_PENDING if presence["capability_apply_pending"] else task_resolver.TRIPLET["master"],
         )
     if presence["has_b_traces"]:
-        origin = task_resolver.resolve_task_origin(root_path, tid)
+        origin = task_resolver.resolve_task_origin(root_path, tid, operation="run-single-task-chapter6")
+        origin_fab = origin.get("frozen_a_boundary") or {}
+        origin_diags = list(origin.get("diagnostics") or [])
+        origin_a_write_allowed = origin_fab.get("a_write_allowed", True)
+        if any(
+            isinstance(d, dict) and isinstance(d.get("actual"), dict) and d["actual"].get("a_write_allowed") is False
+            for d in origin_diags
+        ):
+            origin_a_write_allowed = False
         if (
             origin.get("route") == "blocked"
             or not origin.get("ok")
             or not origin.get("stable")
-            or (origin.get("route") == "A" and not origin.get("a_write_allowed", True))
+            or (origin.get("route") == "A" and not origin_a_write_allowed)
         ):
-            diags = list(origin.get("diagnostics") or [])
-            resume_ref = diags[0].get("resume_ref") if diags and isinstance(diags[0], dict) else task_resolver.ORIGINS_PATH
+            resume_ref = origin_diags[0].get("resume_ref") if origin_diags and isinstance(origin_diags[0], dict) else task_resolver.ORIGINS_PATH
             _fail(
                 codec.ReasonCode.CONFLICT,
                 stage=codec.Stage.BUNDLE,
@@ -2469,7 +2510,8 @@ def validate_taskmaster_status_write_guard(
                 actual={
                     "route": origin.get("route"),
                     "ok": origin.get("ok"),
-                    "a_write_allowed": origin.get("a_write_allowed", True),
+                    "a_write_allowed": origin_a_write_allowed,
+                    "route_required": origin.get("route_required"),
                     "return_stage": "3C",
                 },
                 resume_ref=resume_ref,

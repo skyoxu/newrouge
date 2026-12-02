@@ -1174,6 +1174,9 @@ def _check_recovery_and_migration_proofs(
     }, digests
 
 
+_INFLIGHT_STATIC_ALIGN_CACHE: dict[tuple[str, str | None, str | None, str | None], tuple[bool, dict[str, Any], list[dict[str, Any]]]] = {}
+
+
 def _evaluate_unlocked(
     root_path: Path,
     *,
@@ -1181,6 +1184,7 @@ def _evaluate_unlocked(
     prior_ref: str | None,
     prior_err: dict[str, Any] | None,
     scope_leases_acquired: bool,
+    inflight_before_candidates: dict[str, bytes] | None = None,
 ) -> dict[str, Any]:
     diagnostics: list[dict[str, Any]] = []
     if prior_err is not None:
@@ -1189,7 +1193,12 @@ def _evaluate_unlocked(
     authority_missing_or_corrupt = False
 
     # 1. Load and formally validate policy.v1.json, catalog.v1.json, task-origins.v1.json.
-    pol_raw, pol_doc, pol_err = _safe_read_json(root_path, POLICY_PATH)
+    if inflight_before_candidates and POLICY_PATH in inflight_before_candidates:
+        pol_raw = inflight_before_candidates[POLICY_PATH]
+        pol_err = None
+        pol_doc = codec.strict_json_loads(pol_raw)
+    else:
+        pol_raw, pol_doc, pol_err = _safe_read_json(root_path, POLICY_PATH)
     if pol_err is not None or pol_raw is None or not isinstance(pol_doc, dict):
         authority_missing_or_corrupt = True
         diagnostics.append(pol_err or _diag(
@@ -1203,7 +1212,12 @@ def _evaluate_unlocked(
             authority_missing_or_corrupt = True
             diagnostics.append(exc.diagnostic.to_dict())
 
-    cat_raw, cat_doc, cat_err = _safe_read_json(root_path, CATALOG_PATH)
+    if inflight_before_candidates and CATALOG_PATH in inflight_before_candidates:
+        cat_raw = inflight_before_candidates[CATALOG_PATH]
+        cat_err = None
+        cat_doc = codec.strict_json_loads(cat_raw)
+    else:
+        cat_raw, cat_doc, cat_err = _safe_read_json(root_path, CATALOG_PATH)
     if cat_err is not None or cat_raw is None or not isinstance(cat_doc, dict):
         authority_missing_or_corrupt = True
         diagnostics.append(cat_err or _diag(
@@ -1356,6 +1370,7 @@ def _evaluate_unlocked(
                 catalog_raw=cat_raw,
                 scope_ids=None,
                 task_join=task_join,
+                extra_candidates=inflight_before_candidates,
             )
         except codec.CodecError as exc:
             authority_missing_or_corrupt = True
@@ -2029,6 +2044,7 @@ def _evaluate_unlocked(
     candidate_allow = (
         not authority_missing_or_corrupt
         and not reconsume_stale
+        and inflight_before_candidates is None
         and frozen_inv["valid"]
         and not pending_state_unknown
         and len(active_a_blocking_exit) == 0
@@ -2047,80 +2063,99 @@ def _evaluate_unlocked(
         }
         consumer_alignment_ok = False
     else:
-        try:
-            align_report = alignment.audit_b_route_consumer_alignment(
-                root_path,
-                probe_temp_contracts=candidate_allow,
-            )
-            if candidate_allow:
-                real_align_diags = list(align_report.get("diagnostics") or [])
-                consumer_alignment_ok = bool(align_report.get("ok") and len(real_align_diags) == 0)
-            else:
-                real_align_diags = [
-                    ad
-                    for ad in (align_report.get("diagnostics") or [])
-                    if not (
-                        isinstance(ad, dict)
-                        and ad.get("actual") == "skip_live_probes"
-                        and ad.get("entity_id") in {"probe:live_probes_skipped", "clean_clone_without_logs"}
+        inflight_cache_key = (
+            (str(root_path.resolve()), pol_dg, cat_dg, orig_dg)
+            if (inflight_before_candidates is not None and not candidate_allow)
+            else None
+        )
+        if inflight_cache_key is not None and inflight_cache_key in _INFLIGHT_STATIC_ALIGN_CACHE:
+            consumer_alignment_ok, consumer_alignment_summary, cached_align_diags = _INFLIGHT_STATIC_ALIGN_CACHE[inflight_cache_key]
+            diagnostics.extend(cached_align_diags)
+        else:
+            try:
+                align_report = alignment.audit_b_route_consumer_alignment(
+                    root_path,
+                    probe_temp_contracts=candidate_allow,
+                )
+                if candidate_allow:
+                    real_align_diags = list(align_report.get("diagnostics") or [])
+                    consumer_alignment_ok = bool(align_report.get("ok") and len(real_align_diags) == 0)
+                else:
+                    real_align_diags = [
+                        ad
+                        for ad in (align_report.get("diagnostics") or [])
+                        if not (
+                            isinstance(ad, dict)
+                            and ad.get("actual") == "skip_live_probes"
+                            and ad.get("entity_id") in {"probe:live_probes_skipped", "clean_clone_without_logs"}
+                        )
+                    ]
+                    ac1_ok = bool((align_report.get("consumer_matrix") or {}).get("ok"))
+                    ac2_doc_ok = bool(
+                        (((align_report.get("five_state_version_contract") or {}).get("migration_doc") or {}).get("ok"))
                     )
-                ]
-                ac1_ok = bool((align_report.get("consumer_matrix") or {}).get("ok"))
-                ac2_doc_ok = bool(
-                    (((align_report.get("five_state_version_contract") or {}).get("migration_doc") or {}).get("ok"))
-                )
-                ac3_ok = bool((align_report.get("docs_skills_adr_alignment") or {}).get("ok"))
-                ac4_rep = align_report.get("git_layout_and_codec_audit") or {}
-                ac4_static_ok = bool(
-                    ac4_rep.get("formal_schemas_present")
-                    and ac4_rep.get("minimal_governance_files_present")
-                    and ac4_rep.get("logs_excluded_from_knowledge_search")
-                    and ac4_rep.get("zero_duplicate_codec_verified")
-                    and ac4_rep.get("generic_b_route_ready_without_reward_hacks")
-                )
-                consumer_alignment_ok = bool(
-                    ac1_ok and ac2_doc_ok and ac3_ok and ac4_static_ok and len(real_align_diags) == 0
-                )
-            consumer_alignment_summary = {
-                "checked": True,
-                "ok": consumer_alignment_ok,
-                "live_probes_executed": bool(candidate_allow),
-                "status": "passed" if consumer_alignment_ok else "blocked",
-                "total_consumers": (align_report.get("consumer_matrix") or {}).get("total_consumers"),
-                "default_b_enabled": bool(default_b_enabled and consumer_alignment_ok),
-                "diagnostic_count": len(real_align_diags),
-            }
-            if not consumer_alignment_ok:
-                for ad in real_align_diags[:10]:
-                    diagnostics.append(ad)
-                if not real_align_diags:
-                    diagnostics.append(_diag(
+                    ac3_ok = bool((align_report.get("docs_skills_adr_alignment") or {}).get("ok"))
+                    ac4_rep = align_report.get("git_layout_and_codec_audit") or {}
+                    ac4_static_ok = bool(
+                        ac4_rep.get("formal_schemas_present")
+                        and ac4_rep.get("minimal_governance_files_present")
+                        and ac4_rep.get("logs_excluded_from_knowledge_search")
+                        and ac4_rep.get("zero_duplicate_codec_verified")
+                        and ac4_rep.get("generic_b_route_ready_without_reward_hacks")
+                    )
+                    consumer_alignment_ok = bool(
+                        ac1_ok and ac2_doc_ok and ac3_ok and ac4_static_ok and len(real_align_diags) == 0
+                    )
+                consumer_alignment_summary = {
+                    "checked": True,
+                    "ok": consumer_alignment_ok,
+                    "live_probes_executed": bool(candidate_allow),
+                    "status": "passed" if consumer_alignment_ok else "blocked",
+                    "total_consumers": (align_report.get("consumer_matrix") or {}).get("total_consumers"),
+                    "default_b_enabled": bool(default_b_enabled and consumer_alignment_ok),
+                    "diagnostic_count": len(real_align_diags),
+                }
+                added_align_diags: list[dict[str, Any]] = []
+                if not consumer_alignment_ok:
+                    for ad in real_align_diags[:10]:
+                        added_align_diags.append(ad)
+                    if not real_align_diags:
+                        added_align_diags.append(_diag(
+                            codec.ReasonCode.CONFLICT,
+                            codec.Stage.BUNDLE,
+                            "story_4_9_consumer_alignment",
+                            "Story 4.9 consumer alignment ok=True",
+                            "blocked",
+                            "docs/workflows/b-route-consumer-alignment.md",
+                        ))
+                    diagnostics.extend(added_align_diags)
+                if inflight_cache_key is not None:
+                    if len(_INFLIGHT_STATIC_ALIGN_CACHE) >= 32:
+                        _INFLIGHT_STATIC_ALIGN_CACHE.clear()
+                    _INFLIGHT_STATIC_ALIGN_CACHE[inflight_cache_key] = (
+                        consumer_alignment_ok,
+                        dict(consumer_alignment_summary),
+                        list(added_align_diags),
+                    )
+            except (codec.CodecError, OSError, ValueError) as exc:
+                consumer_alignment_ok = False
+                consumer_alignment_summary = {
+                    "checked": True,
+                    "ok": False,
+                    "error": str(exc)[:200],
+                }
+                diagnostics.append(
+                    exc.diagnostic.to_dict()
+                    if isinstance(exc, codec.CodecError)
+                    else _diag(
                         codec.ReasonCode.CONFLICT,
                         codec.Stage.BUNDLE,
                         "story_4_9_consumer_alignment",
-                        "Story 4.9 consumer alignment ok=True",
-                        "blocked",
+                        "readable Story 4.9 consumer alignment audit",
+                        str(exc)[:200],
                         "docs/workflows/b-route-consumer-alignment.md",
-                    ))
-        except (codec.CodecError, OSError, ValueError) as exc:
-            consumer_alignment_ok = False
-            consumer_alignment_summary = {
-                "checked": True,
-                "ok": False,
-                "error": str(exc)[:200],
-            }
-            diagnostics.append(
-                exc.diagnostic.to_dict()
-                if isinstance(exc, codec.CodecError)
-                else _diag(
-                    codec.ReasonCode.CONFLICT,
-                    codec.Stage.BUNDLE,
-                    "story_4_9_consumer_alignment",
-                    "readable Story 4.9 consumer alignment audit",
-                    str(exc)[:200],
-                    "docs/workflows/b-route-consumer-alignment.md",
+                    )
                 )
-            )
 
     # 11. Determine final eligibility_status: "allowed" | "blocked" | "unknown" | "stale".
     active_a_count = len(active_a_blocking_exit)
@@ -2341,6 +2376,8 @@ def evaluate_a_exit_eligibility(
     *,
     prior_eligibility: dict[str, Any] | str | Path | None = None,
     require_scope_leases: bool = False,
+    _leases_already_held: bool = False,
+    _inflight_before_candidates: dict[str, bytes] | None = None,
 ) -> dict[str, Any]:
     """Unified read-only A-exit eligibility gate and Story 5.10 apply-boundary re-check API."""
     root_path = observability._validate_root(root)
@@ -2354,7 +2391,7 @@ def evaluate_a_exit_eligibility(
     try:
         lease_ctx = (
             op_scope.business_guard(root_path, _lease_scopes(root_path), review_only=True)
-            if require_scope_leases
+            if (require_scope_leases and not _leases_already_held)
             else nullcontext()
         )
         with lease_ctx:
@@ -2363,7 +2400,8 @@ def evaluate_a_exit_eligibility(
                 prior_doc=prior_doc,
                 prior_ref=prior_ref,
                 prior_err=prior_err,
-                scope_leases_acquired=bool(require_scope_leases),
+                scope_leases_acquired=bool(require_scope_leases or _leases_already_held),
+                inflight_before_candidates=_inflight_before_candidates,
             )
     except (codec.CodecError, OSError, ValueError) as err:
         if isinstance(err, codec.CodecError):
@@ -2499,17 +2537,23 @@ def evaluate_a_exit_eligibility(
 GATE_RESERVED_REPORT_PREFIXES: tuple[str, ...] = (
     "logs/b-route",
     "logs/ci/b-route-protection",
+    "logs/ci/b-route-source",
     "logs/ci/capability-planning",
     *alignment.ALIGNMENT_RESERVED_REPORT_PREFIXES,
 )
 
 
 def _is_gate_reserved_report_path(cleaned: str) -> bool:
-    if alignment._is_alignment_reserved_report_path(cleaned):
+    folded = cleaned.replace("\\", "/").casefold()
+    if alignment._is_alignment_reserved_report_path(folded):
         return True
-    if any(cleaned == prefix or cleaned.startswith(prefix + "/") for prefix in GATE_RESERVED_REPORT_PREFIXES):
+    for prefix in GATE_RESERVED_REPORT_PREFIXES:
+        p_folded = prefix.casefold()
+        if folded == p_folded or folded.startswith(p_folded + "/"):
+            return True
+    if folded.startswith("logs/ci/b-route-source") or "/b-route-source" in folded:
         return True
-    parts = cleaned.split("/")
+    parts = folded.split("/")
     if len(parts) >= 4 and parts[0] == "logs" and parts[1] == "ci":
         sub = parts[3]
         if sub == "b-route-protection" or sub.startswith("b-route-source"):

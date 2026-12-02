@@ -323,6 +323,7 @@ PUBLIC_CONTRACT_MODULES: frozenset[str] = frozenset({
     "_b_route_reward_dual_path_evidence",
     "_b_route_default_switch",
     "_b_route_a_exit_gate",
+    "_b_route_a_revocation",
     "_b_route_inventory",
     "_b_route_protection",
     "_b_route_preflight",
@@ -1988,6 +1989,38 @@ CONSUMER_REGISTRY: tuple[dict[str, Any], ...] = (
         "remaining_epic5_items": ("independent_a_exit_gate_and_revocation",),
     },
     {
+        "consumer_id": "b_route_a_revocation_service",
+        "group": "cli-skill-routing-examples",
+        "entrypoint_kind": "shared_library_gate",
+        "module_path": "scripts/python/_b_route_a_revocation.py",
+        "symbol": "apply_a_revocation",
+        "actual_read_paths": ("docs/planning/b-route/**", ".taskmaster/tasks/*.json", "docs/adr/ADR-0040-b-route-stages-authority-and-activation.md", "logs/**"),
+        "actual_write_paths": ("docs/planning/b-route/policy.v1.json", "docs/planning/b-route/catalog.v1.json", "docs/planning/b-route/commits/*.json", "logs/ci/b-route-operations/**"),
+        "required_contract_modules": ("_b_route_a_exit_gate", "_b_route_codec", "_b_route_commit", "_b_route_commit_projection", "_b_route_observability", "_b_route_operation_scope", "_b_route_records", "_planning_apply_journal"),
+        "required_call_tokens": ("apply_a_revocation", "evaluate_a_exit_eligibility", "evaluate_story_5_10_completion"),
+        "shared_task_expected": False,
+        "valid_input_contract": "Governed Story 5.10 conditional A-write revocation, bounded-block proof, and 3-requirement completion truth service guarded by real-time Story 5.9 gate under shared scope leases.",
+        "pass_evidence_refs": (("scripts/python/tests/test_b_route_a_revocation.py", "test_03_fixture_governed_revocation_commits_policy_and_enforces_all_write_entrypoints"),),
+        "fail_evidence_refs": (("scripts/python/tests/test_b_route_a_revocation.py", "test_02_live_repo_bounded_block_refuses_apply_and_verifies_readiness"),),
+        "remaining_epic5_items": ("independent_a_exit_gate_and_revocation",),
+    },
+    {
+        "consumer_id": "b_route_a_revocation_cli",
+        "group": "cli-skill-routing-examples",
+        "entrypoint_kind": "public_cli",
+        "module_path": "scripts/python/revoke_b_route_a_compatibility.py",
+        "symbol": "main",
+        "actual_read_paths": ("docs/planning/b-route/**", ".taskmaster/tasks/*.json", "docs/adr/ADR-0040-b-route-stages-authority-and-activation.md", "logs/**"),
+        "actual_write_paths": ("docs/planning/b-route/policy.v1.json", "docs/planning/b-route/catalog.v1.json", "docs/planning/b-route/commits/*.json", "logs/**"),
+        "required_contract_modules": ("_b_route_a_revocation", "_b_route_codec", "_b_route_observability"),
+        "required_call_tokens": ("main", "apply_a_revocation", "verify_bounded_block"),
+        "shared_task_expected": False,
+        "valid_input_contract": "Governed Story 5.10 conditional A-write revocation and bounded-block CLI (rejects force/cached/bypass/source-delete/task-mutate/skip flags and reserved report paths).",
+        "pass_evidence_refs": (("scripts/python/tests/test_b_route_a_revocation.py", "test_13_cli_forbids_bypass_force_source_delete_and_skip_flags_and_dev_cli_parity"),),
+        "fail_evidence_refs": (("scripts/python/tests/test_b_route_a_revocation.py", "test_13_cli_forbids_bypass_force_source_delete_and_skip_flags_and_dev_cli_parity"),),
+        "remaining_epic5_items": ("independent_a_exit_gate_and_revocation",),
+    },
+    {
         "consumer_id": "agents_and_skills_governance",
         "group": "cli-skill-routing-examples",
         "entrypoint_kind": "skill_or_doc",
@@ -2017,6 +2050,7 @@ CONSUMER_REGISTRY: tuple[dict[str, Any], ...] = (
             "b-route-default-switch",
             "b-route-default-switch-verify",
             "b-route-a-exit-gate",
+            "b-route-a-revocation",
         ),
         "shared_task_expected": False,
         "valid_input_contract": "Repository routing table aligned with implemented B-route entrypoints without mutating workflow.md.",
@@ -2050,7 +2084,7 @@ CONSUMER_REGISTRY: tuple[dict[str, Any], ...] = (
         "actual_read_paths": (),
         "actual_write_paths": (),
         "required_contract_modules": (),
-        "required_call_tokens": ("b-route-consumer-alignment", "b-route-e2e-matrix", "b-route-reward-scope", "b-route-reward-adoption-verify", "b-route-reward-binding-verify", "b-route-reward-core-verify", "b-route-reward-adapter-verify", "b-route-reward-continue-verify", "b-route-reward-dual-path-verify", "b-route-default-switch", "b-route-default-switch-verify", "b-route-a-exit-gate", "ADR-0038-semantic-delivery-topology.md", "ADR-0038-mvg-candidate-admission.md"),
+        "required_call_tokens": ("b-route-consumer-alignment", "b-route-e2e-matrix", "b-route-reward-scope", "b-route-reward-adoption-verify", "b-route-reward-binding-verify", "b-route-reward-core-verify", "b-route-reward-adapter-verify", "b-route-reward-continue-verify", "b-route-reward-dual-path-verify", "b-route-default-switch", "b-route-default-switch-verify", "b-route-a-exit-gate", "b-route-a-revocation", "ADR-0038-semantic-delivery-topology.md", "ADR-0038-mvg-candidate-admission.md"),
         "shared_task_expected": False,
         "valid_input_contract": "Public entrypoint catalog synchronized with implemented dev_cli subcommands.",
         "pass_evidence_refs": (("scripts/python/tests/test_b_route_consumer_alignment.py", "test_ac3_docs_skills_adr_alignment_and_negative_controls"),),
@@ -2066,7 +2100,7 @@ CONSUMER_REGISTRY: tuple[dict[str, Any], ...] = (
         "actual_read_paths": (),
         "actual_write_paths": (),
         "required_contract_modules": (),
-        "required_call_tokens": ("audit_b_route_consumer_alignment.py", "b-route-consumer-alignment", "verify_b_route_e2e_fault_matrix.py", "b-route-e2e-matrix", "inventory_b_route_reward_scope.py", "b-route-reward-scope", "verify_b_route_reward_no_task_adoption.py", "b-route-reward-adoption-verify", "verify_b_route_reward_incremental_binding.py", "b-route-reward-binding-verify", "verify_b_route_reward_core_commands.py", "b-route-reward-core-verify", "verify_b_route_reward_thin_adapter.py", "b-route-reward-adapter-verify", "verify_b_route_reward_continue_recovery.py", "b-route-reward-continue-verify", "verify_b_route_reward_dual_path_evidence.py", "b-route-reward-dual-path-verify", "verify_b_route_default_switch.py", "b-route-default-switch", "b-route-default-switch-verify", "check_b_route_a_exit_gate.py", "b-route-a-exit-gate"),
+        "required_call_tokens": ("audit_b_route_consumer_alignment.py", "b-route-consumer-alignment", "verify_b_route_e2e_fault_matrix.py", "b-route-e2e-matrix", "inventory_b_route_reward_scope.py", "b-route-reward-scope", "verify_b_route_reward_no_task_adoption.py", "b-route-reward-adoption-verify", "verify_b_route_reward_incremental_binding.py", "b-route-reward-binding-verify", "verify_b_route_reward_core_commands.py", "b-route-reward-core-verify", "verify_b_route_reward_thin_adapter.py", "b-route-reward-adapter-verify", "verify_b_route_reward_continue_recovery.py", "b-route-reward-continue-verify", "verify_b_route_reward_dual_path_evidence.py", "b-route-reward-dual-path-verify", "verify_b_route_default_switch.py", "b-route-default-switch", "b-route-default-switch-verify", "check_b_route_a_exit_gate.py", "b-route-a-exit-gate", "revoke_b_route_a_compatibility.py", "b-route-a-revocation"),
         "shared_task_expected": False,
         "valid_input_contract": "Script entrypoint index covering direct and public CLI scripts.",
         "pass_evidence_refs": (("scripts/python/tests/test_b_route_consumer_alignment.py", "test_ac3_docs_skills_adr_alignment_and_negative_controls"),),
@@ -3969,6 +4003,7 @@ def _audit_git_layout_clean_clone_and_codec(root: Path, *, probe_temp_contracts:
         "docs/planning/b-route/reward-scope-baseline.v1.json",
         "docs/planning/b-route/reward-dual-path-evidence.v1.json",
         "docs/workflows/b-route-reward-dual-path-evidence.md",
+        "docs/workflows/b-route-a-revocation.md",
         "knowledge/policies/source-exclusions.v1.json",
         "knowledge/policies/consumer-policies.v1.json",
     )
@@ -4294,26 +4329,58 @@ def audit_b_route_consumer_alignment(
             sw_dg = codec.raw_digest(sw_raw)
             sb = pol_doc.get("switch_boundary") if isinstance(pol_doc, dict) else None
             pref = cat_doc.get("policy_ref") if isinstance(cat_doc, dict) else None
-            head_match = any(
-                isinstance(sh, dict)
-                and sh.get("scope_id") == "policy:default"
-                and isinstance(sh.get("receipt_ref"), dict)
-                and sh["receipt_ref"].get("path") == sw_commit_rel
-                and sh["receipt_ref"].get("digest") == sw_dg
-                for sh in ((cat_doc.get("scope_heads") or []) if isinstance(cat_doc, dict) else [])
+            head_rref = next(
+                (
+                    sh["receipt_ref"]
+                    for sh in ((cat_doc.get("scope_heads") or []) if isinstance(cat_doc, dict) else [])
+                    if isinstance(sh, dict)
+                    and sh.get("scope_id") == "policy:default"
+                    and isinstance(sh.get("receipt_ref"), dict)
+                ),
+                None,
             )
+            head_seals_policy = False
+            if isinstance(head_rref, dict):
+                h_path = head_rref.get("path")
+                h_dg = head_rref.get("digest")
+                if (
+                    type(h_path) is str
+                    and h_path.startswith("docs/planning/b-route/commits/")
+                    and type(h_dg) is str
+                ):
+                    ok_hd, _, _ = _safe_existing_file(root_resolved, h_path, allow_logs=False)
+                    if ok_hd:
+                        h_raw = _safe_read_bytes(root_resolved, h_path, allow_logs=False)
+                        if codec.raw_digest(h_raw) == h_dg and records.validate_record(h_raw, path=h_path).ok:
+                            h_doc = codec.strict_json_loads(h_raw)
+                            if isinstance(h_doc, dict) and any(
+                                isinstance(t, dict)
+                                and t.get("path") == pol_rel
+                                and t.get("after_digest") == pol_dg
+                                for t in (h_doc.get("targets") or [])
+                            ):
+                                if sb and sb.get("a_write_allowed") is True:
+                                    head_seals_policy = (
+                                        (h_path == sw_commit_rel and h_dg == sw_dg)
+                                        or int(pol_doc.get("policy_revision") or 0) >= 4
+                                    )
+                                elif sb and sb.get("a_write_allowed") is False:
+                                    head_seals_policy = (
+                                        int(pol_doc.get("policy_revision") or 0) >= 3
+                                        and list(sb.get("allowed_a_operations") or []) == ["resume-task", "chapter6-route"]
+                                    )
             if (
                 isinstance(pol_doc, dict)
                 and type(pol_doc.get("policy_revision")) is int
                 and pol_doc["policy_revision"] >= 2
                 and isinstance(sb, dict)
                 and sb.get("default_route") == "B"
-                and sb.get("a_write_allowed") is True
+                and type(sb.get("a_write_allowed")) is bool
                 and isinstance(sw_doc, dict)
                 and sw_doc.get("operation_id") == "OP-b-route-default-switch-58"
                 and isinstance(pref, dict)
                 and pref.get("digest") == pol_dg
-                and head_match
+                and head_seals_policy
             ):
                 governed_default_b = True
     except (OSError, ValueError, codec.CodecError):

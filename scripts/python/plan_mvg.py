@@ -7029,9 +7029,19 @@ def _validate_apply_accounting(root: Path, run_dir: Path, state: dict[str, Any],
         raise ValueError('MVG journal accounting invalid:' + ';'.join(errors))
 
 
+def _reject_if_legacy_a_write_revoked(root: Path) -> None:
+    pol_path = Path(root) / "docs/planning/b-route/policy.v1.json"
+    if pol_path.is_file():
+        from _b_route_codec import strict_json_loads
+        pol_doc = strict_json_loads(pol_path.read_bytes())
+        if isinstance(pol_doc, dict) and (pol_doc.get("switch_boundary") or {}).get("a_write_allowed") is False:
+            raise ValueError("Legacy A planning writes are revoked by policy.v1.json (a_write_allowed=false)")
+
+
 def apply(root: Path, *, run_id: str, confirm: bool) -> dict[str, Any]:
     if not confirm:
         raise ValueError("MVG planning apply requires --confirm")
+    _reject_if_legacy_a_write_revoked(root)
     _, state = _load_run(root, run_id)
     from _mvg_capability_recovery import operation_lock
     with operation_lock(root, state):
@@ -7176,6 +7186,7 @@ def rebind_handoff(
     change_plan_path: Path | None,
     out_path: Path | None,
 ) -> dict[str, Any]:
+    _reject_if_legacy_a_write_revoked(root)
     _, state = _load_run(root, run_id)
     from _mvg_capability_recovery import operation_lock
     from _b_route_operation_scope import scope_guard

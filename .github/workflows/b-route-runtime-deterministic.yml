@@ -110,6 +110,9 @@ on:
       - 'scripts/python/_b_route_a_exit_gate.py'
       - 'scripts/python/check_b_route_a_exit_gate.py'
       - 'scripts/python/tests/test_b_route_a_exit_gate.py'
+      - 'scripts/python/_b_route_a_revocation.py'
+      - 'scripts/python/revoke_b_route_a_compatibility.py'
+      - 'scripts/python/tests/test_b_route_a_revocation.py'
       - 'scripts/python/project_health_planning.js'
       - 'scripts/python/project_health_topology.js'
       - 'scripts/python/project_health_topology.html'
@@ -278,6 +281,7 @@ jobs:
             'scripts.python.tests.test_b_route_reward_dual_path_evidence',
             'scripts.python.tests.test_b_route_default_switch',
             'scripts.python.tests.test_b_route_a_exit_gate',
+            'scripts.python.tests.test_b_route_a_revocation',
             'scripts.python.tests.test_b_route_gemini_isolated_runner',
             'scripts.python.tests.test_b_route_3b_70k_segmented',
             'scripts.python.tests.test_codex_isolated_model_runner',
@@ -428,6 +432,15 @@ jobs:
           New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
           $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
           & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-a-exit-gate --root . --report 'logs/ci/b-route-deterministic/a-exit-gate-check.json'
+          exit $LASTEXITCODE
+
+      - name: Verify Story 5.10 bounded block and conditional A-revocation readiness
+        if: github.event_name == 'push' || inputs.suite != 'windows-recovery'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
+          $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
+          & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-a-revocation --root . --verify-bounded-block --report 'logs/ci/b-route-deterministic/a-revocation-bounded-block.json'
           exit $LASTEXITCODE
 
       - name: Preserve deterministic test and dependency evidence

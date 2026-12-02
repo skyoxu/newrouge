@@ -95,7 +95,13 @@ CHAPTER3_TASK_SCOPE = "docs/workflows/chapter3-task-scope.json"
 CAP_PENDING = op_scope.CAP_PENDING
 OP_STORE = op_scope.STORE
 BUSINESS_SCOPE_PREFIXES = ("task:", "plan:", "flow:", "requirement:", "command:", "state:")
-A_READ_ONLY_OPERATIONS = frozenset({"inspect", "read"})
+A_READ_ONLY_OPERATIONS = frozenset({"inspect", "read", "resume", "resume-task", "route", "chapter6-route"})
+A_OPERATION_ALIASES: dict[str, tuple[str, ...]] = {
+    "resume": ("resume", "resume-task"),
+    "resume-task": ("resume-task", "resume"),
+    "route": ("route", "chapter6-route"),
+    "chapter6-route": ("chapter6-route", "route"),
+}
 
 AUTHORIZATION_FLAGS = {
     "execution_authorized": False,
@@ -1447,15 +1453,6 @@ def _resolve_frozen_a_candidate(
             resume_ref=POLICY_PATH,
         )
     if operation is not None:
-        if operation not in allowed_a_ops:
-            _fail(
-                codec.ReasonCode.CONFLICT,
-                stage=codec.Stage.BUNDLE,
-                entity_id=str(task_id),
-                expected={"allowed_a_operations": allowed_a_ops, "route_required": "B"},
-                actual={"operation": operation, "route_required": "B"},
-                resume_ref=POLICY_PATH,
-            )
         if not a_write_allowed and operation not in A_READ_ONLY_OPERATIONS:
             _fail(
                 codec.ReasonCode.CONFLICT,
@@ -1463,6 +1460,16 @@ def _resolve_frozen_a_candidate(
                 entity_id=str(task_id),
                 expected={"a_write_allowed": True, "route_required": "B"},
                 actual={"operation": operation, "a_write_allowed": False, "route_required": "B"},
+                resume_ref=POLICY_PATH,
+            )
+        candidate_ops = A_OPERATION_ALIASES.get(operation, (operation,))
+        if operation not in ("inspect", "read") and not any(alias in allowed_a_ops for alias in candidate_ops):
+            _fail(
+                codec.ReasonCode.CONFLICT,
+                stage=codec.Stage.BUNDLE,
+                entity_id=str(task_id),
+                expected={"allowed_a_operations": allowed_a_ops, "route_required": "B"},
+                actual={"operation": operation, "a_write_allowed": a_write_allowed, "route_required": "B"},
                 resume_ref=POLICY_PATH,
             )
 
@@ -1800,6 +1807,15 @@ def resolve_task_origin(
         validated_op = _validate_operation(operation)
         result = _base_result(validated_tid, validated_op)
         observations = preflight.Observations(root_path)
+        try:
+            _pol_early_raw = codec.read_reference_bytes(root_path, POLICY_PATH)
+            _pol_early = codec.strict_json_loads(_pol_early_raw)
+            if isinstance(_pol_early, dict) and isinstance(_pol_early.get("switch_boundary"), dict):
+                _dr_early = _pol_early["switch_boundary"].get("default_route")
+                if _dr_early in ("A", "B"):
+                    policy_default_route = _dr_early
+        except (codec.CodecError, OSError):
+            pass
 
         # 1. Read and join the Taskmaster triplet strictly.
         triplet_raw = {name: observations.read(rel) for name, rel in TRIPLET.items()}

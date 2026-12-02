@@ -26,10 +26,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-SCRIPTS_PY = Path(__file__).resolve().parents[1]
+TESTS_PY = Path(__file__).resolve().parent
+SCRIPTS_PY = TESTS_PY.parent
 REPO_ROOT = SCRIPTS_PY.parents[1]
-if str(SCRIPTS_PY) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_PY))
+for _p in (str(SCRIPTS_PY), str(TESTS_PY)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import _b_route_adoption_review as adoption_review
 import _b_route_codec as codec
@@ -1929,23 +1931,40 @@ class TaskResolverTests(unittest.TestCase):
         # 4. Clean-checkout smoke check using real tracked repo files without untracked logs/
         with tempfile.TemporaryDirectory() as clean_tmp:
             clean_root = Path(clean_tmp)
-            tracked_paths = [
+            shutil.copytree(REPO_ROOT / "docs/planning/b-route", clean_root / "docs/planning/b-route", dirs_exist_ok=True)
+            for rel in (
                 resolver.ADR_0040,
                 resolver.TRIPLET["master"],
                 resolver.TRIPLET["back"],
                 resolver.TRIPLET["gameplay"],
                 "docs/workflows/chapter3-task-scope.json",
-            ]
-            for rel in tracked_paths:
+            ):
                 src_file = REPO_ROOT / rel
                 if src_file.is_file():
                     dst_file = clean_root / rel
                     dst_file.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(src_file, dst_file)
-            res_live = resolver.resolve_task_origin(clean_root, 1)
+            for json_file in sorted((REPO_ROOT / "docs/planning/b-route").rglob("*.json")):
+                if "schemas" in json_file.parts:
+                    continue
+                doc = codec.strict_json_loads(json_file.read_bytes())
+                for node in records._walk(doc):
+                    for key in ("path", "ref"):
+                        val = node.get(key)
+                        if type(val) is str and val:
+                            ref_path = val.partition("#")[0]
+                            if ref_path and not ref_path.startswith(("http://", "https://", "logs/")) and "/" in ref_path:
+                                src_ref = REPO_ROOT / ref_path
+                                dst_ref = clean_root / ref_path
+                                if src_ref.is_dir():
+                                    shutil.copytree(src_ref, dst_ref, dirs_exist_ok=True)
+                                elif src_ref.is_file():
+                                    dst_ref.parent.mkdir(parents=True, exist_ok=True)
+                                    shutil.copy2(src_ref, dst_ref)
+            res_live = resolver.resolve_task_origin(clean_root, 134)
             self._assert_non_auth(res_live)
-            self.assertTrue(res_live["ok"] and res_live["stable"])
-            self.assertEqual(res_live["route"], "explicit_not_enabled_a")
+            self.assertTrue(res_live["ok"] and res_live["stable"], res_live)
+            self.assertEqual(res_live["route"], "B")
             self.assertFalse((clean_root / "logs").exists(), "Clean-checkout query must create zero logs/")
 
         # 5. Subprocess --help check via dev_cli.py

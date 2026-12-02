@@ -2201,6 +2201,12 @@ def _rebind_readiness(root: Path, task_id: str, run_id: str, *,
 def apply(root: Path, *, run_id: str, alignment_override: Path | None, confirm: bool) -> dict[str, Any]:
     if not confirm:
         raise ValueError("Capability apply requires --confirm")
+    pol_path = Path(root) / "docs/planning/b-route/policy.v1.json"
+    if pol_path.is_file():
+        from _b_route_codec import strict_json_loads
+        pol_doc = strict_json_loads(pol_path.read_bytes())
+        if isinstance(pol_doc, dict) and (pol_doc.get("switch_boundary") or {}).get("a_write_allowed") is False:
+            raise ValueError("Legacy A planning writes are revoked by policy.v1.json (a_write_allowed=false)")
     from _b_route_operation_scope import scope_guard
     owner = {"kind": "capabilities", "run_id": run_id,
         "journal_path": "logs/ci/capability-planning/" + run_id + "/apply-journal.json"}
