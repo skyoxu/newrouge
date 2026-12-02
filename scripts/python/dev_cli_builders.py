@@ -1956,3 +1956,53 @@ def build_b_route_default_switch_cmd(args) -> list[str]:
                 raise ValueError(f"b-route-default-switch optional {flag_name} must be a nonempty string")
             cmd += [flag_name, str(val)]
     return cmd
+
+
+A_EXIT_GATE_FORBIDDEN_FLAGS: tuple[str, ...] = (
+    "apply",
+    "revoke",
+    "retire_a",
+    "delete_code",
+    "write",
+    "commit",
+    "publish",
+    "mutate_tasks",
+    "write_tasks",
+    "set_status",
+    "force",
+    "use_cached_allow",
+    "draft",
+    "allow_unready",
+    "refresh_knowledge",
+    "create_tasks",
+    "create_readiness",
+)
+
+
+def build_b_route_a_exit_gate_cmd(args) -> list[str]:
+    for flag in A_EXIT_GATE_FORBIDDEN_FLAGS:
+        if getattr(args, flag, False):
+            raise ValueError(f"b-route-a-exit-gate is strictly read-only and forbids flag: {flag}")
+    for attr_name in vars(args):
+        if attr_name.startswith("skip_"):
+            raise ValueError(f"b-route-a-exit-gate is strictly read-only and forbids skip flag: {attr_name}")
+    cmd = [
+        sys.executable,
+        "-B",
+        str(Path(__file__).resolve().with_name("check_b_route_a_exit_gate.py")),
+    ]
+    root = getattr(args, "root", ".")
+    if root is None or type(root) is bool or not str(root).strip():
+        raise ValueError("b-route-a-exit-gate requires nonempty --root")
+    cmd += ["--root", str(root)]
+    for attr_name, flag_name in (("reconsume", "--reconsume"), ("report", "--report")):
+        val = getattr(args, attr_name, None)
+        if val is not None:
+            if type(val) is bool or not str(val).strip():
+                raise ValueError(f"b-route-a-exit-gate optional {flag_name} must be a nonempty string")
+            cmd += [flag_name, str(val)]
+    if getattr(args, "require_scope_leases", False):
+        cmd.append("--require-scope-leases")
+    if getattr(args, "require_allowed", False):
+        cmd.append("--require-allowed")
+    return cmd
