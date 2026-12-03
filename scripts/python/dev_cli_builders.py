@@ -2072,3 +2072,50 @@ def build_b_route_a_revocation_cmd(args) -> list[str]:
     if getattr(args, "require_complete", False):
         cmd.append("--require-complete")
     return cmd
+
+
+MIGRATION_CLOSEOUT_FORBIDDEN_FLAGS: tuple[str, ...] = (
+    "apply",
+    "rollback_live",
+    "force_epic_done",
+    "retire_a",
+    "write",
+    "commit",
+    "publish",
+    "mutate_tasks",
+    "create_tasks",
+    "create_readiness",
+    "draft",
+    "allow_unready",
+    "force",
+)
+
+
+def build_b_route_migration_closeout_cmd(args) -> list[str]:
+    for flag in MIGRATION_CLOSEOUT_FORBIDDEN_FLAGS:
+        if getattr(args, flag, False):
+            raise ValueError(f"b-route-migration-closeout forbids flag: {flag}")
+    for attr_name in vars(args):
+        if attr_name.startswith("skip_"):
+            raise ValueError(f"b-route-migration-closeout forbids skip flag: {attr_name}")
+    cmd = [
+        sys.executable,
+        "-B",
+        str(Path(__file__).resolve().with_name("verify_b_route_migration_closeout.py")),
+    ]
+    root = getattr(args, "root", ".")
+    if root is None or type(root) is bool or not str(root).strip():
+        raise ValueError("b-route-migration-closeout requires nonempty --root")
+    cmd += ["--root", str(root)]
+    if getattr(args, "verify_committed", False):
+        cmd.append("--verify-committed")
+    if getattr(args, "no_isolated_probes", False) or getattr(args, "fast", False):
+        cmd.append("--no-isolated-probes")
+    if getattr(args, "write_summary", False):
+        cmd.append("--write-summary")
+    report = getattr(args, "report", None)
+    if report is not None:
+        if type(report) is bool or not str(report).strip():
+            raise ValueError("b-route-migration-closeout optional --report must be a nonempty string")
+        cmd += ["--report", str(report)]
+    return cmd

@@ -113,6 +113,10 @@ on:
       - 'scripts/python/_b_route_a_revocation.py'
       - 'scripts/python/revoke_b_route_a_compatibility.py'
       - 'scripts/python/tests/test_b_route_a_revocation.py'
+      - 'scripts/python/_b_route_migration_closeout.py'
+      - 'scripts/python/verify_b_route_migration_closeout.py'
+      - 'scripts/python/tests/test_b_route_migration_closeout.py'
+      - '_bmad-output/implementation-artifacts/b-route/sprint-status.yaml'
       - 'scripts/python/project_health_planning.js'
       - 'scripts/python/project_health_topology.js'
       - 'scripts/python/project_health_topology.html'
@@ -179,6 +183,7 @@ on:
       - '.taskmaster/tasks/*.json'
       - 'docs/testing/mvg/**'
       - 'docs/architecture/overlays/**'
+      - 'NewRouge.csproj'
       - 'Game.Core/Game.Core.csproj'
       - 'Game.Core/**/*.cs'
       - 'Game.Core/Contracts/**'
@@ -282,6 +287,7 @@ jobs:
             'scripts.python.tests.test_b_route_default_switch',
             'scripts.python.tests.test_b_route_a_exit_gate',
             'scripts.python.tests.test_b_route_a_revocation',
+            'scripts.python.tests.test_b_route_migration_closeout',
             'scripts.python.tests.test_b_route_gemini_isolated_runner',
             'scripts.python.tests.test_b_route_3b_70k_segmented',
             'scripts.python.tests.test_codex_isolated_model_runner',
@@ -441,6 +447,15 @@ jobs:
           New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
           $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
           & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-a-revocation --root . --verify-bounded-block --report 'logs/ci/b-route-deterministic/a-revocation-bounded-block.json'
+          exit $LASTEXITCODE
+
+      - name: Verify Story 5.11 compensation counterexamples and honest migration closeout
+        if: github.event_name == 'push' || inputs.suite != 'windows-recovery'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
+          $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
+          & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-migration-closeout --root . --fast --verify-committed --report 'logs/ci/b-route-deterministic/migration-closeout-verify.json'
           exit $LASTEXITCODE
 
       - name: Preserve deterministic test and dependency evidence

@@ -202,6 +202,11 @@ REQUIRED_WORKFLOW_PROTECTIONS: tuple[str, ...] = (
 )
 
 MIGRATION_DOC_PATH = "docs/workflows/b-route-consumer-alignment.md"
+REQUIRED_WORKFLOW_DOCS: tuple[str, ...] = (
+    "docs/workflows/b-route-reward-dual-path-evidence.md",
+    "docs/workflows/b-route-a-revocation.md",
+    "docs/workflows/b-route-migration-closeout.md",
+)
 MIGRATION_REQUIRED_SECTIONS: tuple[str, ...] = (
     "input_contract",
     "output_contract",
@@ -324,6 +329,7 @@ PUBLIC_CONTRACT_MODULES: frozenset[str] = frozenset({
     "_b_route_default_switch",
     "_b_route_a_exit_gate",
     "_b_route_a_revocation",
+    "_b_route_migration_closeout",
     "_b_route_inventory",
     "_b_route_protection",
     "_b_route_preflight",
@@ -2021,6 +2027,82 @@ CONSUMER_REGISTRY: tuple[dict[str, Any], ...] = (
         "remaining_epic5_items": ("independent_a_exit_gate_and_revocation",),
     },
     {
+        "consumer_id": "b_route_migration_closeout_service",
+        "group": "cli-skill-routing-examples",
+        "entrypoint_kind": "shared_library_gate",
+        "module_path": "scripts/python/_b_route_migration_closeout.py",
+        "symbol": "verify_migration_closeout",
+        "actual_read_paths": ("docs/planning/b-route/**", ".taskmaster/tasks/*.json", "docs/adr/ADR-0040-b-route-stages-authority-and-activation.md", "docs/testing/mvg/**", "_bmad-output/implementation-artifacts/b-route/sprint-status.yaml", "logs/**"),
+        "actual_write_paths": (),
+        "required_contract_modules": (
+            "_b_route_a_exit_gate",
+            "_b_route_a_revocation",
+            "_b_route_adoption",
+            "_b_route_chapter4_binding",
+            "_b_route_chapter5_readiness",
+            "_b_route_chapter6_gate",
+            "_b_route_chapter6_recovery",
+            "_b_route_codec",
+            "_b_route_commit",
+            "_b_route_commit_projection",
+            "_b_route_completion_verdict",
+            "_b_route_consumer_alignment",
+            "_b_route_default_switch",
+            "_b_route_e2e_fault_matrix",
+            "_b_route_input_set",
+            "_b_route_inventory",
+            "_b_route_knowledge_projection",
+            "_b_route_observability",
+            "_b_route_operation_scope",
+            "_b_route_planning_page",
+            "_b_route_records",
+            "_b_route_reward_dual_path_evidence",
+            "_b_route_stage5_obligations",
+            "_b_route_task_resolver",
+            "_b_route_verification_scope",
+            "_planning_apply_journal",
+        ),
+        "required_call_tokens": (
+            "validate_closeout_report_path",
+            "write_closeout_report",
+            "verify_compensation_preservation_counterexamples",
+            "verify_compensation_fault_and_conflict_guards",
+            "verify_selective_invalidation_and_reuse",
+            "build_migration_closeout_summary",
+            "write_migration_closeout_summary",
+            "verify_migration_closeout",
+        ),
+        "shared_task_expected": False,
+        "valid_input_contract": "Read-only Story 5.11 compensation counterexamples, contract-scoped selective invalidation/reuse, and honest migration closeout reconciliation preserving 5-10=blocked and epic-5=in-progress.",
+        "pass_evidence_refs": (("scripts/python/tests/test_b_route_migration_closeout.py", "test_02_live_closeout_reconciliation_and_committed_summary_deterministic_parity"),),
+        "fail_evidence_refs": (("scripts/python/tests/test_b_route_migration_closeout.py", "test_13_ac5_tampering_sprint_status_5_10_done_or_epic_5_done_fails_closed"),),
+        "remaining_epic5_items": ("independent_a_exit_gate_and_revocation",),
+    },
+    {
+        "consumer_id": "b_route_migration_closeout_cli",
+        "group": "cli-skill-routing-examples",
+        "entrypoint_kind": "public_cli",
+        "module_path": "scripts/python/verify_b_route_migration_closeout.py",
+        "symbol": "main",
+        "actual_read_paths": ("docs/planning/b-route/**", ".taskmaster/tasks/*.json", "docs/adr/ADR-0040-b-route-stages-authority-and-activation.md", "_bmad-output/implementation-artifacts/b-route/sprint-status.yaml", "logs/**"),
+        "actual_write_paths": (),
+        "required_contract_modules": ("_b_route_codec", "_b_route_migration_closeout", "_b_route_observability"),
+        "required_call_tokens": (
+            "register_arguments",
+            "build_parser",
+            "main",
+            "validate_closeout_report_path",
+            "write_closeout_report",
+            "verify_migration_closeout",
+            "write_migration_closeout_summary",
+        ),
+        "shared_task_expected": False,
+        "valid_input_contract": "Read-only Story 5.11 compensation counterexamples and honest migration closeout CLI (rejects apply/rollback-live/force-epic-done/retire-a/write/skip flags and reserved report paths).",
+        "pass_evidence_refs": (("scripts/python/tests/test_b_route_migration_closeout.py", "test_15_cli_forbids_mutation_bypass_skip_flags_and_dev_cli_parity"),),
+        "fail_evidence_refs": (("scripts/python/tests/test_b_route_migration_closeout.py", "test_16_report_path_confinement_rejects_case_insensitive_reserved_prefixes_and_overwrite"),),
+        "remaining_epic5_items": ("independent_a_exit_gate_and_revocation",),
+    },
+    {
         "consumer_id": "agents_and_skills_governance",
         "group": "cli-skill-routing-examples",
         "entrypoint_kind": "skill_or_doc",
@@ -2051,6 +2133,7 @@ CONSUMER_REGISTRY: tuple[dict[str, Any], ...] = (
             "b-route-default-switch-verify",
             "b-route-a-exit-gate",
             "b-route-a-revocation",
+            "b-route-migration-closeout",
         ),
         "shared_task_expected": False,
         "valid_input_contract": "Repository routing table aligned with implemented B-route entrypoints without mutating workflow.md.",
@@ -2084,7 +2167,7 @@ CONSUMER_REGISTRY: tuple[dict[str, Any], ...] = (
         "actual_read_paths": (),
         "actual_write_paths": (),
         "required_contract_modules": (),
-        "required_call_tokens": ("b-route-consumer-alignment", "b-route-e2e-matrix", "b-route-reward-scope", "b-route-reward-adoption-verify", "b-route-reward-binding-verify", "b-route-reward-core-verify", "b-route-reward-adapter-verify", "b-route-reward-continue-verify", "b-route-reward-dual-path-verify", "b-route-default-switch", "b-route-default-switch-verify", "b-route-a-exit-gate", "b-route-a-revocation", "ADR-0038-semantic-delivery-topology.md", "ADR-0038-mvg-candidate-admission.md"),
+        "required_call_tokens": ("b-route-consumer-alignment", "b-route-e2e-matrix", "b-route-reward-scope", "b-route-reward-adoption-verify", "b-route-reward-binding-verify", "b-route-reward-core-verify", "b-route-reward-adapter-verify", "b-route-reward-continue-verify", "b-route-reward-dual-path-verify", "b-route-default-switch", "b-route-default-switch-verify", "b-route-a-exit-gate", "b-route-a-revocation", "b-route-migration-closeout", "ADR-0038-semantic-delivery-topology.md", "ADR-0038-mvg-candidate-admission.md"),
         "shared_task_expected": False,
         "valid_input_contract": "Public entrypoint catalog synchronized with implemented dev_cli subcommands.",
         "pass_evidence_refs": (("scripts/python/tests/test_b_route_consumer_alignment.py", "test_ac3_docs_skills_adr_alignment_and_negative_controls"),),
@@ -2100,7 +2183,7 @@ CONSUMER_REGISTRY: tuple[dict[str, Any], ...] = (
         "actual_read_paths": (),
         "actual_write_paths": (),
         "required_contract_modules": (),
-        "required_call_tokens": ("audit_b_route_consumer_alignment.py", "b-route-consumer-alignment", "verify_b_route_e2e_fault_matrix.py", "b-route-e2e-matrix", "inventory_b_route_reward_scope.py", "b-route-reward-scope", "verify_b_route_reward_no_task_adoption.py", "b-route-reward-adoption-verify", "verify_b_route_reward_incremental_binding.py", "b-route-reward-binding-verify", "verify_b_route_reward_core_commands.py", "b-route-reward-core-verify", "verify_b_route_reward_thin_adapter.py", "b-route-reward-adapter-verify", "verify_b_route_reward_continue_recovery.py", "b-route-reward-continue-verify", "verify_b_route_reward_dual_path_evidence.py", "b-route-reward-dual-path-verify", "verify_b_route_default_switch.py", "b-route-default-switch", "b-route-default-switch-verify", "check_b_route_a_exit_gate.py", "b-route-a-exit-gate", "revoke_b_route_a_compatibility.py", "b-route-a-revocation"),
+        "required_call_tokens": ("audit_b_route_consumer_alignment.py", "b-route-consumer-alignment", "verify_b_route_e2e_fault_matrix.py", "b-route-e2e-matrix", "inventory_b_route_reward_scope.py", "b-route-reward-scope", "verify_b_route_reward_no_task_adoption.py", "b-route-reward-adoption-verify", "verify_b_route_reward_incremental_binding.py", "b-route-reward-binding-verify", "verify_b_route_reward_core_commands.py", "b-route-reward-core-verify", "verify_b_route_reward_thin_adapter.py", "b-route-reward-adapter-verify", "verify_b_route_reward_continue_recovery.py", "b-route-reward-continue-verify", "verify_b_route_reward_dual_path_evidence.py", "b-route-reward-dual-path-verify", "verify_b_route_default_switch.py", "b-route-default-switch", "b-route-default-switch-verify", "check_b_route_a_exit_gate.py", "b-route-a-exit-gate", "revoke_b_route_a_compatibility.py", "b-route-a-revocation", "verify_b_route_migration_closeout.py", "b-route-migration-closeout"),
         "shared_task_expected": False,
         "valid_input_contract": "Script entrypoint index covering direct and public CLI scripts.",
         "pass_evidence_refs": (("scripts/python/tests/test_b_route_consumer_alignment.py", "test_ac3_docs_skills_adr_alignment_and_negative_controls"),),
@@ -3041,6 +3124,30 @@ def _validate_probe_bundle(tmp_root: Path) -> records.BundleValidation:
     return records.validate_bundle(bundle_map, root=tmp_root, task_join=task_join)
 
 
+_FIVE_STATE_PROBE_CACHE: dict[str, tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]] = {}
+
+
+def _five_state_probe_cache_key(root: Path) -> str | None:
+    """Compute reparse-checked SHA-256 key over exact inputs read by temp five-state probes."""
+    try:
+        h = hashlib.sha256()
+        adr_raw = _safe_read_bytes(root, task_resolver.ADR_0040, allow_logs=False)
+        h.update(b"adr\0" + adr_raw + b"\0")
+        schemas_dir, schemas_err = _safe_dir_ready(root, "docs/planning/b-route/schemas")
+        if schemas_err is not None or schemas_dir is None:
+            return None
+        for sf in sorted(schemas_dir.glob("*.schema.json")):
+            rel_s = f"docs/planning/b-route/schemas/{sf.name}"
+            h.update(rel_s.encode("utf-8") + b"\0" + _safe_read_bytes(root, rel_s, allow_logs=False) + b"\0")
+        excl_rel = "knowledge/policies/source-exclusions.v1.json"
+        excl_ok, _, _ = _safe_existing_file(root, excl_rel, allow_logs=False)
+        if excl_ok:
+            h.update(b"excl\0" + _safe_read_bytes(root, excl_rel, allow_logs=False) + b"\0")
+        return h.hexdigest()
+    except (OSError, ValueError):
+        return None
+
+
 def _audit_five_state_and_migration(root: Path, *, probe_temp_contracts: bool) -> dict[str, Any]:
     """AC-2: Live five-state version contract probes, anti-downgrade, and migration doc audit."""
     diagnostics: list[dict[str, Any]] = []
@@ -3098,6 +3205,27 @@ def _audit_five_state_and_migration(root: Path, *, probe_temp_contracts: bool) -
             "diagnostics": diagnostics,
         }
 
+    cache_key = _five_state_probe_cache_key(root)
+    if cache_key is not None and cache_key in _FIVE_STATE_PROBE_CACHE:
+        cached_probes, cached_diags = _FIVE_STATE_PROBE_CACHE[cache_key]
+        probes = copy.deepcopy(cached_probes)
+        diagnostics.extend(copy.deepcopy(cached_diags))
+        all_ok = migration_doc_ok and all(p.get("ok") is True for p in probes.values())
+        return {
+            "ok": all_ok,
+            "live_probes_executed": True,
+            "legacy_a_bounded_to_frozen_scope": bool(probes["legacy_a_format"]["ok"]),
+            "anti_downgrade_verified": bool(probes["anti_downgrade"]["ok"]),
+            "migration_doc": {
+                "path": MIGRATION_DOC_PATH,
+                "ok": migration_doc_ok,
+                "missing_sections": missing_sections,
+            },
+            "states": probes,
+            "diagnostics": diagnostics,
+        }
+
+    diag_start = len(diagnostics)
     with tempfile.TemporaryDirectory(prefix="nr-b-align-probes-") as tmpdir:
         tmp_base = Path(tmpdir)
 
@@ -3396,6 +3524,8 @@ def _audit_five_state_and_migration(root: Path, *, probe_temp_contracts: bool) -
                 None,
             ))
 
+    if cache_key is not None:
+        _FIVE_STATE_PROBE_CACHE[cache_key] = (copy.deepcopy(probes), copy.deepcopy(diagnostics[diag_start:]))
     all_ok = migration_doc_ok and all(p.get("ok") is True for p in probes.values())
     return {
         "ok": all_ok,
@@ -4002,8 +4132,8 @@ def _audit_git_layout_clean_clone_and_codec(root: Path, *, probe_temp_contracts:
         "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
         "docs/planning/b-route/reward-scope-baseline.v1.json",
         "docs/planning/b-route/reward-dual-path-evidence.v1.json",
-        "docs/workflows/b-route-reward-dual-path-evidence.md",
-        "docs/workflows/b-route-a-revocation.md",
+        "docs/planning/b-route/migration-closeout.v1.json",
+        *REQUIRED_WORKFLOW_DOCS,
         "knowledge/policies/source-exclusions.v1.json",
         "knowledge/policies/consumer-policies.v1.json",
     )

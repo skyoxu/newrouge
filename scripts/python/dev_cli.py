@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 # The read-only command must not create bytecode even without Python -B.
-if len(sys.argv) > 1 and sys.argv[1] in {"b-route-preflight", "b-route-sources", "b-route-adoption", "b-route-task-preview", "b-route-task-compile", "b-route-task-origin", "b-route-chapter4-binding", "b-route-input-set", "b-route-stage5-obligations", "b-route-chapter5-readiness", "b-route-chapter6-gate", "b-route-defect-routing", "b-route-chapter7-slice", "b-route-entrypoint-parity", "b-route-impact-closure", "b-route-verification-scope", "b-route-completion-verdict", "b-route-knowledge-projection", "b-route-planning-page", "b-route-observability", "b-route-consumer-alignment", "b-route-e2e-matrix", "b-route-reward-scope", "b-route-reward-adoption-verify", "b-route-reward-binding-verify", "b-route-reward-core-verify", "b-route-reward-adapter-verify", "b-route-reward-continue-verify", "b-route-reward-dual-path-verify", "b-route-default-switch", "b-route-default-switch-verify", "b-route-a-exit-gate", "b-route-a-revocation", "run-mvg-acceptance"}:
+if len(sys.argv) > 1 and sys.argv[1] in {"b-route-preflight", "b-route-sources", "b-route-adoption", "b-route-task-preview", "b-route-task-compile", "b-route-task-origin", "b-route-chapter4-binding", "b-route-input-set", "b-route-stage5-obligations", "b-route-chapter5-readiness", "b-route-chapter6-gate", "b-route-defect-routing", "b-route-chapter7-slice", "b-route-entrypoint-parity", "b-route-impact-closure", "b-route-verification-scope", "b-route-completion-verdict", "b-route-knowledge-projection", "b-route-planning-page", "b-route-observability", "b-route-consumer-alignment", "b-route-e2e-matrix", "b-route-reward-scope", "b-route-reward-adoption-verify", "b-route-reward-binding-verify", "b-route-reward-core-verify", "b-route-reward-adapter-verify", "b-route-reward-continue-verify", "b-route-reward-dual-path-verify", "b-route-default-switch", "b-route-default-switch-verify", "b-route-a-exit-gate", "b-route-a-revocation", "b-route-migration-closeout", "run-mvg-acceptance"}:
     sys.dont_write_bytecode = True
 
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "b-route-sources":
@@ -151,6 +151,10 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "b-route-a-re
     from revoke_b_route_a_compatibility import main as a_revocation_main
     raise SystemExit(a_revocation_main(sys.argv[2:]))
 
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "b-route-migration-closeout":
+    from verify_b_route_migration_closeout import main as migration_closeout_main
+    raise SystemExit(migration_closeout_main(sys.argv[2:]))
+
 from dev_cli_builders import (
     DEFAULT_GATE_BUNDLE_TASK_FILES,
     build_check_directory_boundaries_cmd,
@@ -204,6 +208,7 @@ from dev_cli_builders import (
     build_verify_b_route_default_switch_cmd,
     build_b_route_a_exit_gate_cmd,
     build_b_route_a_revocation_cmd,
+    build_b_route_migration_closeout_cmd,
     build_run_mvg_acceptance_cmd,
     build_quality_gates_cmd,
     build_run_dotnet_cmd,
@@ -1075,6 +1080,27 @@ def cmd_b_route_a_revocation(args: argparse.Namespace) -> int:
     return a_revocation_main(argv)
 
 
+def cmd_b_route_migration_closeout(args: argparse.Namespace) -> int:
+    """Run the read-only Story 5.11 compensation counterexamples and migration closeout CLI."""
+    import _b_route_codec as codec
+    from verify_b_route_migration_closeout import _emit, _failure, main as migration_closeout_main
+
+    try:
+        argv = build_b_route_migration_closeout_cmd(args)[3:]
+    except ValueError as exc:
+        diag = codec.Diagnostic(
+            codec.ReasonCode.INVALID_ARGUMENT,
+            codec.Stage.TARGET,
+            "b-route-migration-closeout",
+            "valid Story 5.11 b-route-migration-closeout arguments",
+            str(exc),
+            None,
+        ).to_dict()
+        _emit(_failure(diag))
+        return 2
+    return migration_closeout_main(argv)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Dev CLI for Godot+C# template (AI-friendly entrypoint)",
@@ -1242,6 +1268,11 @@ def build_parser() -> argparse.ArgumentParser:
     from revoke_b_route_a_compatibility import register_arguments as register_a_revocation_arguments
     register_a_revocation_arguments(a_revocation_parser)
     a_revocation_parser.set_defaults(func=cmd_b_route_a_revocation)
+
+    migration_closeout_parser = sub.add_parser("b-route-migration-closeout", help="Read-only Story 5.11 compensation counterexamples, selective invalidation, and honest migration closeout CLI")
+    from verify_b_route_migration_closeout import register_arguments as register_migration_closeout_arguments
+    register_migration_closeout_arguments(migration_closeout_parser)
+    migration_closeout_parser.set_defaults(func=cmd_b_route_migration_closeout)
 
     # run-ci-basic
     p_ci = sub.add_parser(
@@ -1928,6 +1959,10 @@ def main(argv: list[str] | None = None) -> int:
         sys.dont_write_bytecode = True
         from revoke_b_route_a_compatibility import main as a_revocation_main
         return a_revocation_main(arguments[1:])
+    if arguments and arguments[0] == "b-route-migration-closeout":
+        sys.dont_write_bytecode = True
+        from verify_b_route_migration_closeout import main as migration_closeout_main
+        return migration_closeout_main(arguments[1:])
     parser = build_parser()
     args = parser.parse_args(arguments)
     func = getattr(args, "func", None)

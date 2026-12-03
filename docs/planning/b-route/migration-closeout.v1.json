@@ -1,0 +1,439 @@
+{
+  "schema_version": "newrouge.b-route-migration-closeout-summary.v1",
+  "story_key": "5-11-\u4ee5\u8865\u507f\u56de\u9000\u53cd\u4f8b\u6536\u53e3\u8fc1\u79fb\u4e0e\u5b8c\u6210\u58f0\u660e",
+  "default_b_for_new_work_switched": true,
+  "a_exit_gate_delivered": true,
+  "live_a_exit_eligibility": "blocked",
+  "a_write_revoked": false,
+  "legacy_write_code_cleaned": false,
+  "story_5_10_status": "blocked",
+  "historical_read_access_valid": true,
+  "reward_dual_path_runtime_verified": true,
+  "reward_manual_visual_feel_pending": true,
+  "reward_flow_completed": false,
+  "cumulative_full_mvg_completed": false,
+  "epic_5_overall_completed": false,
+  "epic_5_sprint_status_required": "in-progress",
+  "policy_switch_handoff": {
+    "operation_id": "OP-b-route-default-switch-58",
+    "policy_revision": 2,
+    "default_route": "B",
+    "a_write_allowed": true,
+    "allowed_a_operations": [
+      "resume-task",
+      "chapter6-route",
+      "run-single-task-chapter6"
+    ],
+    "policy_raw_digest": "sha256:749a0bec9bbfc97b2140d97ced353fe7608823fcdd2c9b137a8d8fa593c4b26b",
+    "catalog_revision": 7,
+    "catalog_raw_digest": "sha256:05debc1d5f11776207ffa9252bfca1214260a4bb905f656d9e44b0c078f99cec",
+    "origins_revision": 6,
+    "origins_raw_digest": "sha256:df737b237e0ca6bc63faeb4226111fd1a36900898b0f69c8b809e33ce51a5984",
+    "switch_record_raw_digest": "sha256:70285b48bfc7fd8114a393f18c25766bdb497c568b537ea41ec90d7621d762de",
+    "switch_commit_raw_digest": "sha256:dd9569ff71c411adbb37cf834a57f2943a60e7e30bb414fb0b382d2af15ad526",
+    "adr_0040_raw_digest": "sha256:d278528aed4e02d21e0abe0d19470d8cceccb728e9b97d4254400aa41a6ed027",
+    "preserved_b_task_ids": [
+      134,
+      135
+    ]
+  },
+  "a_exit_and_revocation_handoff": {
+    "a_exit_gate_delivered": true,
+    "live_a_exit_eligibility": "blocked",
+    "a_exit_allowed": false,
+    "snapshot_present_in_workspace": true,
+    "total_taskmaster_tasks": 135,
+    "b_origin_task_count": 2,
+    "total_legacy_a_count": 133,
+    "expected_frozen_a_count": 133,
+    "active_a_count": 46,
+    "historical_evidence_not_proven_count": 87,
+    "frozen_a_snapshot_ref": "logs/ci/2026-11-26/b-route-protection/reward-52-prot/snapshot.json",
+    "frozen_a_snapshot_raw_digest": "sha256:ded83f2cfeb0ca721d2c454b1b959008a83060a79865efdb893f14abe2142ffa",
+    "story_5_10_completed": false,
+    "story_5_10_status": "blocked",
+    "story_5_10_incomplete_requirements": [
+      "policy_revocation_committed",
+      "legacy_write_code_cleanup_verified"
+    ],
+    "a_write_revoked": false,
+    "legacy_write_code_cleaned": false,
+    "historical_read_access_valid": true,
+    "gate_5_9_pass_substitutes_for_5_10": false,
+    "story_5_11_waives_story_5_10": false
+  },
+  "reward_dual_path_handoff": {
+    "evidence_path": "docs/planning/b-route/reward-dual-path-evidence.v1.json",
+    "evidence_raw_digest": "sha256:a13a3211af4526f5483434fbafe4d449c13c7ebce20dedcd3fbfabc83e4258f4",
+    "baseline_path": "docs/planning/b-route/reward-scope-baseline.v1.json",
+    "baseline_raw_digest": "sha256:ced4f22011415eb514b376b6b3aad2be456e894aaac5c3d2b54d81a8cf1481f8",
+    "plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+    "single_flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+    "logical_flow_key": "combat-reward-return",
+    "environment": {
+      "os_platform": "Windows-11-10.0.22621-SP0",
+      "godot_version": "4.5.1.stable.mono.official.f62fdbde1",
+      "godot_genuine": true,
+      "dotnet_version": "8.0.415",
+      "dotnet_genuine": true,
+      "csproj_path": "NewRouge.csproj",
+      "godot_net_sdk_4_5_1_declared": true,
+      "protocol_fixture_only": false,
+      "windows_os_proves_os_mouse_input": false
+    },
+    "ac_br_count": 23,
+    "ac_br_ids": [
+      "AC-BR-01",
+      "AC-BR-02",
+      "AC-BR-03",
+      "AC-BR-04",
+      "AC-BR-05",
+      "AC-BR-06",
+      "AC-BR-07",
+      "AC-BR-08",
+      "AC-BR-09",
+      "AC-BR-10",
+      "AC-BR-11",
+      "AC-BR-12",
+      "AC-BR-13",
+      "AC-BR-14",
+      "AC-BR-15",
+      "AC-BR-16",
+      "AC-BR-17",
+      "AC-BR-18",
+      "AC-BR-19",
+      "AC-BR-20",
+      "AC-BR-21",
+      "AC-BR-22",
+      "AC-BR-23"
+    ],
+    "ac_br_locators": {
+      "AC-BR-01": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L87",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 6,
+        "negative_count": 3,
+        "primary_positive_ref": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json"
+      },
+      "AC-BR-02": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L88",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 4,
+        "negative_count": 2,
+        "primary_positive_ref": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/account-03/account/report.json"
+      },
+      "AC-BR-03": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L89",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 4,
+        "negative_count": 2,
+        "primary_positive_ref": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json"
+      },
+      "AC-BR-04": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L90",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 5,
+        "negative_count": 2,
+        "primary_positive_ref": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/2.json"
+      },
+      "AC-BR-05": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L91",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 4,
+        "negative_count": 2,
+        "primary_positive_ref": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json"
+      },
+      "AC-BR-06": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L92",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 3,
+        "negative_count": 2,
+        "primary_positive_ref": "logs/ci/2026-11-30/story-5-7/verify-b-route-reward-binding-verify.json"
+      },
+      "AC-BR-07": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L93",
+        "applicability": "governed_mechanism_verified_in_epic1_4_and_bounded_in_reward_pilot",
+        "positive_count": 3,
+        "negative_count": 2,
+        "primary_positive_ref": "scripts/python/_b_route_commit.py"
+      },
+      "AC-BR-08": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L94",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 4,
+        "negative_count": 3,
+        "primary_positive_ref": "scripts/python/_b_route_chapter6_gate.py"
+      },
+      "AC-BR-09": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L95",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 4,
+        "negative_count": 2,
+        "primary_positive_ref": "logs/ci/2026-11-30/story-5-7/verification-scope.json"
+      },
+      "AC-BR-10": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L96",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 8,
+        "negative_count": 1,
+        "primary_positive_ref": "scripts/python/_b_route_completion_verdict.py"
+      },
+      "AC-BR-11": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L97",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 4,
+        "negative_count": 2,
+        "primary_positive_ref": "logs/ci/2026-11-30/story-5-7/verification-scope.json"
+      },
+      "AC-BR-12": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L98",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 4,
+        "negative_count": 2,
+        "primary_positive_ref": "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json"
+      },
+      "AC-BR-13": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L99",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 3,
+        "negative_count": 1,
+        "primary_positive_ref": "logs/ci/2026-11-30/story-5-7/chapter7-slice.json"
+      },
+      "AC-BR-14": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L100",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 5,
+        "negative_count": 2,
+        "primary_positive_ref": "docs/planning/b-route/reward-scope-baseline.v1.json"
+      },
+      "AC-BR-15": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L101",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 4,
+        "negative_count": 2,
+        "primary_positive_ref": "docs/planning/b-route/task-origins.v1.json"
+      },
+      "AC-BR-16": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L102",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 4,
+        "negative_count": 2,
+        "primary_positive_ref": "scripts/python/_b_route_consumer_alignment.py"
+      },
+      "AC-BR-17": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L103",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 6,
+        "negative_count": 2,
+        "primary_positive_ref": "scripts/python/_b_route_evidence_reuse.py"
+      },
+      "AC-BR-18": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L104",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 9,
+        "negative_count": 4,
+        "primary_positive_ref": "Game.Core/Services/Reward/RewardProductionStateOwner.cs"
+      },
+      "AC-BR-19": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L105",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 5,
+        "negative_count": 2,
+        "primary_positive_ref": "Game.Core.Tests/Services/Reward/RewardContinueBoundaryRecoveryTests.cs"
+      },
+      "AC-BR-20": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L106",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 6,
+        "negative_count": 1,
+        "primary_positive_ref": "scripts/python/_b_route_observability.py"
+      },
+      "AC-BR-21": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L107",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 3,
+        "negative_count": 2,
+        "primary_positive_ref": "logs/ci/2026-11-30/story-5-7/verdict-non-flow.json"
+      },
+      "AC-BR-22": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L108",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 7,
+        "negative_count": 2,
+        "primary_positive_ref": "scripts/python/_b_route_verification_scope.py"
+      },
+      "AC-BR-23": {
+        "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L109",
+        "applicability": "directly_exercised_in_reward_pilot",
+        "positive_count": 5,
+        "negative_count": 2,
+        "primary_positive_ref": "docs/planning/b-route/commits/OP-reward-57-ch4-20261130.json"
+      }
+    },
+    "manual_pending_obligation_id": "manual:reward-visual-and-feel-signoff",
+    "reward_dual_path_runtime_verified": true,
+    "reward_manual_visual_feel_pending": true,
+    "reward_flow_completed": false,
+    "cumulative_full_mvg_completed": false
+  },
+  "observability_handoff": {
+    "billed_cost": "unknown",
+    "speedup_or_cost_gate_enforced": false,
+    "second_state_machine_created": false,
+    "process_metrics_can_offset_quality_floor": false,
+    "reward_run1_elapsed_seconds": 282.562,
+    "reward_run1_observed_dispatches": 12,
+    "reward_run2_elapsed_seconds": 130.391,
+    "reward_run2_observed_dispatches": 2,
+    "reward_run2_reused_test_count": 3,
+    "reward_run2_build_reuse_count": 0,
+    "rework_returns_count": 0
+  },
+  "sprint_status_truth": {
+    "path": "_bmad-output/implementation-artifacts/b-route/sprint-status.yaml",
+    "present": true,
+    "story_statuses": {
+      "4-9-\u5bf9\u9f50\u5168\u90e8\u751f\u4ea7\u8005\u6d88\u8d39\u8005\u4e0e\u6cbb\u7406\u6587\u6863": "done",
+      "4-10-\u5728windows\u6545\u969c\u4e0e\u5171\u4eab\u53d8\u66f4\u4e0b\u6838\u5bf9\u7aef\u5230\u7aef\u7ed3\u8bba": "done",
+      "5-1-\u56fa\u5b9a\u5956\u52b1\u771f\u5b9e\u53d8\u66f4\u4e0e\u5b58\u91cf\u590d\u7528\u8fb9\u754c": "done",
+      "5-2-\u5728\u65e0\u53d8\u66f4task\u65f6\u6b63\u5f0f\u91c7\u7eb3\u5956\u52b1\u89c4\u5212": "done",
+      "5-3-\u4ee5\u5b58\u91cf\u589e\u91cf\u8def\u5f84\u627f\u63a5\u771f\u5b9e\u4efb\u52a1\u548c\u5b9e\u65bd\u7ed1\u5b9a": "done",
+      "5-4-\u5b9e\u73b0\u5956\u52b1\u53d7\u63a7\u751f\u4ea7\u547d\u4ee4\u4e0e\u53ea\u8bfb\u72b6\u6001\u8fb9\u754c": "done",
+      "5-5-\u5c06\u539f\u751freward\u573a\u666f\u63a5\u5165\u5fc5\u8981c-\u8584\u9002\u914d": "done",
+      "5-6-\u4f7f\u5956\u52b1\u91cd\u5165\u4e0econtinue\u6cbf\u65e2\u6709\u5b58\u6863\u8fb9\u754c\u6062\u590d": "done",
+      "5-7-\u4ee5windows\u771f\u5b9e\u8f93\u5165\u5b8c\u6210\u5956\u52b1\u53cc\u8def\u5f84\u53d6\u8bc1": "done",
+      "5-8-\u5728\u8bc1\u636e\u9f50\u5907\u540e\u5207\u6362\u65b0\u589e\u9700\u6c42\u9ed8\u8ba4\u5165\u53e3\u4e3ab": "done",
+      "5-9-\u6838\u5bf9a\u9000\u51fa\u8d44\u683c\u5e76\u4ea4\u4ed8\u7edf\u4e00\u95e8\u7981\u80fd\u529b": "done"
+    },
+    "story_5_10_status": "blocked",
+    "epic_5_status": "in-progress",
+    "epic_5_sprint_status_required": "in-progress"
+  },
+  "remaining_responsibilities": [
+    {
+      "id": "story-5-10:a-exit-and-legacy-write-cleanup",
+      "owner": "story_5_10",
+      "status": "blocked",
+      "blocks": [
+        "a_write_revoked",
+        "legacy_write_code_cleaned",
+        "epic_5_overall_completed"
+      ],
+      "description": "133 frozen legacy-A tasks (46 active A + 87 historical_evidence_not_proven) must be resolved before Story 5.10 policy revocation and normal code cleanup."
+    },
+    {
+      "id": "manual:reward-visual-and-feel-signoff",
+      "owner": "human_reviewer",
+      "status": "pending",
+      "blocks": [
+        "reward_flow_completed",
+        "cumulative_full_mvg_completed"
+      ],
+      "description": "Independent human visual, localization, and feel signoff on native Game.Godot/Scenes/Reward.tscn."
+    },
+    {
+      "id": "m1-full:cumulative-flows-and-non-done-tasks",
+      "owner": "cumulative_milestone_owner",
+      "status": "pending",
+      "blocks": [
+        "cumulative_full_mvg_completed",
+        "whole_game_accepted"
+      ],
+      "description": "Full cumulative MVG verification across all m1-full Flows on clean committed HEAD."
+    }
+  ],
+  "story_evidence_refs": {
+    "4.9": [
+      "docs/workflows/b-route-consumer-alignment.md",
+      "scripts/python/_b_route_consumer_alignment.py",
+      "scripts/python/audit_b_route_consumer_alignment.py"
+    ],
+    "4.10": [
+      "docs/workflows/b-route-e2e-fault-matrix.md",
+      "scripts/python/_b_route_e2e_fault_matrix.py",
+      "scripts/python/verify_b_route_e2e_fault_matrix.py"
+    ],
+    "5.1": [
+      "docs/workflows/b-route-reward-scope-inventory.md",
+      "docs/planning/b-route/reward-scope-baseline.v1.json",
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md"
+    ],
+    "5.2": [
+      "docs/workflows/b-route-reward-no-task-adoption.md",
+      "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+      "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json"
+    ],
+    "5.3": [
+      "docs/workflows/b-route-reward-incremental-binding.md",
+      "docs/planning/b-route/commits/OP-reward-53-3c-20261128.json",
+      "docs/planning/b-route/commits/OP-reward-53-ch4-20261128.json",
+      "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json"
+    ],
+    "5.4": [
+      "docs/workflows/b-route-reward-core-commands.md",
+      "Game.Core/Services/Reward/RewardProductionStateOwner.cs",
+      "Game.Core/Services/Reward/RewardPresentationSnapshot.cs",
+      "Game.Core/Services/Reward/RewardProductionCommandService.cs"
+    ],
+    "5.5": [
+      "docs/workflows/b-route-reward-thin-adapter.md",
+      "Game.Godot/Scenes/Reward.tscn",
+      "Game.Godot/Scripts/Reward/RewardSceneThinAdapter.cs",
+      "Game.Godot/Scripts/Reward/RewardProductionSessionBridge.cs"
+    ],
+    "5.6": [
+      "docs/workflows/b-route-reward-continue-recovery.md",
+      "Game.Core.Tests/Services/Reward/RewardContinueBoundaryRecoveryTests.cs",
+      "Tests.Godot/tests/Scenes/Reward/test_reward_continue_and_reentry_boundary.gd"
+    ],
+    "5.7": [
+      "docs/workflows/b-route-reward-dual-path-evidence.md",
+      "docs/planning/b-route/reward-dual-path-evidence.v1.json",
+      "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json"
+    ],
+    "5.8": [
+      "docs/workflows/b-route-default-switch.md",
+      "docs/planning/b-route/default-switch-record.v1.json",
+      "docs/planning/b-route/commits/OP-b-route-default-switch-58.json",
+      "docs/planning/b-route/policy.v1.json"
+    ],
+    "5.9": [
+      "docs/workflows/b-route-a-exit-gate.md",
+      "scripts/python/_b_route_a_exit_gate.py",
+      "scripts/python/check_b_route_a_exit_gate.py"
+    ],
+    "5.10": [
+      "docs/workflows/b-route-a-revocation.md",
+      "scripts/python/_b_route_a_revocation.py",
+      "scripts/python/revoke_b_route_a_compatibility.py"
+    ],
+    "5.11": [
+      "docs/workflows/b-route-migration-closeout.md",
+      "docs/planning/b-route/migration-closeout.v1.json",
+      "scripts/python/_b_route_migration_closeout.py",
+      "scripts/python/verify_b_route_migration_closeout.py"
+    ]
+  },
+  "invariants": {
+    "read_only_live_verification": true,
+    "live_authority_mutated": false,
+    "publish_pointer_mutated": false,
+    "workflow_md_mutated": false,
+    "formal_schemas_untouched": true,
+    "a_write_compatibility_retired": false,
+    "speedup_or_cost_gate_enforced": false,
+    "second_state_machine_created": false,
+    "whole_game_accepted": false,
+    "epic_5_overall_completed": false,
+    "default_b_for_new_work_switched": true,
+    "a_exit_gate_delivered": true,
+    "a_write_revoked": false,
+    "legacy_write_code_cleaned": false,
+    "historical_read_access_valid": true,
+    "reward_dual_path_runtime_verified": true,
+    "reward_manual_visual_feel_pending": true,
+    "reward_flow_completed": false,
+    "cumulative_full_mvg_completed": false,
+    "story_5_10_hidden_or_waived": false
+  }
+}
