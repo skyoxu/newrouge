@@ -20,6 +20,7 @@
 - 日志、审计和证据统一放在 `logs/**`。
 - 非 trivial 任务必须显式分步并持续更新进度。
 - 不保留无用兼容层，过期路径应清理。
+- 代码与脚本体量红线（详参 `docs/agents/12-execution-rules.md`）：新增单个脚本/模块原则上不超过 `400` 行、单个新增函数原则上不超过 `80` 行；修改存量超标文件实行棘轮原则（只许净减或按职责外拆，禁止继续堆大）；确需豁免须先说明理由并征得同意。
 - Review `Needs Fix` 按当前 fix-through 与 P1 floor 处理：必修项先修；允许延期的 findings 进入 `docs/technical-debt.md`。只有真实政策/权威/不可逆决定才写 Decision Log，只有跨 session、顺序协调、迁移或分阶段恢复需要才写 Execution Plan。
 
 ## Context Reset 与按任务读取

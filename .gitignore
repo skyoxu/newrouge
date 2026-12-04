@@ -156,3 +156,7 @@ _bmad/
 !.agents/skills/pr-ci-artifact-repair/**
 !.agents/skills/workflow-chapter7-ui-wiring-closure/
 !.agents/skills/workflow-chapter7-ui-wiring-closure/**
+!.agents/skills/code-simplifier/
+!.agents/skills/code-simplifier/**
+!.agents/skills/bmad-simplify-review/
+!.agents/skills/bmad-simplify-review/**
