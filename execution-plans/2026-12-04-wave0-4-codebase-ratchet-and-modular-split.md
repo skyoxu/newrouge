@@ -3,13 +3,13 @@
 - Title: Wave 0-4 Codebase Ratchet, Doc Slimming, Audit-Closure Decoupling, and Modular Split
 - Status: active
 - Branch: build/cloud-epic2-recovery-20261111
-- Git Head: 5ed930a43aac68bb341856a6c709797fed3420f8
+- Git Head: 2f2bec82
 - Goal: Establish a deterministic 3-level code-size and audit-closure ratchet gate in Wave 0, then execute contract-preserving documentation slimming, audit-closure leaf extraction, and modular splits across Waves 1-4 without breaking B-route authority, consumer alignment, or Windows CI gates.
 - Scope: Repository-level Python tooling under `scripts/python/` and `scripts/sc/`, gate wiring in `scripts/python/run_gate_bundle.py`, governance docs under `docs/workflows/` and `docs/agents/`, and Wave 3-4 planning/audit modules. Strictly excludes `workflow.md`, `sanguo.md`, `.claude/**`, `.agents/skills/bmad-*`, `_bmad/**`, Lock Set 1, and Story 25 AST-locked files.
-- Current step: Wave 0 (rewritten execution plan, 3-level ratchet gate `scripts/python/check_code_size_ratchet.py`, gate-bundle wiring, unit tests, and initial baseline `docs/workflows/code-size-ratchet.json`).
-- Last completed step: Commit `5ed930a4` (`chore(skills): add code-simplifier and bmad-simplify-review skills`) and pre-Wave-0 codebase constraint audit.
+- Current step: Wave 1 (anchor-preserving slimming of `AGENTS.md` -> `docs/workflows/b-route-stage-routing-table.md` and `docs/workflows/script-entrypoints-index.md` -> `docs/workflows/script-entrypoints-full-inventory.md`, plus `check_code_size_ratchet.py` index registration and full gate verification).
+- Last completed step: Wave 0 committed at `2f2bec82` (`feat(governance): add Wave 0 3-level code size and audit-closure ratchet gate`).
 - Stop-loss: Stop immediately if any hard gate regresses, if `check_code_size_ratchet.py` enters `tool_identity` closure, if Lock Set 1 or Story 25 AST-locked files would need edits, or if any newly created Python file exceeds 400 lines or any newly created function exceeds 80 lines.
-- Next action: Complete Wave 0 verification, commit Wave 0 via parent orchestrator, and launch Wave 1 (`AGENTS.md` and `docs/workflows/script-entrypoints-index.md` anchor-preserving slimming).
+- Next action: Complete Wave 1 verification, commit Wave 1 via parent orchestrator, and launch Wave 2 (low-risk non-closure oversized module splits).
 - Recovery command: `py -3 -B scripts/python/check_code_size_ratchet.py` and `py -3 -B scripts/python/validate_recovery_docs.py`
 - Open questions: None for Wave 0; Wave 3 will finalize `ADR-0064` wording for `rules_identity` / `policy_observations` synchronization before tightening `tool_identity_closure_max`.
 - Exit criteria: Wave 0-4 gates green, 3-level ratchet active in `run_gate_bundle.py`, `tool_identity` closure tightened from 165-171 down to ~30-38 in Wave 3, and `plan_capabilities.py` / `plan_mvg.py` split into `<= 400`-line contract-preserving facades plus flat helpers in Wave 4.
@@ -18,7 +18,7 @@
 - Related task id(s): n/a (repository-level engineering governance and refactoring program spanning multiple B-route tooling modules rather than a single Taskmaster gameplay task)
 - Related run id: n/a (deterministic offline governance and modularization work, not tied to a single Chapter 6 pipeline run id)
 - Related latest.json: n/a (no Chapter 6 task pipeline `latest.json` artifact applies to Wave 0-4 tooling governance)
-- Related pipeline artifacts: `logs/ci/2026-12-04/wave0-ratchet/verify.log`, `logs/ci/2026-12-04/code-size-ratchet/summary.json`
+- Related pipeline artifacts: `logs/ci/2026-12-04/wave0-ratchet/verify.log`, `logs/ci/2026-12-04/code-size-ratchet/summary.json`, `logs/ci/2026-12-04/wave1-docs/verify.log`
 
 ## Why Rewritten From Original Draft
 
