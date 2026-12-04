@@ -263,6 +263,8 @@ def _execute(args):
             except codec.CodecError:
                 raise
             except ValueError as err:
+                if str(err) not in {"invalid_max_workers", "invalid_timeout_sec", "invalid_resume_flag"}:
+                    raise
                 raise codec.CodecError(codec.Diagnostic(codec.ReasonCode.INVALID_ARGUMENT,
                     entity_id=args.operation_id, expected="valid review-execute worker/timeout options", actual=str(err))) from err
         elif args.stage == "review-complete":

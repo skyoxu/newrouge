@@ -279,7 +279,13 @@ class RuntimeCITests(unittest.TestCase):
         self.assertIn("'scripts.python.tests.test_b_route_a_revocation'", selectors_block)
         self.assertIn("'scripts.python.tests.test_b_route_migration_closeout'", selectors_block)
         self.assertIn("'scripts.python.tests.test_b_route_performance_optimizations'", selectors_block)
+        self.assertIn("'scripts.python.tests.test_b_route_perf_selection'", selectors_block)
+        self.assertIn("'scripts.python.tests.test_b_route_perf_stage5'", selectors_block)
+        self.assertIn("'scripts.python.tests.test_b_route_perf_stage6b'", selectors_block)
         self.assertIn('scripts.python.tests.test_b_route_performance_optimizations', selector_names())
+        self.assertIn('scripts.python.tests.test_b_route_perf_selection', selector_names())
+        self.assertIn('scripts.python.tests.test_b_route_perf_stage5', selector_names())
+        self.assertIn('scripts.python.tests.test_b_route_perf_stage6b', selector_names())
         path_block = workflow.split('    paths:\n', 1)[1].split('  workflow_dispatch:', 1)[0]
         patterns = [line.strip()[3:-1] for line in path_block.splitlines()
             if line.strip().startswith("- '") and line.strip().endswith("'")]
@@ -476,8 +482,15 @@ class RuntimeCITests(unittest.TestCase):
             'scripts/python/tests/test_b_route_a_revocation.py',
             'scripts/python/tests/test_b_route_migration_closeout.py',
             'scripts/python/_b_route_fast_cache.py',
+            'scripts/python/_b_route_fast_cache_bundle.py',
             'scripts/python/_b_route_segmented_runner.py',
+            'scripts/python/_b_route_segmented_runner_evidence.py',
+            'scripts/python/tests/_perf_opt_test_support.py',
+            'scripts/python/tests/_perf_opt_stage6b_support.py',
             'scripts/python/tests/test_b_route_performance_optimizations.py',
+            'scripts/python/tests/test_b_route_perf_selection.py',
+            'scripts/python/tests/test_b_route_perf_stage5.py',
+            'scripts/python/tests/test_b_route_perf_stage6b.py',
             '.agents/skills/workflow-chapter3-task-triplet-baseline/SKILL.md',
             '.agents/skills/maintain-knowledge-base/SKILL.md',
             'docs/adr/ADR-0040-b-route-stages-authority-and-activation.md',

@@ -80,3 +80,13 @@
 - source_spec: `_bmad-output/implementation-artifacts/b-route/spec-2-8-public-recovery.md`
   summary: 历史 `ADR-0060` 83-pin `LEGACY_POLICY` 修复纪元（`_b_route_compensation_review_repair.py`）。
   evidence: `logs/ci/2026-11-20/story-2-8-review/`；该 83-pin 与 `LEGACY_POLICY` 刻意锚定已发布的 ADR-0060 历史纪元以保障原始字节复验，不得在无专门纪元退役 ADR 下改动或删除。
+
+## Deferred from: bmad-simplify-review of 19339ad1..2cd0ddc2 (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/b-route/spec-1-6-migration-preflight.md` .. `spec-4-8-process-observability.md`
+  summary: `[W1]` 共享工作流基线文件上的只读缓存扩展（如 `test_b_route_performance_optimizations` 之外的更大范围只读路径预热）与长生命周期子进程外部锁粒度优化。
+  evidence: `logs/ci/2026-12-04/bmad-simplify-review/`；当前阶段保持现有 `business_guard` 业务 scope 锁与确定性只读缓存边界不变，避免跨 Story 引入额外状态机或放宽锁保护，留待后续性能治理周期评估。
+
+- source_spec: `docs/agents/12-execution-rules.md` / `AGENTS.md`（代码体量棘轮原则豁免登记）
+  summary: `[D3]` 既有超标存量模块在本轮 Epic 1-5 性能优化中的最小必要增量豁免记录（所有新增模块与新增测试文件均已拆至 `<= 400` 行且新增函数 `<= 80` 行）。
+  evidence: `logs/ci/2026-12-04/bmad-simplify-review/`；`_b_route_fast_cache.py`（拆出 `_b_route_fast_cache_bundle.py`）、`_b_route_segmented_runner.py`（拆出 `_b_route_segmented_runner_evidence.py`）与性能测试套件（拆为 4 个测试模块 + 2 个辅助模块）均满足 `<= 400` 行与函数 `<= 80` 行红线，`_mvg_capability_selection.py` 通过顺序/并发去重实现净减行；其余既有超标模块（如 `_b_route_3b_segmented_runtime.py`、`_b_route_consumer_alignment.py`、`_b_route_planning_runtime.py` 等）中为线程安全锁、消费者登记与策略引脚保留的少量必要净增已按用户 `[D3]` 方案 A 确认登记豁免，后续拆解留待独立重构排期。

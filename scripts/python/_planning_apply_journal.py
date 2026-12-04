@@ -281,7 +281,7 @@ def _operation_path(root, reference):
     if not parent_ok:
         _operation_fail(codec.ReasonCode.UNSAFE_PATH, "contained operation path", reference)
 
-    leaf_stem = parts[-1].split(".")[0].casefold()
+    leaf_stem = parts[-1].split(".")[0].rstrip(" ").casefold()
     if leaf_stem in _WIN_DEVICE_STEMS or parts[-1].endswith((" ", ".")):
         if not result.resolve().is_relative_to(base_resolved):
             _operation_fail(codec.ReasonCode.UNSAFE_PATH, "contained operation path", reference)
@@ -488,54 +488,62 @@ def _operation_validate(root, value):
 _OP_PATH_SUMMARY_BY_DIGEST = {}
 
 
-def _extract_operation_path_summary(value: dict) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    frozen = value["frozen"]
+def _iter_request_reference_paths(frozen: dict) -> list[str]:
+    """Extract all request-specific reference paths from a validated frozen request."""
     request = frozen["request"]
-    ref_list: list[str] = [r["path"] for r in frozen["authority_refs"]]
-    if request['schema_version'] == COMPENSATION_REQUEST:
-        ref_list.append(request['selection']['plan_ref']['path'])
-        if request['selection']['binding_ref'] is not None:
-            ref_list.append(request['selection']['binding_ref']['path'])
-        if 'host_review_ref' in request:
-            ref_list.append(request['host_review_ref']['path'])
-    elif request['schema_version'] == TASK_COMPILATION_REQUEST:
-        ref_list.append(request['audit_ref']['path'])
-        ref_list.append(request['preview_ref']['path'])
-        for optional_key in ('protection_ref', 'manifest_ref', 'change_intents_ref'):
+    schema_version = request["schema_version"]
+    ref_list: list[str] = []
+    if schema_version == COMPENSATION_REQUEST:
+        ref_list.append(request["selection"]["plan_ref"]["path"])
+        if request["selection"]["binding_ref"] is not None:
+            ref_list.append(request["selection"]["binding_ref"]["path"])
+        if "host_review_ref" in request:
+            ref_list.append(request["host_review_ref"]["path"])
+    elif schema_version == TASK_COMPILATION_REQUEST:
+        ref_list.append(request["audit_ref"]["path"])
+        ref_list.append(request["preview_ref"]["path"])
+        for optional_key in ("protection_ref", "manifest_ref", "change_intents_ref"):
             if request.get(optional_key) is not None:
-                ref_list.append(request[optional_key]['path'])
-    elif request['schema_version'] == CHAPTER4_BINDING_REQUEST:
-        for entry in frozen['refinement']['public_sync_entries']:
-            ref_list.append(entry['path'])
-    elif request['schema_version'] == STAGE5_OBLIGATIONS_REQUEST:
-        for entry in frozen['binding_meta']['public_sync_entries']:
-            ref_list.append(entry['path'])
-    elif request['schema_version'] == POLICY_SWITCH_REQUEST:
-        prereq_ev = request['prerequisites'].get('reward_dual_path_evidence_path')
+                ref_list.append(request[optional_key]["path"])
+    elif schema_version == CHAPTER4_BINDING_REQUEST:
+        for entry in frozen["refinement"]["public_sync_entries"]:
+            ref_list.append(entry["path"])
+    elif schema_version == STAGE5_OBLIGATIONS_REQUEST:
+        for entry in frozen["binding_meta"]["public_sync_entries"]:
+            ref_list.append(entry["path"])
+    elif schema_version == POLICY_SWITCH_REQUEST:
+        prereq_ev = request["prerequisites"].get("reward_dual_path_evidence_path")
         if prereq_ev is not None:
             ref_list.append(prereq_ev)
-        reh_ref = request['prerequisites'].get('rehearsal_receipt_ref')
+        reh_ref = request["prerequisites"].get("rehearsal_receipt_ref")
         if reh_ref is not None:
             ref_list.append(reh_ref)
-    elif request['schema_version'] == A_REVOCATION_REQUEST:
-        prior_ref = request['gate_binding'].get('prior_eligibility_ref')
+    elif schema_version == A_REVOCATION_REQUEST:
+        prior_ref = request["gate_binding"].get("prior_eligibility_ref")
         if prior_ref is not None:
             ref_list.append(prior_ref)
-        comp = request.get('compensates')
-        if type(comp) is dict and type(comp.get('operation_id')) is str and comp['operation_id']:
-            ref_list.append('docs/planning/b-route/commits/' + comp['operation_id'] + '.json')
+        comp = request.get("compensates")
+        if type(comp) is dict and type(comp.get("operation_id")) is str and comp["operation_id"]:
+            ref_list.append("docs/planning/b-route/commits/" + comp["operation_id"] + ".json")
     else:
-        material = request['material']
+        material = request["material"]
         for ref_obj in [
-            request['review_ref'],
-            *([request['host_review_ref']] if 'host_review_ref' in request else []),
-            material['handoff_ref'],
-            material['protection_ref'],
-            *material['authority_refs'],
-            *material['lineage_refs'],
+            request["review_ref"],
+            *([request["host_review_ref"]] if "host_review_ref" in request else []),
+            material["handoff_ref"],
+            material["protection_ref"],
+            *material["authority_refs"],
+            *material["lineage_refs"],
         ]:
-            ref_list.append(ref_obj['path'])
-    target_list = [t['path'] for t in frozen['targets']]
+            ref_list.append(ref_obj["path"])
+    return ref_list
+
+
+def _extract_operation_path_summary(value: dict) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    frozen = value["frozen"]
+    ref_list = [r["path"] for r in frozen["authority_refs"]]
+    ref_list.extend(_iter_request_reference_paths(frozen))
+    target_list = [t["path"] for t in frozen["targets"]]
     return tuple(dict.fromkeys(ref_list)), tuple(target_list)
 
 
@@ -547,93 +555,44 @@ def _recheck_operation_paths(root, value, *, _path_summary=None):
     base = Path(root).absolute()
     recheck_key = (base, value.get("frozen_digest"))
     if pc is not None and recheck_key[1] is not None:
-        rechecked = pc.setdefault('op_rechecked_digests', set())
+        rechecked = pc.setdefault("op_rechecked_digests", set())
         if recheck_key in rechecked:
             return
+    frozen = value["frozen"]
+    _operation_references(root, frozen["authority_refs"])
     if pc is not None and _path_summary is not None:
         ref_paths, target_paths = _path_summary
-        checked_refs = pc.setdefault('op_checked_ref_strs', set())
+        checked_refs = pc.setdefault("op_checked_ref_strs", set())
         for ref_str in ref_paths:
             rkey = (base, ref_str)
             if rkey not in checked_refs:
                 _operation_path(root, ref_str)
                 checked_refs.add(rkey)
-        seg_nr = pc.get('op_seg_nr')
-        checked_targets = pc.setdefault('op_checked_target_strs', set())
-        for t_str in target_paths:
-            tkey = (base, t_str)
-            if tkey in checked_targets:
-                continue
-            path = _operation_path(root, t_str)
-            info = seg_nr.get(path, _SENTINEL) if seg_nr is not None else _SENTINEL
-            if info is _SENTINEL:
-                info = _operation_no_reparse(path)
-            if info is not None and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1):
-                _operation_fail(codec.ReasonCode.UNSAFE_PATH, "plain unaliased formal target", t_str)
-            checked_targets.add(tkey)
-        if recheck_key[1] is not None:
-            pc.setdefault('op_rechecked_digests', set()).add(recheck_key)
-        return
-    frozen = value["frozen"]
-    request = frozen["request"]
-    _operation_references(root, frozen["authority_refs"])
-    if request['schema_version'] == COMPENSATION_REQUEST:
-        references = [request['selection']['plan_ref']]
-        if request['selection']['binding_ref'] is not None:
-            references.append(request['selection']['binding_ref'])
-        if 'host_review_ref' in request:
-            references.append(request['host_review_ref'])
-    elif request['schema_version'] == TASK_COMPILATION_REQUEST:
-        references = [request['audit_ref'], request['preview_ref']]
-        for optional_key in ('protection_ref', 'manifest_ref', 'change_intents_ref'):
-            if request.get(optional_key) is not None:
-                references.append(request[optional_key])
-    elif request['schema_version'] == CHAPTER4_BINDING_REQUEST:
-        references = []
-        for entry in frozen['refinement']['public_sync_entries']:
-            _operation_path(root, entry['path'])
-    elif request['schema_version'] == STAGE5_OBLIGATIONS_REQUEST:
-        references = []
-        for entry in frozen['binding_meta']['public_sync_entries']:
-            _operation_path(root, entry['path'])
-    elif request['schema_version'] == POLICY_SWITCH_REQUEST:
-        references = []
-        prereq_ev = request['prerequisites'].get('reward_dual_path_evidence_path')
-        if prereq_ev is not None:
-            _operation_path(root, prereq_ev)
-        reh_ref = request['prerequisites'].get('rehearsal_receipt_ref')
-        if reh_ref is not None:
-            _operation_path(root, reh_ref)
-    elif request['schema_version'] == A_REVOCATION_REQUEST:
-        references = []
-        prior_ref = request['gate_binding'].get('prior_eligibility_ref')
-        if prior_ref is not None:
-            _operation_path(root, prior_ref)
-        comp = request.get('compensates')
-        if type(comp) is dict and type(comp.get('operation_id')) is str and comp['operation_id']:
-            _operation_path(root, 'docs/planning/b-route/commits/' + comp['operation_id'] + '.json')
     else:
-        material = request['material']
-        references = [request['review_ref'], *([request['host_review_ref']] if 'host_review_ref' in request else []),
-                      material['handoff_ref'], material['protection_ref'],
-                      *material['authority_refs'], *material['lineage_refs']]
-    for reference in references:
-        _operation_path(root, reference["path"])
-    seg_nr = pc.get('op_seg_nr') if pc is not None else None
+        for ref_str in _iter_request_reference_paths(frozen):
+            _operation_path(root, ref_str)
+        target_paths = tuple(target["path"] for target in frozen["targets"])
+    seg_nr = pc.get("op_seg_nr") if pc is not None else None
+    checked_targets = pc.setdefault("op_checked_target_strs", set()) if pc is not None else None
     targets = set()
-    for target in frozen["targets"]:
-        path = _operation_path(root, target["path"])
-        info = seg_nr.get(path, _SENTINEL) if seg_nr is not None else _SENTINEL
-        if info is _SENTINEL:
-            info = _operation_no_reparse(path)
-        if info is not None and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1):
-            _operation_fail(codec.ReasonCode.UNSAFE_PATH, "plain unaliased formal target", target["path"])
+    for t_str in target_paths:
+        path = _operation_path(root, t_str)
         key = os.path.normcase(str(path))
         if key in targets:
             _operation_fail(codec.ReasonCode.CONFLICT, "unique target paths", "duplicate target")
         targets.add(key)
+        tkey = (base, t_str)
+        if checked_targets is not None and tkey in checked_targets:
+            continue
+        info = seg_nr.get(path, _SENTINEL) if seg_nr is not None else _SENTINEL
+        if info is _SENTINEL:
+            info = _operation_no_reparse(path)
+        if info is not None and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1):
+            _operation_fail(codec.ReasonCode.UNSAFE_PATH, "plain unaliased formal target", t_str)
+        if checked_targets is not None:
+            checked_targets.add(tkey)
     if pc is not None and recheck_key[1] is not None:
-        pc.setdefault('op_rechecked_digests', set()).add(recheck_key)
+        pc.setdefault("op_rechecked_digests", set()).add(recheck_key)
 
 
 def _operation_index_row(value):
@@ -993,8 +952,11 @@ def _operation_state_graph_shared(root):
             if successor in graph['terminals']:
                 compensation.prove_resolution(root, by_id[successor], by_id[previous], graph)
                 graph['resolved_by'][previous] = successor
-    with commit.pass_cache_scope(fresh=True):
+    bypass_token = commit._PASS_CACHE.set(None)
+    try:
         for name, expected in local_bytes.items():
             if _safe_local_bytes(name) != expected:
                 _operation_fail(codec.ReasonCode.INPUT_STALE, 'same complete local operation/intent/publication graph', name)
+    finally:
+        commit._PASS_CACHE.reset(bypass_token)
     return graph

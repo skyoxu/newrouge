@@ -86,6 +86,13 @@ class Observations:
         self.values[source] = data
         return data
 
+    def merge_verified(self, observed: dict[str, bytes]) -> None:
+        """Merge pre-verified raw bytes while enforcing identical-byte drift checks."""
+        for obs_rel, obs_bytes in observed.items():
+            if obs_rel in self.values and self.values[obs_rel] != obs_bytes:
+                fail(codec.ReasonCode.FILE_CHANGED, obs_rel, "same original bytes", "changed on repeated read")
+            self.values[obs_rel] = obs_bytes
+
     def json(self, source):
         return codec.strict_json_loads(self.read(source))
 

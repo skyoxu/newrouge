@@ -4693,6 +4693,8 @@ def _generate(
     # recovery fixtures without that marker must stay on their historical
     # path so their evidence is not silently reinterpreted.
     incremental = strategy == STRATEGY
+    if not incremental and max_workers is not None:
+        raise ValueError("b_route_runtime_requires_explicit_3b")
     if strategy not in {None, STRATEGY, "independent-candidates-segmented",
                         "independent-candidates-capability-append", "independent-candidates-single"}:
         raise ValueError("MVG generation strategy is unsupported")

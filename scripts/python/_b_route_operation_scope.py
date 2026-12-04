@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 from contextlib import contextmanager
+from copy import deepcopy
 import hashlib
 import json
 import ntpath
@@ -114,9 +115,8 @@ def initialize_lock_namespace(root):
     scopes = _directory(root, STORE + '/locks/scopes')
     return metadata, scopes
 
-_SMALL_JSON_CACHE = {}
 _LEGACY_JOURNAL_CACHE = {}
-# Guards _SMALL_JSON_CACHE and _LEGACY_JOURNAL_CACHE.
+# Guards _LEGACY_JOURNAL_CACHE.
 _SCOPE_CACHE_LOCK = threading.RLock()
 
 
@@ -126,18 +126,8 @@ def _json(root, relative, *, optional=False, _readonly=False):
         return None
     raw = codec.read_reference_bytes(root, relative)
     if _readonly and len(raw) <= 262144:
-        dg = codec.raw_digest(raw)
-        with _SCOPE_CACHE_LOCK:
-            found = dg in _SMALL_JSON_CACHE
-            hit = _SMALL_JSON_CACHE.get(dg)
-        if found:
-            return hit
-        parsed = codec.strict_json_loads(raw)
-        with _SCOPE_CACHE_LOCK:
-            if len(_SMALL_JSON_CACHE) >= 128:
-                _SMALL_JSON_CACHE.clear()
-            _SMALL_JSON_CACHE[dg] = parsed
-        return parsed
+        import _b_route_fast_cache as fast_cache
+        return fast_cache.cached_json_document(raw, readonly=True)
     return codec.strict_json_loads(raw)
 
 
@@ -218,7 +208,6 @@ def _legacy_journal(root, relative, *, _readonly=False):
             _safe(root, p)
         if _readonly:
             return cached_val
-        from copy import deepcopy
         return deepcopy(cached_val)
     value = codec.strict_json_loads(raw)
     if (type(value) is not dict or value.get('schema_version') != 'newrouge.planning-apply-journal.v1'
@@ -252,7 +241,6 @@ def _legacy_journal(root, relative, *, _readonly=False):
         after = codec.raw_digest((json.dumps(row['payload'], ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
         if not valid or row['after_sha256'] != after:
             _fail(codec.ReasonCode.DIGEST_MISMATCH, relative, 'intact original target images', 'changed journal image', relative)
-    from copy import deepcopy
     stored_journal = (deepcopy(value), tuple(auth_list), tuple(entry_list))
     with _SCOPE_CACHE_LOCK:
         if len(_LEGACY_JOURNAL_CACHE) >= 32:

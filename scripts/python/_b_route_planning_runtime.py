@@ -2287,13 +2287,12 @@ def cli_stage(args, *, planner):
     max_new_dispatches = getattr(args, "max_new_dispatches", None)
     pause_after_sec = getattr(args, "pause_after_sec", None)
     max_workers = getattr(args, "max_workers", None)
-    if max_workers is not None and (type(max_workers) is not int or max_workers < 1 or max_workers > 8):
-        raise ValueError("invalid_max_workers")
+    if max_workers is not None:
+        from _mvg_capability_selection import resolve_3b_max_workers
+        resolve_3b_max_workers(max_workers)
     if stage == "legacy":
-        if max_new_dispatches is not None or pause_after_sec is not None:
+        if max_new_dispatches is not None or pause_after_sec is not None or max_workers is not None:
             raise ValueError("b_route_runtime_requires_explicit_3b")
-        if max_workers is not None and args.command != "generate":
-            raise ValueError("b_route_runtime_max_workers_requires_generate")
         if args.command == "verify-selection" or profile or (prepared_ref and args.command not in {"validate", "validate-candidate"}):
             raise ValueError("b_route_runtime_requires_explicit_3b")
         return None
@@ -2429,7 +2428,7 @@ def operate(
             result = generate_selected_capabilities(root, run_dir, state, backend="isolated-runner",
                 invoke_factory=None, selector_factory=active_selector_factory, worker_config=config,
                 max_new_dispatches=max_new_dispatches, pause_after_sec=pause_after_sec,
-                max_workers=max_workers if max_workers is None else effective_max_workers)
+                max_workers=effective_max_workers)
             return {**result, "input_stage": "3b", "formal_adoption": False, "runtime_verified": False}
         if command == "status" and state.get("selection_status") != "selected":
             return {"run_id": run_id, "phase": state["phase"], "selection_status": state["selection_status"],

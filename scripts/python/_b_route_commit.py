@@ -403,6 +403,7 @@ def _install_records_memo():
 
     records.task_document_digest = fast_task_doc_digest
 
+    import _b_route_fast_cache as fast_cache
     default_schema_dir = records.SCHEMA_DIRECTORY
     orig_schema_validator = records._schema_validator
     orig_validate_schema = records._validate_schema
@@ -419,24 +420,23 @@ def _install_records_memo():
         ):
             try:
                 records._schema_validator(value['schema_version'])
-            except Exception:
-                return orig_validate_schema(value, path)
-            try:
                 digest = codec.canonical_digest(value)
+                schema_dg = fast_cache._formal_schemas_digest()
             except Exception:
                 return orig_validate_schema(value, path)
-            key = (value['schema_version'], digest)
-            if key in _schema_ok_cache:
-                return None
+            key = (value['schema_version'], digest, schema_dg)
+            with _COMMIT_CACHE_LOCK:
+                if key in _schema_ok_cache:
+                    return None
             orig_validate_schema(value, path)
-            if len(_schema_ok_cache) >= 4096:
-                _schema_ok_cache.clear()
-            _schema_ok_cache.add(key)
+            with _COMMIT_CACHE_LOCK:
+                if len(_schema_ok_cache) >= 4096:
+                    _schema_ok_cache.clear()
+                _schema_ok_cache.add(key)
             return None
         return orig_validate_schema(value, path)
 
     records._validate_schema = fast_validate_schema
-    import _b_route_fast_cache as fast_cache
     fast_cache.install(pass_cache_scope)
     records._commit_memo_installed = True
 
@@ -504,6 +504,7 @@ _COMMIT_INTENT_VALIDATOR_CACHE = {}
 
 
 def _schema(value):
+    import _b_route_fast_cache as fast_cache
     import _b_route_schema_resources as schemas
     # Live bytes on every call (no stat()-only key): the commit-intent schema plus
     # every resource the base plan validator consumes, keyed by exact raw digests.
@@ -513,13 +514,7 @@ def _schema(value):
         str(SCHEMA_PATH), codec.raw_digest(intent_raw),
         str(schemas.DIRECTORY), tuple((name, codec.raw_digest(raw)) for name, raw in base_contents),
     )
-    # A warm validator must never hide a now-unavailable validation backend.
-    try:
-        import jsonschema  # noqa: F401
-        import referencing  # noqa: F401
-    except ImportError:
-        schemas.fail(codec.ReasonCode.DEPENDENCY_UNAVAILABLE,
-                     'jsonschema==4.26.0 and referencing==0.37.0', 'dependency unavailable')
+    fast_cache._ensure_schema_deps()
     with _COMMIT_CACHE_LOCK:
         validator = _COMMIT_INTENT_VALIDATOR_CACHE.get(skey)
     if validator is None:

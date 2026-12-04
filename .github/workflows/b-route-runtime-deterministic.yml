@@ -34,6 +34,7 @@ on:
       - 'scripts/sc/_delivery_profile.py'
       - 'scripts/sc/config/delivery_profiles.json'
       - 'scripts/python/tests/test_b_route_*.py'
+      - 'scripts/python/tests/_perf_opt_*.py'
       - 'scripts/python/tests/test_chapter7_backlog_gap.py'
       - 'scripts/python/tests/test_plan_segmented.py'
       - 'scripts/python/tests/test_codex_app_server_stdio.py'
@@ -289,6 +290,9 @@ jobs:
             'scripts.python.tests.test_b_route_a_revocation',
             'scripts.python.tests.test_b_route_migration_closeout',
             'scripts.python.tests.test_b_route_performance_optimizations',
+            'scripts.python.tests.test_b_route_perf_selection',
+            'scripts.python.tests.test_b_route_perf_stage5',
+            'scripts.python.tests.test_b_route_perf_stage6b',
             'scripts.python.tests.test_b_route_gemini_isolated_runner',
             'scripts.python.tests.test_b_route_3b_70k_segmented',
             'scripts.python.tests.test_codex_isolated_model_runner',

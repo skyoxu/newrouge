@@ -20,7 +20,7 @@ py -3 scripts/python/dev_cli.py plan-mvg --stage status --run-id <mvg-run> --inp
 
 Capability 使用其原 `3b-capabilities-v1` profile。实际 profile 以当前 owner 的 `--help` 与冻结输入为准。启用 ADR-0062 的 `<= 70,000` UTF-8 字节分段执行时，`generate` 可按需传入有界切片参数 `--max-new-dispatches` 与 `--pause-after-sec`。显式 B 的多模型隔离 runner 路由由 `docs/workflows/llm-routing.json` 定义（默认可解析至官方 Codex 或已登记的 Gemini 隔离 runner）；显式指定的 runner 或路由别名原样传递，由执行 owner 检查合法性并绑定工具指纹。现有 A 的生成 backend 和 review 默认值保留。不得把 Task、manifest、readiness 或 `allow-unready-draft` 当作 3B 的替代入口。
 
-`generate` 另可显式传入有界并发 `--max-workers <1..8>`（或环境变量 `NEWROGUE_3B_MAX_WORKERS`）：默认 `1`，越界值或非 `generate` 阶段（含 legacy）一律拒绝；并发候选的子进程仅在其自身环境中固定 `NEWROGUE_3B_MAX_WORKERS="1"`，避免嵌套 Stage-5 放大，且 `--max-new-dispatches` 在并发下零超发。Gemini OAuth runner 建议保持单 worker 默认值。已准备的 Stage-6b 分段采纳审阅使用 `b_route_adoption.py --stage review-execute`（`--max-workers`、`--runner`、`--timeout-sec`、`--resume-segments`），详见[采纳说明](b-route-adoption.md)。
+`--input-stage 3b --stage generate` 另可显式传入有界并发 `--max-workers <1..8>`（或环境变量 `NEWROGUE_3B_MAX_WORKERS`）：默认 `1`，越界值一律拒绝，legacy CLI 阶段传入 `--max-workers` 显式报 `b_route_runtime_requires_explicit_3b`，非 `generate` 阶段亦一律拒绝；并发候选的子进程仅在其自身环境中固定 `NEWROGUE_3B_MAX_WORKERS="1"`，避免嵌套 Stage-5 放大，且 `--max-new-dispatches` 在并发下零超发。Gemini OAuth runner 建议保持单 worker 默认值。已准备的 Stage-6b 分段采纳审阅使用 `b_route_adoption.py --stage review-execute`（`--max-workers`、`--runner`、`--timeout-sec`、`--resume-segments`），派发前原子落盘 `segmented-dispatch-ledger.json` 与 `s/<sid>/dispatch-intent.json`，超时/失败/未知调用原样保留并 fail-closed 拒自动重发，详见[采纳说明](b-route-adoption.md)。
 
 `generate` 会执行模型工作，必须已有实际预算与授权。`status` 会检查原 checkpoint，并可能恢复该 checkpoint；它不是完全无副作用的文件浏览。中断后先检查原进程、回执与 journal，保留未知调用占用，不重发未知请求或通过换 ID 清空历史。
 

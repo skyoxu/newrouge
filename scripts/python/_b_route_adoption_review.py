@@ -131,9 +131,7 @@ def _target_dependencies(snapshot):
     return deepcopy(snapshot._review_target_dependencies)
 
 
-_POLICY_OBS_CACHE = {}
-_ORIG_PATH_READ_BYTES = Path.read_bytes
-# Guards _POLICY_OBS_CACHE (atomic tuple replacement under one key).
+# Guards segmented adoption review caches (_SEGMENTED_REQUIRED_CACHE / _SEGMENTED_ADOPTION_PLAN_CACHE).
 _POLICY_OBS_LOCK = threading.RLock()
 
 
@@ -167,6 +165,7 @@ def policy_observations():
         '_b_route_frozen_native_reader.py',
         '_b_route_commit.py',
         '_b_route_fast_cache.py',
+        '_b_route_fast_cache_bundle.py',
         '_b_route_commit_projection.py',
         '_b_route_compensation.py',
         '_b_route_compensation_review_materials.py',
@@ -242,14 +241,15 @@ def policy_observations():
         '_b_route_stage5_obligations.py',
         '_b_route_chapter5_readiness.py',
         '_b_route_chapter6_gate.py',
+        '_b_route_segmented_runner.py',
+        '_b_route_segmented_runner_evidence.py',
     )
     resolved_paths = {name: _script_file(name) for name in names}
     intent_path = _repo_root() / 'docs/planning/b-route/schemas/commit-intent.schema.json'
     historical_authority = _script_file('qualified-historical-owner-authority.v1.json')
     v3_authority = _script_file('qualified-historical-owner-authority.v2.json')
 
-    # Always live bytes (no stat()-keyed shortcut): the identity is a pure
-    # function of exact raw digests, so only that derivation is cached.
+    # Always live bytes: policy identity is a pure digest over exact file bytes.
     for name, file_path in resolved_paths.items():
         require(file_path.is_file(), 'pinned policy owner module exists', name)
     sources = {name: codec.raw_digest(file_path.read_bytes()) for name, file_path in resolved_paths.items()}
@@ -257,14 +257,6 @@ def policy_observations():
     intent_digest = codec.raw_digest(intent_path.read_bytes())
     historical_authority_digest = codec.raw_digest(historical_authority.read_bytes())
     v3_authority_digest = codec.raw_digest(v3_authority.read_bytes())
-    live_key = (sys.version, tuple(sorted(sources.items())), tuple(sorted(schemas.items())),
-                str(resources.DIRECTORY), str(intent_path), intent_digest,
-                str(historical_authority), historical_authority_digest, str(v3_authority), v3_authority_digest,
-                tuple((name, str(file_path)) for name, file_path in resolved_paths.items()))
-    with _POLICY_OBS_LOCK:
-        entry = _POLICY_OBS_CACHE.get('entry')
-    if entry is not None and entry[0] == live_key:
-        return entry[1], dict(entry[2])
     identity = codec.canonical_digest({'python': sys.version, 'sources': sources,
         'schemas': {**schemas, 'commit-intent.schema.json': intent_digest},
         'host_resources': {'qualified-historical-owner-authority.v1.json': historical_authority_digest,
@@ -274,8 +266,6 @@ def policy_observations():
     files[str(intent_path)] = intent_digest
     files[str(historical_authority)] = historical_authority_digest
     files[str(v3_authority)] = v3_authority_digest
-    with _POLICY_OBS_LOCK:
-        _POLICY_OBS_CACHE['entry'] = (live_key, identity, dict(files))
     return identity, files
 
 

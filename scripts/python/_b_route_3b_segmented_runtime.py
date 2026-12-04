@@ -25,6 +25,7 @@ import _b_route_compact_literal as compact
 import _b_route_planning_input as planning
 import _b_route_planning_wire as wire
 import _b_route_sources as sources
+from _mvg_capability_selection import resolve_3b_max_workers
 from _planning_skill_common import atomic_json, canonical_sha, file_sha, load_json
 
 _ACTIVE_SHOULD_PAUSE: ContextVar[Any] = ContextVar("_ACTIVE_SHOULD_PAUSE", default=None)
@@ -75,23 +76,6 @@ def is_segmented_state(state: dict | None) -> bool:
 def segmented_call_root(workspace: Path, number: int) -> Path:
     """Short deterministic call directory keeping Windows paths well below 259 chars."""
     return workspace / "seg" / f"{number:03d}"
-
-
-def resolve_3b_max_workers(explicit: int | None = None) -> int:
-    """Resolve bounded worker concurrency (1..8), defaulting to 1 when unset."""
-    if explicit is not None:
-        if type(explicit) is not int or explicit < 1 or explicit > 8:
-            raise ValueError("invalid_max_workers")
-        return explicit
-    raw = os.environ.get("NEWROGUE_3B_MAX_WORKERS", "").strip()
-    if not raw:
-        return 1
-    if not (raw.isascii() and raw.isdigit()):
-        raise ValueError("invalid_max_workers")
-    value = int(raw)
-    if value < 1 or value > 8:
-        raise ValueError("invalid_max_workers")
-    return value
 
 
 def _compact_bytes_len(value) -> int:
@@ -224,12 +208,12 @@ def segmented_provider_generation_schema(
     import _b_route_planning_runtime as runtime
 
     ident = frozen["input_identity"]
-    base_compiled = _COMPILED_BASE_SCHEMA_CACHE.get(ident)
+    base_compiled = _cache_get(_COMPILED_BASE_SCHEMA_CACHE, ident)
     if base_compiled is None:
         base_compiled = runtime.compile_provider_schema(
             runtime.generation_carrier_schema(deepcopy(frozen["inputs"]["delivery"]["output_schema"]))
         )
-        _COMPILED_BASE_SCHEMA_CACHE[ident] = base_compiled
+        _bounded_put(_COMPILED_BASE_SCHEMA_CACHE, ident, base_compiled, 64)
     compiled = deepcopy(base_compiled)
     compiled["properties"]["input_identity"]["const"] = ident
     compiled["properties"]["stage"]["const"] = stage
@@ -479,20 +463,154 @@ _GEN_TARGET_CACHE: dict | None = None
 
 def _cached_generation_schemas() -> dict:
     global _GEN_SCHEMAS_CACHE
-    if _GEN_SCHEMAS_CACHE is None:
-        import _b_route_planning_runtime as runtime
+    with _CACHE_LOCK:
+        if _GEN_SCHEMAS_CACHE is None:
+            import _b_route_planning_runtime as runtime
 
-        _GEN_SCHEMAS_CACHE = runtime.generation_schemas()
-    return _GEN_SCHEMAS_CACHE
+            _GEN_SCHEMAS_CACHE = runtime.generation_schemas()
+        return _GEN_SCHEMAS_CACHE
 
 
 def _cached_generation_target() -> dict:
     global _GEN_TARGET_CACHE
-    if _GEN_TARGET_CACHE is None:
-        import _b_route_planning_runtime as runtime
+    with _CACHE_LOCK:
+        if _GEN_TARGET_CACHE is None:
+            import _b_route_planning_runtime as runtime
 
-        _GEN_TARGET_CACHE = runtime.generation_target()
-    return _GEN_TARGET_CACHE
+            _GEN_TARGET_CACHE = runtime.generation_target()
+        return _GEN_TARGET_CACHE
+
+
+def _select_parallel_segment_error(
+    pending_segs, seg_outcomes, pre_reserve_abort, hard_budget, pause_cls
+) -> BaseException | None:
+    errors_in_order = [
+        seg_outcomes[item[0]][1]
+        for item in pending_segs
+        if seg_outcomes.get(item[0], ("cancelled", None))[0] == "err"
+    ]
+    if not errors_in_order and not any(tag == "cancelled" for tag, _v in seg_outcomes.values()):
+        return None
+    all_errs = errors_in_order + list(pre_reserve_abort)
+    for pred in (
+        lambda e: isinstance(e, hard_budget),
+        lambda e: not isinstance(e, pause_cls) and str(e) != "b_route_parallel_segment_aborted",
+        lambda e: isinstance(e, pause_cls),
+    ):
+        found = next((e for e in all_errs if pred(e)), None)
+        if found is not None:
+            return found
+    return pre_reserve_abort[0] if pre_reserve_abort else errors_in_order[0]
+
+
+def _run_parallel_review_segment(
+    order_pos: int, item, *, workspace: Path, runtime: Any, invoke_factory: Any, call: Any,
+    effective_pause: Any, turn_events: list[threading.Event], call_lock: threading.Lock,
+    pre_reserve_abort: list[BaseException], pause_cls: type[BaseException],
+) -> tuple[dict, dict]:
+    _seg_idx, call_no, _s_mat, s_sch, s_prm = item
+    call_dir = segmented_call_root(workspace, call_no)
+    signaled = [False]
+
+    def _ordered_before_dispatch(request_identity=None):
+        turn_events[order_pos].wait()
+        try:
+            with call_lock:
+                if pre_reserve_abort:
+                    raise RuntimeError("b_route_parallel_segment_aborted")
+                if effective_pause is not None and effective_pause():
+                    raise pause_cls("b_route_slice_pause_requested")
+                return call("semantic", request_identity)
+        except BaseException as err:
+            with call_lock:
+                pre_reserve_abort.append(err)
+            raise
+        finally:
+            signaled[0] = True
+            turn_events[order_pos + 1].set()
+
+    try:
+        output, execution = invoke_factory(call_dir)(
+            s_prm, call_no, output_name="r.json",
+            output_schema_path=call_dir / "output-schema.json",
+            output_schema=s_sch, before_dispatch=_ordered_before_dispatch,
+        )
+    except BaseException as err:
+        if not signaled[0]:
+            with call_lock:
+                pre_reserve_abort.append(err)
+        raise
+    finally:
+        if not signaled[0]:
+            signaled[0] = True
+            turn_events[order_pos + 1].set()
+
+    raw_value = codec.strict_json_loads(output.read_bytes())
+    binding = execution.get("execution_binding")
+    if not isinstance(binding, dict):
+        raise ValueError("b_route_real_execution_binding_missing")
+    runtime.verify_call(binding)
+    if len(binding["request_payload"].encode("utf-8")) > MAX_WORKSPACE_PAYLOAD_BYTES:
+        raise ValueError("b_route_segmented_actual_binding_exceeded_70k")
+    return raw_value, binding
+
+
+def _execute_review_segments_parallel(
+    *, workspace: Path, runtime: Any, pending_segs, seg_workers: int, invoke_factory: Any,
+    call: Any, effective_pause: Any, count: list[int], base_count: int, replayed_by_idx: dict,
+) -> None:
+    from _mvg_capability_append import AppendBudgetExhausted, RunBudgetExhausted, SlicePauseRequested
+
+    turn_events = [threading.Event() for _ in range(len(pending_segs) + 1)]
+    turn_events[0].set()
+    call_lock, pre_reserve_abort, seg_outcomes = threading.Lock(), [], {}
+
+    def _abort_remaining(fut_to_idx: dict[Any, int], reason: BaseException) -> None:
+        with call_lock:
+            if not pre_reserve_abort:
+                pre_reserve_abort.append(reason)
+        for other in fut_to_idx:
+            other.cancel()
+        for event in turn_events:
+            event.set()
+
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=min(seg_workers, len(pending_segs)))
+    fut_to_idx: dict[Any, int] = {}
+    try:
+        fut_to_idx = {
+            pool.submit(
+                _run_parallel_review_segment, pos, item, workspace=workspace, runtime=runtime,
+                invoke_factory=invoke_factory, call=call, effective_pause=effective_pause,
+                turn_events=turn_events, call_lock=call_lock,
+                pre_reserve_abort=pre_reserve_abort, pause_cls=SlicePauseRequested,
+            ): item[0]
+            for pos, item in enumerate(pending_segs)
+        }
+        for fut in concurrent.futures.as_completed(fut_to_idx):
+            s_idx = fut_to_idx[fut]
+            try:
+                seg_outcomes[s_idx] = ("ok", fut.result())
+            except concurrent.futures.CancelledError as exc:
+                seg_outcomes[s_idx] = ("cancelled", exc)
+            except Exception as exc:
+                seg_outcomes[s_idx] = ("err", exc)
+                _abort_remaining(fut_to_idx, exc)
+    except BaseException:
+        _abort_remaining(fut_to_idx, RuntimeError("b_route_parallel_segment_interrupted"))
+        pool.shutdown(wait=True, cancel_futures=True)
+        raise
+    pool.shutdown(wait=True, cancel_futures=True)
+    for item in pending_segs:
+        status_tag, val = seg_outcomes.get(item[0], ("cancelled", None))
+        if status_tag == "ok":
+            replayed_by_idx[item[0]] = val
+    canonical = _select_parallel_segment_error(
+        pending_segs, seg_outcomes, pre_reserve_abort, (RunBudgetExhausted, AppendBudgetExhausted), SlicePauseRequested
+    )
+    if canonical is not None:
+        if isinstance(canonical, SlicePauseRequested):
+            count[0] = base_count + len(replayed_by_idx)
+        raise canonical
 
 
 def _fits_turn_budget(ws_bytes: int, frozen: dict) -> bool:
@@ -2076,187 +2194,52 @@ def generate_segmented_append(
         nested_cap = _STAGE5_WORKER_CAP.get()
         if nested_cap is not None:
             seg_workers = min(seg_workers, nested_cap)
+        replayed_by_idx: dict[int, tuple[dict, dict]] = {}
         if len(planned) <= 1 or seg_workers == 1:
-            for seg_idx, (s_mat, s_sch, s_prm, s_obs, s_srcs) in enumerate(planned):
-                raw_rev, rev_binding = execute_call(
+            for seg_idx, (s_mat, s_sch, s_prm, _s_obs, _s_srcs) in enumerate(planned):
+                replayed_by_idx[seg_idx] = execute_call(
                     s_mat, s_sch, s_prm, "semantic", call, compact_schema_file=True
                 )
-                decoded_slice = decode_segmented_review_slice(
-                    state,
-                    frozen,
-                    raw_rev,
-                    s_obs,
-                    s_srcs,
-                    proposal_sha256=prop_sha,
-                    directive=directive if seg_idx == 0 else None,
-                )
-                all_checks.extend(decoded_slice["checks"])
-                if "reopen_reviews" in decoded_slice:
-                    reopen_reviews = decoded_slice["reopen_reviews"]
-                review_executions.append(rev_binding)
         else:
             base_count = count[0]
-            replayed_by_idx: dict[int, tuple[dict, dict]] = {}
             pending_segs: list[tuple[int, int, dict, dict, str]] = []
             for seg_idx, (s_mat, s_sch, s_prm, _s_obs, _s_srcs) in enumerate(planned):
                 count[0] += 1
                 call_no = count[0]
-                ws_text = seg_input._runner_wrapper_text(
-                    s_prm, s_sch, compact_schema_file=True
-                )
+                ws_text = seg_input._runner_wrapper_text(s_prm, s_sch, compact_schema_file=True)
                 _assert_under_70k(len(ws_text.encode("utf-8")), frozen, f"semantic-{call_no}")
                 replayed = _replay_completed_call(call_no, s_mat, s_sch, ws_text, "semantic")
                 if replayed is not None:
                     replayed_by_idx[seg_idx] = replayed
                 else:
                     pending_segs.append((seg_idx, call_no, s_mat, s_sch, s_prm))
-
             if pending_segs:
-                effective_pause = (
-                    should_pause if should_pause is not None else _ACTIVE_SHOULD_PAUSE.get()
-                )
+                effective_pause = should_pause if should_pause is not None else _ACTIVE_SHOULD_PAUSE.get()
                 if effective_pause is not None and effective_pause():
                     count[0] = base_count + len(replayed_by_idx)
                     raise SlicePauseRequested("b_route_slice_pause_requested")
-
-                turn_events = [threading.Event() for _ in range(len(pending_segs) + 1)]
-                turn_events[0].set()
-                call_lock = threading.Lock()
-                pre_reserve_abort: list[BaseException] = []
-
-                def _run_review_segment(
-                    order_pos: int, item: tuple[int, int, dict, dict, str]
-                ) -> tuple[dict, dict]:
-                    _seg_idx, call_no, _s_mat, s_sch, s_prm = item
-                    call_dir = segmented_call_root(workspace, call_no)
-                    signaled = [False]
-
-                    def _ordered_before_dispatch(request_identity=None):
-                        turn_events[order_pos].wait()
-                        try:
-                            with call_lock:
-                                if pre_reserve_abort:
-                                    raise RuntimeError("b_route_parallel_segment_aborted")
-                                # Re-check the slice limit atomically inside the ordered reservation
-                                # lock so concurrent segments never overshoot max_new_dispatches.
-                                if effective_pause is not None and effective_pause():
-                                    raise SlicePauseRequested("b_route_slice_pause_requested")
-                                return call("semantic", request_identity)
-                        except Exception as err:
-                            with call_lock:
-                                pre_reserve_abort.append(err)
-                            raise
-                        finally:
-                            signaled[0] = True
-                            turn_events[order_pos + 1].set()
-
-                    try:
-                        output, execution = invoke_factory(call_dir)(
-                            s_prm,
-                            call_no,
-                            output_name="r.json",
-                            output_schema_path=call_dir / "output-schema.json",
-                            output_schema=s_sch,
-                            before_dispatch=_ordered_before_dispatch,
-                        )
-                    except Exception as err:
-                        if not signaled[0]:
-                            with call_lock:
-                                pre_reserve_abort.append(err)
-                            signaled[0] = True
-                            turn_events[order_pos + 1].set()
-                        raise
-
-                    raw_value = codec.strict_json_loads(output.read_bytes())
-                    binding = execution.get("execution_binding")
-                    if not isinstance(binding, dict):
-                        raise ValueError("b_route_real_execution_binding_missing")
-                    runtime.verify_call(binding)
-                    if len(binding["request_payload"].encode("utf-8")) > MAX_WORKSPACE_PAYLOAD_BYTES:
-                        raise ValueError("b_route_segmented_actual_binding_exceeded_70k")
-                    return raw_value, binding
-
-                from _mvg_capability_append import AppendBudgetExhausted, RunBudgetExhausted
-
-                hard_budget = (RunBudgetExhausted, AppendBudgetExhausted)
-                seg_outcomes: dict[int, tuple[str, Any]] = {}
-                pool_workers = min(seg_workers, len(pending_segs))
-
-                def _abort_remaining(futures_map, reason: BaseException) -> None:
-                    # Cancel unstarted segments and release every ordered turn so no thread waits.
-                    with call_lock:
-                        if not pre_reserve_abort:
-                            pre_reserve_abort.append(reason)
-                    for other in futures_map.values():
-                        other.cancel()
-                    for event in turn_events:
-                        event.set()
-
-                pool = concurrent.futures.ThreadPoolExecutor(max_workers=pool_workers)
-                futures_by_idx: dict[int, Any] = {}
-                try:
-                    futures_by_idx = {
-                        item[0]: pool.submit(_run_review_segment, pos, item)
-                        for pos, item in enumerate(pending_segs)
-                    }
-                    for s_idx, fut in futures_by_idx.items():
-                        try:
-                            seg_outcomes[s_idx] = ("ok", fut.result())
-                        except concurrent.futures.CancelledError as exc:
-                            seg_outcomes[s_idx] = ("cancelled", exc)
-                        except Exception as exc:
-                            seg_outcomes[s_idx] = ("err", exc)
-                            if isinstance(exc, hard_budget + (SlicePauseRequested,)):
-                                _abort_remaining(futures_by_idx, exc)
-                except BaseException as interrupt:
-                    _abort_remaining(futures_by_idx, RuntimeError("b_route_parallel_segment_interrupted"))
-                    pool.shutdown(wait=True, cancel_futures=True)
-                    raise interrupt
-                pool.shutdown(wait=True, cancel_futures=True)
-
-                errors_in_order = [
-                    seg_outcomes[item[0]][1]
-                    for item in pending_segs
-                    if seg_outcomes.get(item[0], ("cancelled", None))[0] == "err"
-                ]
-                # Sibling hard budget exhaustion always wins over generic failures.
-                budget_error = next((err for err in errors_in_order if isinstance(err, hard_budget)), None)
-                if budget_error is None and pre_reserve_abort and isinstance(pre_reserve_abort[0], hard_budget):
-                    budget_error = pre_reserve_abort[0]
-                if budget_error is not None:
-                    raise budget_error
-                for item in pending_segs:
-                    s_idx = item[0]
-                    status_tag, val = seg_outcomes.get(s_idx, ("cancelled", None))
-                    if status_tag == "ok":
-                        replayed_by_idx[s_idx] = val
-                if errors_in_order or any(tag == "cancelled" for tag, _v in seg_outcomes.values()):
-                    canonical = errors_in_order[0] if errors_in_order else pre_reserve_abort[0]
-                    if (
-                        pre_reserve_abort
-                        and canonical is not pre_reserve_abort[0]
-                        and str(canonical) == "b_route_parallel_segment_aborted"
-                    ):
-                        canonical = pre_reserve_abort[0]
-                    if isinstance(canonical, SlicePauseRequested):
-                        count[0] = base_count + len(replayed_by_idx)
-                    raise canonical
-
-            for seg_idx, (_s_mat, _s_sch, _s_prm, s_obs, s_srcs) in enumerate(planned):
-                raw_rev, rev_binding = replayed_by_idx[seg_idx]
-                decoded_slice = decode_segmented_review_slice(
-                    state,
-                    frozen,
-                    raw_rev,
-                    s_obs,
-                    s_srcs,
-                    proposal_sha256=prop_sha,
-                    directive=directive if seg_idx == 0 else None,
+                _execute_review_segments_parallel(
+                    workspace=workspace, runtime=runtime, pending_segs=pending_segs,
+                    seg_workers=seg_workers, invoke_factory=invoke_factory, call=call,
+                    effective_pause=effective_pause, count=count,
+                    base_count=base_count, replayed_by_idx=replayed_by_idx,
                 )
-                all_checks.extend(decoded_slice["checks"])
-                if "reopen_reviews" in decoded_slice:
-                    reopen_reviews = decoded_slice["reopen_reviews"]
-                review_executions.append(rev_binding)
+
+        for seg_idx, (_s_mat, _s_sch, _s_prm, s_obs, s_srcs) in enumerate(planned):
+            raw_rev, rev_binding = replayed_by_idx[seg_idx]
+            decoded_slice = decode_segmented_review_slice(
+                state,
+                frozen,
+                raw_rev,
+                s_obs,
+                s_srcs,
+                proposal_sha256=prop_sha,
+                directive=directive if seg_idx == 0 else None,
+            )
+            all_checks.extend(decoded_slice["checks"])
+            if "reopen_reviews" in decoded_slice:
+                reopen_reviews = decoded_slice["reopen_reviews"]
+            review_executions.append(rev_binding)
 
         full_obligations = runtime.obligations(proposal, frozen)
         if len(all_checks) != len(full_obligations) or [c["id"] for c in all_checks] != [
@@ -2684,7 +2667,7 @@ def segmented_selector_materials(
             tuple((k, codec.raw_digest(v)) for k, v in sorted(disk_props.items())),
             file_sha(sidecar_path) if sidecar_path.is_file() else None,
         )
-        cached_mat = _SELECTOR_MATERIALS_CACHE.get(mat_cache_key)
+        cached_mat = _cache_get(_SELECTOR_MATERIALS_CACHE, mat_cache_key)
         if cached_mat is not None:
             return deepcopy(cached_mat)
 
@@ -2712,7 +2695,7 @@ _SELECTOR_PROMPT_CACHE: dict[str, str] = {}
 def segmented_selector_prompt(materials: dict, *, work=None) -> str:
     prompt_key = canonical_sha(materials) if work is None else None
     if prompt_key is not None:
-        cached = _SELECTOR_PROMPT_CACHE.get(prompt_key)
+        cached = _cache_get(_SELECTOR_PROMPT_CACHE, prompt_key)
         if cached is not None:
             return cached
     aliases = list(materials["identity"]["candidates"])
@@ -2922,7 +2905,7 @@ def check_segmented_selector_materials(
                     wire.text(materials),
                     tuple((str(p), file_sha(p)) for p in dep_files),
                 )
-                cached_expected = _CHECKED_SELECTOR_MATERIALS_CACHE.get(sel_cache_key)
+                cached_expected = _cache_get(_CHECKED_SELECTOR_MATERIALS_CACHE, sel_cache_key)
                 if cached_expected is not None:
                     return deepcopy(cached_expected)
         except Exception:
@@ -3937,7 +3920,7 @@ def verify_segmented_reserved_call(
                     file_sha(routing_file) if routing_file.is_file() else None,
                     ws_sig,
                 )
-                if _VERIFIED_RESERVED_CALL_CACHE.get(res_cache_key) is True:
+                if _cache_get(_VERIFIED_RESERVED_CALL_CACHE, res_cache_key) is True:
                     return codec.strict_json_loads(b_file.read_bytes())
         except Exception:
             res_cache_key = None
@@ -4760,9 +4743,10 @@ def segmented_proof_errors(
             state_reopen_sha,
             routing_sha,
         )
-        cached_errs = _PROOF_ERRORS_CACHE.get(proof_cache_key)
+        cached_errs = _cache_get(_PROOF_ERRORS_CACHE, proof_cache_key)
         if cached_errs is None and not check_originals:
-            cached_errs = _PROOF_ERRORS_CACHE.get(
+            cached_errs = _cache_get(
+                _PROOF_ERRORS_CACHE,
                 (
                     str(root),
                     state.get("runtime_identity"),

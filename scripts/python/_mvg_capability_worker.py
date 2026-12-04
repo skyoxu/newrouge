@@ -17,6 +17,19 @@ from _mvg_worker_lifetime import worker_lifetime
 SCHEMA = "newrouge.mvg-capability-worker.v1"
 
 
+def _read_mailbox_json(path: Path) -> dict:
+    """Retry transient Windows sharing locks right after atomic rename."""
+    attempts = 9 if os.name == "nt" else 1
+    for idx in range(attempts):
+        try:
+            return load_json(path)
+        except PermissionError:
+            if idx + 1 >= attempts:
+                raise
+            time.sleep(0.02)
+    raise PermissionError(str(path))
+
+
 def write_output_schema(path, value, *, compact=False):
     """Write identical JSON values; compact only the versioned review carrier."""
     if not compact:
@@ -56,7 +69,7 @@ class Mailbox:
             target = self.directory / (stem + ".response.json")
             while time.monotonic() < deadline:
                 if target.is_file():
-                    response = load_json(target)
+                    response = _read_mailbox_json(target)
                     if response.get("identity") != self.identity or response.get("sequence") != seq:
                         raise ValueError("worker_mailbox_response_identity_changed")
                     if response.get("error"):
@@ -300,7 +313,7 @@ def run_candidate(job_dir, data, *, reserve, cost_budget, outcome, inline=None, 
                     raise TimeoutError("candidate_worker_deadline_exhausted:" + str(job_dir))
                 request_path = mailbox / (str(sequence) + ".request.json")
                 if request_path.is_file():
-                    request = load_json(request_path)
+                    request = _read_mailbox_json(request_path)
                     if request.get("identity") != identity or request.get("sequence") != sequence:
                         raise ValueError("worker_mailbox_request_identity_changed")
                     response = {"identity": identity, "sequence": sequence}

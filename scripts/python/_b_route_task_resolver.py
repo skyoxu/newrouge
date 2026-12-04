@@ -51,11 +51,11 @@ def _install_inventory_pass_memo() -> None:
         pc = commit._PASS_CACHE.get()
         if pc is None:
             return orig_safe_input(root, value, allow_logs=allow_logs)
+        inventory.canonical_path(value, allow_logs=allow_logs)
         si_cache = pc.setdefault("safe_input_res", {})
         skey = (root, value, allow_logs)
         if skey in si_cache:
             return si_cache[skey]
-        inventory.canonical_path(value, allow_logs=allow_logs)
         nr_cache = pc.setdefault("inv_no_reparse", set())
 
         def _nr(p: Path) -> None:
@@ -155,29 +155,17 @@ _NA_LABEL_RE = re.compile(
 _B_TRACE_KEYS = frozenset({"plan_refs", "binding_refs", "origin_route", "b_route_origin"})
 
 _FROZEN_CACHE_MAX = 16
-_PARSED_FROZEN_JSON_BY_DIGEST: dict[str, Any] = {}
 _VERIFIED_SNAPSHOT_BY_DIGEST: dict[
     tuple[str, str, str, str | None, tuple[tuple[str, str], ...]],
     tuple[dict[str, Any], dict[str, Any]],
 ] = {}
-# Guards _PARSED_FROZEN_JSON_BY_DIGEST and _VERIFIED_SNAPSHOT_BY_DIGEST.
+# Guards _VERIFIED_SNAPSHOT_BY_DIGEST.
 _FROZEN_CACHE_LOCK = threading.RLock()
 
 
 def _parse_frozen_json_cached(raw: bytes) -> Any:
-    dg = codec.raw_digest(raw)
-    with _FROZEN_CACHE_LOCK:
-        found = dg in _PARSED_FROZEN_JSON_BY_DIGEST
-        hit = _PARSED_FROZEN_JSON_BY_DIGEST.get(dg)
-    if found:
-        return deepcopy(hit)
-    parsed = codec.strict_json_loads(raw)
-    stored = deepcopy(parsed)
-    with _FROZEN_CACHE_LOCK:
-        if dg not in _PARSED_FROZEN_JSON_BY_DIGEST and len(_PARSED_FROZEN_JSON_BY_DIGEST) >= _FROZEN_CACHE_MAX:
-            _PARSED_FROZEN_JSON_BY_DIGEST.pop(next(iter(_PARSED_FROZEN_JSON_BY_DIGEST)), None)
-        _PARSED_FROZEN_JSON_BY_DIGEST[dg] = stored
-    return parsed
+    import _b_route_fast_cache as fast_cache
+    return fast_cache.cached_json_document(raw, readonly=False)
 
 
 def _diag(
@@ -1400,10 +1388,7 @@ def _load_frozen_a_snapshot(
     snapshot, report, _raw_files = protection._load_snapshot(
         root, snapshot_path, _readonly=True, _observed_out=obs_from_snap
     )
-    for obs_rel, obs_bytes in obs_from_snap.items():
-        if obs_rel in observations.values and observations.values[obs_rel] != obs_bytes:
-            preflight.fail(codec.ReasonCode.FILE_CHANGED, obs_rel, "same original bytes", "changed on repeated read")
-        observations.values[obs_rel] = obs_bytes
+    observations.merge_verified(obs_from_snap)
     inv_raw = obs_from_snap.get(parent + "inventory.json")
     if inv_raw is None:
         inv_raw = observations.read(parent + "inventory.json")

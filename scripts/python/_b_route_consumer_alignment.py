@@ -341,7 +341,9 @@ PUBLIC_CONTRACT_MODULES: frozenset[str] = frozenset({
     "_b_route_adoption",
     "_b_route_completed_reuse",
     "_b_route_fast_cache",
+    "_b_route_fast_cache_bundle",
     "_b_route_segmented_runner",
+    "_b_route_segmented_runner_evidence",
     "_mvg_manifest",
     "_mvg_obligations",
     "_mvg_capability_worker",
@@ -588,8 +590,8 @@ CONSUMER_REGISTRY: tuple[dict[str, Any], ...] = (
         "required_call_tokens": ("run_prepared_adoption_segments", "business_guard", "coordinator_lock", "resolve_3b_max_workers"),
         "shared_task_expected": False,
         "valid_input_contract": "Prepared Stage-6b segmented adoption plan; bounded 1..8 workers under business scope lease and coordinator lock; tampered evidence preserved fail-closed.",
-        "pass_evidence_refs": (("scripts/python/tests/test_b_route_performance_optimizations.py", "test_11_parallel_stage6b_segmented_adoption_runner_overlap_and_semantic_verification"),),
-        "fail_evidence_refs": (("scripts/python/tests/test_b_route_performance_optimizations.py", "test_12_parallel_stage6b_segmented_runner_resume_and_tamper_fail_closed"),),
+        "pass_evidence_refs": (("scripts/python/tests/test_b_route_perf_stage6b.py", "test_11_parallel_stage6b_segmented_adoption_runner_overlap_and_semantic_verification"),),
+        "fail_evidence_refs": (("scripts/python/tests/test_b_route_perf_stage6b.py", "test_12_parallel_stage6b_segmented_runner_resume_and_tamper_fail_closed"),),
         "remaining_epic5_items": ("reward_gap_and_no_task_3b_adoption",),
     },
     {
@@ -604,7 +606,7 @@ CONSUMER_REGISTRY: tuple[dict[str, Any], ...] = (
         "required_call_tokens": ("install", "cached_triplet_join", "cached_json_document"),
         "shared_task_expected": False,
         "valid_input_contract": "Deterministic content-keyed caches over published records; fail-closed invalidation and deep-copy isolation.",
-        "pass_evidence_refs": (("scripts/python/tests/test_b_route_performance_optimizations.py", "test_02_fast_cache_published_bundle_hit_speedup_and_same_size_tamper_invalidation"),),
+        "pass_evidence_refs": (("scripts/python/tests/test_b_route_performance_optimizations.py", "test_02_fast_cache_published_bundle_hit_and_same_size_tamper_invalidation"),),
         "fail_evidence_refs": (("scripts/python/tests/test_b_route_performance_optimizations.py", "test_03_fast_cache_published_bundle_file_deletion_and_contract_listing_invalidation"),),
         "remaining_epic5_items": ("governed_default_b_switch_for_new_work",),
     },
@@ -3594,6 +3596,8 @@ def _audit_five_state_and_migration(root: Path, *, probe_temp_contracts: bool) -
     if cache_key is not None:
         stored_probe = (copy.deepcopy(probes), copy.deepcopy(diagnostics[diag_start:]))
         with _ALIGN_CACHE_LOCK:
+            if len(_FIVE_STATE_PROBE_CACHE) >= 32:
+                _FIVE_STATE_PROBE_CACHE.clear()
             _FIVE_STATE_PROBE_CACHE[cache_key] = stored_probe
     all_ok = migration_doc_ok and all(p.get("ok") is True for p in probes.values())
     return {

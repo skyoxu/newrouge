@@ -1019,7 +1019,11 @@ def _evaluate_gate_core_inner(
             )
         live_iset = (
             deepcopy(_preverified_iset)
-            if _preverified_iset is not None
+            if (
+                type(_preverified_iset) is dict
+                and _preverified_iset.get("ok") is True
+                and _preverified_iset.get("applicable_set_digest") == origin.get("applicable_set_digest")
+            )
             else input_set.resolve_input_set(root_path, tid, operation=operation)
         )
         if not live_iset["ok"] or not live_iset["stable"] or not live_iset["valid_input_set"] or live_iset["route"] != "A":
@@ -1237,7 +1241,11 @@ def _evaluate_gate_core_inner(
     # 4. Governed B-route full chain: 3.3 -> 3.5 -> 3.6 -> 3.7.
     live_iset = (
         deepcopy(_preverified_iset)
-        if _preverified_iset is not None
+        if (
+            type(_preverified_iset) is dict
+            and _preverified_iset.get("ok") is True
+            and _preverified_iset.get("applicable_set_digest") == origin.get("applicable_set_digest")
+        )
         else input_set.resolve_input_set(root_path, tid, operation=operation)
     )
     if not live_iset["ok"] or not live_iset["stable"] or not live_iset["valid_input_set"] or live_iset["route"] != "B":

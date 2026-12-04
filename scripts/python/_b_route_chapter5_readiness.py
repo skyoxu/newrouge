@@ -3799,7 +3799,11 @@ def _verify_loaded_b_route_artifacts(
                 root_path, task_id, operation=operation, baseline=frozen_baseline
             ) as handle:
                 live_iset = handle.revalidate()
-        elif _preverified_live_iset is not None:
+        elif (
+            type(_preverified_live_iset) is dict
+            and _preverified_live_iset.get("ok") is True
+            and _preverified_live_iset.get("task_id") == task_id
+        ):
             live_iset = input_set._apply_baseline_to_result(
                 root_path, task_id, deepcopy(_preverified_live_iset), frozen_baseline
             )

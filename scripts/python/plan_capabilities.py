@@ -2535,9 +2535,9 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(args.repo_root).absolute()
     try:
         max_workers = getattr(args, "max_workers", None)
-        if max_workers is not None and (type(max_workers) is not int or max_workers < 1 or max_workers > 8):
-            # Applies to legacy and 3b generate alike; never silently ignored.
-            raise ValueError("invalid_max_workers")
+        if max_workers is not None:
+            from _mvg_capability_selection import resolve_3b_max_workers
+            resolve_3b_max_workers(max_workers)
         if hasattr(args, "runner"):
             args.runner = _resolve_cli_runner(
                 args.runner,

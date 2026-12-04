@@ -3230,15 +3230,7 @@ def _resolve_once(
                         snapshot, _rep, _raws = protection._load_snapshot(
                             root_path, snap_path, _readonly=True, _observed_out=obs_from_snap
                         )
-                        for obs_rel, obs_bytes in obs_from_snap.items():
-                            if obs_rel in observations.values and observations.values[obs_rel] != obs_bytes:
-                                preflight.fail(
-                                    codec.ReasonCode.FILE_CHANGED,
-                                    obs_rel,
-                                    "same original bytes",
-                                    "changed on repeated read",
-                                )
-                            observations.values[obs_rel] = obs_bytes
+                        observations.merge_verified(obs_from_snap)
                         parent = snap_path.rsplit("/", 1)[0] + "/" if "/" in snap_path else ""
                         if (parent + "inventory.json") not in obs_from_snap:
                             observations.read(parent + "inventory.json")
@@ -3418,7 +3410,11 @@ def _resolve_once(
     drift = observations.finish()
     if initial_graph_bytes is not None:
         try:
-            final_graph = journal.operation_state_graph(observations.root)
+            bypass_token = commit._PASS_CACHE.set(None)
+            try:
+                final_graph = journal.operation_state_graph(observations.root)
+            finally:
+                commit._PASS_CACHE.reset(bypass_token)
             if final_graph["local_bytes"] != initial_graph_bytes:
                 drift.append(
                     _diag(
