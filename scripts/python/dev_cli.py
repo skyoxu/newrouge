@@ -1529,6 +1529,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_cap.add_argument("--timeout-sec", type=int, default=2700)
     p_cap.add_argument("--max-new-dispatches", type=int, default=None)
     p_cap.add_argument("--pause-after-sec", type=float, default=None)
+    p_cap.add_argument("--max-workers", type=int, default=None)
     p_cap.add_argument("--alignment-override", default="")
     p_cap.add_argument("--candidate", default="")
     p_cap.add_argument("--confirm", action="store_true")
@@ -1560,6 +1561,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_mvg_plan.add_argument("--timeout-sec", type=int, default=1800)
     p_mvg_plan.add_argument("--max-new-dispatches", type=int, default=None)
     p_mvg_plan.add_argument("--pause-after-sec", type=float, default=None)
+    p_mvg_plan.add_argument("--max-workers", type=int, default=None)
     p_mvg_plan.add_argument("--llm-backend", default="codex-cli")
     p_mvg_plan.add_argument("--allow-paid-api", action="store_true",
         help="explicitly authorize opt-in paid API backends (openai-api, gemini-api)")

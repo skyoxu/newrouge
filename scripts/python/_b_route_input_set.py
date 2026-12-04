@@ -2156,6 +2156,7 @@ def _resolve_once(
     entity_id = str(task_id)
     initial_graph_bytes: dict[str, bytes | None] | None = None
 
+    read_pass_token = commit._PASS_CACHE.set({})
     try:
         # 1. Always invoke Story 3.3 first to verify origin, pending, and applicable plan set.
         origin = resolver.resolve_task_origin(
@@ -2206,10 +2207,11 @@ def _resolve_once(
             observations.read(b_rel)
 
         # 2. Read and join Taskmaster triplet through Observations.
+        import _b_route_fast_cache as fast_cache
         triplet_raw = {name: observations.read(rel) for name, rel in resolver.TRIPLET.items()}
-        docs = {name: codec.strict_json_loads(raw) for name, raw in triplet_raw.items()}
-        task_join = records.TaskJoinContext(**docs)
-        master_tasks, views = task_join.indexes()
+        docs, master_tasks, views, task_join = fast_cache.cached_triplet_join(
+            triplet_raw["master"], triplet_raw["back"], triplet_raw["gameplay"], readonly=True
+        )
 
         back_by_tid: dict[int, list[dict[str, Any]]] = {}
         for row in docs["back"]:
@@ -3224,13 +3226,28 @@ def _resolve_once(
                             snap_path = snap_ref["ref"].partition("#")[0]
                     if snap_path is not None:
                         observations.read(snap_path)
-                        snapshot, _rep, _raws = protection._load_snapshot(root_path, snap_path)
+                        obs_from_snap: dict[str, bytes] = {}
+                        snapshot, _rep, _raws = protection._load_snapshot(
+                            root_path, snap_path, _readonly=True, _observed_out=obs_from_snap
+                        )
+                        for obs_rel, obs_bytes in obs_from_snap.items():
+                            if obs_rel in observations.values and observations.values[obs_rel] != obs_bytes:
+                                preflight.fail(
+                                    codec.ReasonCode.FILE_CHANGED,
+                                    obs_rel,
+                                    "same original bytes",
+                                    "changed on repeated read",
+                                )
+                            observations.values[obs_rel] = obs_bytes
                         parent = snap_path.rsplit("/", 1)[0] + "/" if "/" in snap_path else ""
-                        observations.read(parent + "inventory.json")
+                        if (parent + "inventory.json") not in obs_from_snap:
+                            observations.read(parent + "inventory.json")
                         observations.read(parent + "report.json", optional=True)
                         for raw_row in snapshot["raw_files"]:
                             if raw_row.get("exists") is True and raw_row.get("artifact"):
-                                observations.read(parent + raw_row["artifact"])
+                                art_rel = parent + raw_row["artifact"]
+                                if art_rel not in obs_from_snap:
+                                    observations.read(art_rel)
                         cand = next(
                             (c for c in snapshot["frozen_a"]["candidates"] if c["task_id"] == task_id),
                             None,
@@ -3391,6 +3408,9 @@ def _resolve_once(
                 actual=f"{type(error).__name__}: {error}",
             )
         )
+
+    finally:
+        commit._PASS_CACHE.reset(read_pass_token)
 
     # Final double-read drift check without creating any lock or directory.
     if before_reread is not None:

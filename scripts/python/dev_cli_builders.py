@@ -702,8 +702,20 @@ def _resolve_cli_plane_b_runner(raw_runner: str | None, repo_root: str | Path) -
     return raw_runner if raw_runner is not None else default_codex
 
 
+def _validate_max_workers_argument(args) -> None:
+    """Reject out-of-range or non-generate --max-workers before any child launch."""
+    value = getattr(args, "max_workers", None)
+    if value is None:
+        return
+    if type(value) is not int or value < 1 or value > 8:
+        raise ValueError("invalid_max_workers: --max-workers must be an integer in 1..8")
+    if args.stage != "generate":
+        raise ValueError("--max-workers is limited to the generate stage")
+
+
 def build_plan_capabilities_cmd(args) -> list[str]:
     _planning_stage_arguments(args)
+    _validate_max_workers_argument(args)
     # A page/launcher can invoke dev_cli by absolute path from another cwd.
     # Reuse its interpreter and locate the child next to this module.
     cmd = [sys.executable, str(Path(__file__).resolve().with_name("plan_capabilities.py")),
@@ -738,6 +750,8 @@ def build_plan_capabilities_cmd(args) -> list[str]:
                 cmd += ["--max-new-dispatches", str(args.max_new_dispatches)]
             if getattr(args, "pause_after_sec", None) is not None:
                 cmd += ["--pause-after-sec", str(args.pause_after_sec)]
+            if getattr(args, "max_workers", None) is not None:
+                cmd += ["--max-workers", str(args.max_workers)]
     elif args.stage == "apply":
         if args.alignment_override:
             cmd += ["--alignment-override", args.alignment_override]
@@ -805,6 +819,7 @@ def _runtime_arguments(args, cmd):
 
 def build_plan_mvg_cmd(args) -> list[str]:
     _planning_stage_arguments(args)
+    _validate_max_workers_argument(args)
     runner = args.runner
     if runner is None:
         runner = (_resolve_cli_plane_b_runner(None, args.repo_root)
@@ -848,6 +863,8 @@ def build_plan_mvg_cmd(args) -> list[str]:
             cmd += ["--max-new-dispatches", str(args.max_new_dispatches)]
         if getattr(args, "pause_after_sec", None) is not None:
             cmd += ["--pause-after-sec", str(args.pause_after_sec)]
+        if getattr(args, "max_workers", None) is not None:
+            cmd += ["--max-workers", str(args.max_workers)]
     elif args.stage == "review":
         cmd += ["--timeout-sec", str(args.timeout_sec), "--runner", runner]
     elif args.stage == "apply" and args.confirm:

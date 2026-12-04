@@ -2485,6 +2485,7 @@ def main(argv: list[str] | None = None) -> int:
         if name == "generate":
             p_stage.add_argument("--max-new-dispatches", type=int, default=None)
             p_stage.add_argument("--pause-after-sec", type=int, default=None)
+            p_stage.add_argument("--max-workers", type=int, default=None)
 
     p_preview = sub.add_parser("preview-alignment")
     p_preview.add_argument("--run-id", required=True)
@@ -2533,6 +2534,10 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["NEWROGUE_ALLOW_PAID_API"] = "1"
     root = Path(args.repo_root).absolute()
     try:
+        max_workers = getattr(args, "max_workers", None)
+        if max_workers is not None and (type(max_workers) is not int or max_workers < 1 or max_workers > 8):
+            # Applies to legacy and 3b generate alike; never silently ignored.
+            raise ValueError("invalid_max_workers")
         if hasattr(args, "runner"):
             args.runner = _resolve_cli_runner(
                 args.runner,

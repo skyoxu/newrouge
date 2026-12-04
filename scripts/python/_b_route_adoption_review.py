@@ -17,6 +17,7 @@ import os
 from pathlib import Path
 import stat
 import sys
+import threading
 
 import _b_route_codec as codec
 import _b_route_compensation_review_profiles as profiles
@@ -130,6 +131,12 @@ def _target_dependencies(snapshot):
     return deepcopy(snapshot._review_target_dependencies)
 
 
+_POLICY_OBS_CACHE = {}
+_ORIG_PATH_READ_BYTES = Path.read_bytes
+# Guards _POLICY_OBS_CACHE (atomic tuple replacement under one key).
+_POLICY_OBS_LOCK = threading.RLock()
+
+
 def policy_identity():
     return policy_observations()[0]
 
@@ -159,6 +166,7 @@ def policy_observations():
         'gemini_isolated_model_runner.py',
         '_b_route_frozen_native_reader.py',
         '_b_route_commit.py',
+        '_b_route_fast_cache.py',
         '_b_route_commit_projection.py',
         '_b_route_compensation.py',
         '_b_route_compensation_review_materials.py',
@@ -236,16 +244,27 @@ def policy_observations():
         '_b_route_chapter6_gate.py',
     )
     resolved_paths = {name: _script_file(name) for name in names}
+    intent_path = _repo_root() / 'docs/planning/b-route/schemas/commit-intent.schema.json'
+    historical_authority = _script_file('qualified-historical-owner-authority.v1.json')
+    v3_authority = _script_file('qualified-historical-owner-authority.v2.json')
+
+    # Always live bytes (no stat()-keyed shortcut): the identity is a pure
+    # function of exact raw digests, so only that derivation is cached.
     for name, file_path in resolved_paths.items():
         require(file_path.is_file(), 'pinned policy owner module exists', name)
     sources = {name: codec.raw_digest(file_path.read_bytes()) for name, file_path in resolved_paths.items()}
     schemas = {name: codec.raw_digest(data) for name, data in resources.resources(auxiliary=True)}
-    intent_path = _repo_root() / 'docs/planning/b-route/schemas/commit-intent.schema.json'
     intent_digest = codec.raw_digest(intent_path.read_bytes())
-    historical_authority = _script_file('qualified-historical-owner-authority.v1.json')
     historical_authority_digest = codec.raw_digest(historical_authority.read_bytes())
-    v3_authority = _script_file('qualified-historical-owner-authority.v2.json')
     v3_authority_digest = codec.raw_digest(v3_authority.read_bytes())
+    live_key = (sys.version, tuple(sorted(sources.items())), tuple(sorted(schemas.items())),
+                str(resources.DIRECTORY), str(intent_path), intent_digest,
+                str(historical_authority), historical_authority_digest, str(v3_authority), v3_authority_digest,
+                tuple((name, str(file_path)) for name, file_path in resolved_paths.items()))
+    with _POLICY_OBS_LOCK:
+        entry = _POLICY_OBS_CACHE.get('entry')
+    if entry is not None and entry[0] == live_key:
+        return entry[1], dict(entry[2])
     identity = codec.canonical_digest({'python': sys.version, 'sources': sources,
         'schemas': {**schemas, 'commit-intent.schema.json': intent_digest},
         'host_resources': {'qualified-historical-owner-authority.v1.json': historical_authority_digest,
@@ -255,6 +274,8 @@ def policy_observations():
     files[str(intent_path)] = intent_digest
     files[str(historical_authority)] = historical_authority_digest
     files[str(v3_authority)] = v3_authority_digest
+    with _POLICY_OBS_LOCK:
+        _POLICY_OBS_CACHE['entry'] = (live_key, identity, dict(files))
     return identity, files
 
 
@@ -591,10 +612,13 @@ def segmented_adoption_required(subject):
     if len(text(subject).encode('utf-8')) > SEGMENTED_MAX_TURN_BYTES:
         return True
     digest = codec.canonical_digest(subject)
-    if digest in _SEGMENTED_REQUIRED_CACHE:
-        return _SEGMENTED_REQUIRED_CACHE[digest]
+    with _POLICY_OBS_LOCK:
+        cached_needed = _SEGMENTED_REQUIRED_CACHE.get(digest)
+    if cached_needed is not None:
+        return cached_needed
     needed = len(_legacy_request_payload(subject).encode('utf-8')) > SEGMENTED_MAX_TURN_BYTES
-    _SEGMENTED_REQUIRED_CACHE[digest] = needed
+    with _POLICY_OBS_LOCK:
+        _SEGMENTED_REQUIRED_CACHE[digest] = needed
     return needed
 
 
@@ -1347,8 +1371,10 @@ _SEGMENTED_ADOPTION_PLAN_CACHE = {}
 def build_segmented_adoption_plan(subject):
     from _capability_input_integrity import configured_input_limit, measure_request
     cache_key = (subject.get('operation_id'), codec.canonical_digest(subject), configured_input_limit())
-    if cache_key in _SEGMENTED_ADOPTION_PLAN_CACHE:
-        return deepcopy(_SEGMENTED_ADOPTION_PLAN_CACHE[cache_key])
+    with _POLICY_OBS_LOCK:
+        cached_plan = _SEGMENTED_ADOPTION_PLAN_CACHE.get(cache_key)
+    if cached_plan is not None:
+        return deepcopy(cached_plan)
     header, units = _decompose_adoption_subject(subject)
     all_obligations = obligations(subject)
     all_obligations_set = set(all_obligations)
@@ -1573,11 +1599,13 @@ def build_segmented_adoption_plan(subject):
     require(covered_checks == set(all_obligations),
             'complete obligation coverage across adoption review segments', sorted(covered_checks))
     result = {'plan_record': plan_record, 'plan_digest': plan_digest, 'segments': segments}
-    if cache_key in _SEGMENTED_ADOPTION_PLAN_CACHE:
-        _SEGMENTED_ADOPTION_PLAN_CACHE.pop(cache_key, None)
-    elif len(_SEGMENTED_ADOPTION_PLAN_CACHE) >= 3:
-        _SEGMENTED_ADOPTION_PLAN_CACHE.pop(next(iter(_SEGMENTED_ADOPTION_PLAN_CACHE)), None)
-    _SEGMENTED_ADOPTION_PLAN_CACHE[cache_key] = deepcopy(result)
+    stored_plan = deepcopy(result)
+    with _POLICY_OBS_LOCK:
+        if cache_key in _SEGMENTED_ADOPTION_PLAN_CACHE:
+            _SEGMENTED_ADOPTION_PLAN_CACHE.pop(cache_key, None)
+        elif len(_SEGMENTED_ADOPTION_PLAN_CACHE) >= 3:
+            _SEGMENTED_ADOPTION_PLAN_CACHE.pop(next(iter(_SEGMENTED_ADOPTION_PLAN_CACHE)), None)
+        _SEGMENTED_ADOPTION_PLAN_CACHE[cache_key] = stored_plan
     return result
 
 

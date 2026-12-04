@@ -9,6 +9,7 @@ import ntpath
 from pathlib import Path
 import posixpath
 import re
+import threading
 
 import _b_route_codec as codec
 import _b_route_operation_leases as leases
@@ -113,11 +114,31 @@ def initialize_lock_namespace(root):
     scopes = _directory(root, STORE + '/locks/scopes')
     return metadata, scopes
 
-def _json(root, relative, *, optional=False):
+_SMALL_JSON_CACHE = {}
+_LEGACY_JOURNAL_CACHE = {}
+# Guards _SMALL_JSON_CACHE and _LEGACY_JOURNAL_CACHE.
+_SCOPE_CACHE_LOCK = threading.RLock()
+
+
+def _json(root, relative, *, optional=False, _readonly=False):
     path = _safe(root, relative)
     if optional and not path.exists():
         return None
-    return codec.strict_json_loads(codec.read_reference_bytes(root, relative))
+    raw = codec.read_reference_bytes(root, relative)
+    if _readonly and len(raw) <= 262144:
+        dg = codec.raw_digest(raw)
+        with _SCOPE_CACHE_LOCK:
+            found = dg in _SMALL_JSON_CACHE
+            hit = _SMALL_JSON_CACHE.get(dg)
+        if found:
+            return hit
+        parsed = codec.strict_json_loads(raw)
+        with _SCOPE_CACHE_LOCK:
+            if len(_SMALL_JSON_CACHE) >= 128:
+                _SMALL_JSON_CACHE.clear()
+            _SMALL_JSON_CACHE[dg] = parsed
+        return parsed
+    return codec.strict_json_loads(raw)
 
 
 def _operation_inventory(root):
@@ -183,20 +204,38 @@ def _owner(root, value):
     return {**value, 'base_kind': base_kind}
 
 
-def _legacy_journal(root, relative):
-    value = _json(root, relative)
+def _legacy_journal(root, relative, *, _readonly=False):
+    _safe(root, relative)
+    raw = codec.read_reference_bytes(root, relative)
+    raw_dg = codec.raw_digest(raw)
+    with _SCOPE_CACHE_LOCK:
+        journal_entry = _LEGACY_JOURNAL_CACHE.get(raw_dg)
+    if journal_entry is not None:
+        cached_val, auth_paths, entry_paths = journal_entry
+        for p in auth_paths:
+            _safe(root, p)
+        for p in entry_paths:
+            _safe(root, p)
+        if _readonly:
+            return cached_val
+        from copy import deepcopy
+        return deepcopy(cached_val)
+    value = codec.strict_json_loads(raw)
     if (type(value) is not dict or value.get('schema_version') != 'newrouge.planning-apply-journal.v1'
             or value.get('status') not in ('pending', 'complete') or type(value.get('entries')) is not list
             or not value['entries'] or type(value.get('authority_inputs')) is not dict
             or type(value.get('result')) is not dict):
         _fail(codec.ReasonCode.IDENTITY_UNPROVABLE, relative, 'complete original journal shape', 'damaged journal', relative)
     identities = set()
-    for path in value['authority_inputs']:
+    auth_list = list(value['authority_inputs'])
+    for path in auth_list:
         _safe(root, path)
+    entry_list = []
     for row in value['entries']:
         if type(row) is not dict or not {'path', 'before_sha256', 'before_base64', 'after_sha256', 'payload'} <= set(row):
             _fail(codec.ReasonCode.IDENTITY_UNPROVABLE, relative, 'complete target row', 'damaged journal', relative)
         _safe(root, row['path'])
+        entry_list.append(row['path'])
         identity = _path_identity(row['path'])
         if identity in identities:
             _fail(codec.ReasonCode.CONFLICT, relative, 'unique journal targets', 'aliased targets', relative)
@@ -213,6 +252,12 @@ def _legacy_journal(root, relative):
         after = codec.raw_digest((json.dumps(row['payload'], ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
         if not valid or row['after_sha256'] != after:
             _fail(codec.ReasonCode.DIGEST_MISMATCH, relative, 'intact original target images', 'changed journal image', relative)
+    from copy import deepcopy
+    stored_journal = (deepcopy(value), tuple(auth_list), tuple(entry_list))
+    with _SCOPE_CACHE_LOCK:
+        if len(_LEGACY_JOURNAL_CACHE) >= 32:
+            _LEGACY_JOURNAL_CACHE.clear()
+        _LEGACY_JOURNAL_CACHE[raw_dg] = stored_journal
     return value
 
 
@@ -221,8 +266,8 @@ def _completed(root, kind, run_id, journal):
     if journal['status'] != 'complete':
         return False
     prefix = _ROOTS[kind] + '/' + run_id
-    run = _json(root, prefix + '/run.json', optional=True)
-    summary = _json(root, prefix + '/apply-summary.json', optional=True)
+    run = _json(root, prefix + '/run.json', optional=True, _readonly=True)
+    summary = _json(root, prefix + '/apply-summary.json', optional=True, _readonly=True)
     if (type(run) is not dict or run.get('schema_version') != _SCHEMAS[kind]
             or run.get('run_id') != run_id or run.get('applied') is not True
             or run.get('phase') != 'applied' or type(summary) is not dict
@@ -289,7 +334,7 @@ def _legacy_pending(root, owner):
             path = _safe(root, relative)
             if not path.exists():
                 continue
-            journal = _legacy_journal(root, relative)
+            journal = _legacy_journal(root, relative, _readonly=True)
             if _own_journal(owner, kind, run.name, relative):
                 continue
             if not _completed(root, kind, run.name, journal):

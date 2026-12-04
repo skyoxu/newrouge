@@ -318,6 +318,21 @@ funding grant, old campaign balance or new pool. It must cover the complete fini
 plan, is saved once, and cannot be reset or increased on reentry. Every intent,
 including failed/unknown, occupies its fixed slot. Each runner still gets budget 1.
 
+## Prepared Stage-6b segmented adoption review execution
+
+`--stage review-execute --operation-id <id>` executes the prepared segmented
+adoption review plan through `_b_route_segmented_runner.py`. Options are accepted
+on `review-execute` only: `--max-workers <1..8>` (default `1`, or
+`NEWROGUE_3B_MAX_WORKERS`), `--runner codex|gemini` (official isolated runners),
+`--timeout-sec <n>` (per segment, default 900) and `--resume-segments`. The run
+holds the operation business scope lease and coordinator lock. Without
+`--resume-segments` any existing capture is a `conflict`. With it, only segments
+whose `exec.json` and `w/o.json` fully validate are reused; tampered, corrupt or
+partial captures are preserved byte-for-byte and fail closed with `conflict`, and
+prepared prompt/schema/request drift fails with `input_stale`. Codec diagnostics
+are never rewritten to `invalid_argument`. Prefer the single-worker default for
+Gemini OAuth runners.
+
 Without that parameter, execute verifies completed nodes then returns
 `authorization_required` before the first new intent/call. `review-segmented-resume`
 only replays the completed prefix and returns ready at an undispatched node.

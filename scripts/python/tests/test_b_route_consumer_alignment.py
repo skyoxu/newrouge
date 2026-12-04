@@ -47,6 +47,8 @@ def _create_dir_reparse(link_path: Path, target_path: Path, *, create_target: bo
             ["cmd", "/c", "mklink", "/J", str(link_path), str(target_path)],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
         if proc.returncode != 0:

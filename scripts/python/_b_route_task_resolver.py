@@ -27,6 +27,7 @@ import json
 import os
 from pathlib import Path
 import re
+import threading
 from typing import Any, Callable
 import uuid
 
@@ -50,12 +51,28 @@ def _install_inventory_pass_memo() -> None:
         pc = commit._PASS_CACHE.get()
         if pc is None:
             return orig_safe_input(root, value, allow_logs=allow_logs)
+        si_cache = pc.setdefault("safe_input_res", {})
+        skey = (root, value, allow_logs)
+        if skey in si_cache:
+            return si_cache[skey]
         inventory.canonical_path(value, allow_logs=allow_logs)
-        current = root
-        for ancestor in reversed((current, *current.parents)):
-            inventory.no_reparse(ancestor)
+        nr_cache = pc.setdefault("inv_no_reparse", set())
+
+        def _nr(p: Path) -> None:
+            if p not in nr_cache:
+                inventory.no_reparse(p)
+                nr_cache.add(p)
+
+        root_anc = pc.setdefault("inv_root_anc", set())
+        if root not in root_anc:
+            for ancestor in reversed((root, *root.parents)):
+                _nr(ancestor)
+            root_anc.add(root)
+
         dir_cache = pc.setdefault("safe_dir", {})
-        for part in value.split("/"):
+        current = root
+        parts = value.split("/")
+        for part in parts:
             if current not in dir_cache:
                 if current.is_dir():
                     by_cf: dict[str, list[str]] = {}
@@ -70,8 +87,25 @@ def _install_inventory_pass_memo() -> None:
                 if aliases and (len(aliases) != 1 or aliases[0] != part):
                     raise ValueError(f"Case alias or collision: {value!r}")
             current = current / part
-            inventory.no_reparse(current)
-        return inventory.repo_path(root, value)
+            _nr(current)
+
+        parent_repo_cache = pc.setdefault("inv_parent_repo", {})
+        if len(parts) > 1:
+            parent_rel = "/".join(parts[:-1])
+            pkey = (root, parent_rel)
+            if pkey in parent_repo_cache:
+                res_path = parent_repo_cache[pkey] / parts[-1]
+            else:
+                parent_rp = inventory.repo_path(root, parent_rel)
+                parent_repo_cache[pkey] = parent_rp
+                res_path = parent_rp / parts[-1]
+        else:
+            rkey = (root, "")
+            if rkey not in parent_repo_cache:
+                parent_repo_cache[rkey] = root.resolve()
+            res_path = parent_repo_cache[rkey] / parts[0]
+        si_cache[skey] = res_path
+        return res_path
 
     inventory.safe_input = fast_safe_input
     inventory._safe_input_memo_installed = True
@@ -126,16 +160,23 @@ _VERIFIED_SNAPSHOT_BY_DIGEST: dict[
     tuple[str, str, str, str | None, tuple[tuple[str, str], ...]],
     tuple[dict[str, Any], dict[str, Any]],
 ] = {}
+# Guards _PARSED_FROZEN_JSON_BY_DIGEST and _VERIFIED_SNAPSHOT_BY_DIGEST.
+_FROZEN_CACHE_LOCK = threading.RLock()
 
 
 def _parse_frozen_json_cached(raw: bytes) -> Any:
     dg = codec.raw_digest(raw)
-    if dg in _PARSED_FROZEN_JSON_BY_DIGEST:
-        return deepcopy(_PARSED_FROZEN_JSON_BY_DIGEST[dg])
+    with _FROZEN_CACHE_LOCK:
+        found = dg in _PARSED_FROZEN_JSON_BY_DIGEST
+        hit = _PARSED_FROZEN_JSON_BY_DIGEST.get(dg)
+    if found:
+        return deepcopy(hit)
     parsed = codec.strict_json_loads(raw)
-    if len(_PARSED_FROZEN_JSON_BY_DIGEST) >= _FROZEN_CACHE_MAX:
-        _PARSED_FROZEN_JSON_BY_DIGEST.pop(next(iter(_PARSED_FROZEN_JSON_BY_DIGEST)))
-    _PARSED_FROZEN_JSON_BY_DIGEST[dg] = deepcopy(parsed)
+    stored = deepcopy(parsed)
+    with _FROZEN_CACHE_LOCK:
+        if dg not in _PARSED_FROZEN_JSON_BY_DIGEST and len(_PARSED_FROZEN_JSON_BY_DIGEST) >= _FROZEN_CACHE_MAX:
+            _PARSED_FROZEN_JSON_BY_DIGEST.pop(next(iter(_PARSED_FROZEN_JSON_BY_DIGEST)), None)
+        _PARSED_FROZEN_JSON_BY_DIGEST[dg] = stored
     return parsed
 
 
@@ -1323,19 +1364,21 @@ def _load_frozen_a_snapshot(
     report_raw = observations.read(parent + "report.json", optional=True)
     report_dg = codec.raw_digest(report_raw) if report_raw is not None else None
 
-    if any(k[0] == snapshot_path and k[1] == snap_dg and k[3] == report_dg for k in _VERIFIED_SNAPSHOT_BY_DIGEST):
+    with _FROZEN_CACHE_LOCK:
+        snapshot_items = tuple(_VERIFIED_SNAPSHOT_BY_DIGEST.items())
+    if any(k[0] == snapshot_path and k[1] == snap_dg and k[3] == report_dg for k, _v in snapshot_items):
         inv_raw_opt = observations.read(parent + "inventory.json", optional=True)
         if inv_raw_opt is not None:
             inv_dg_opt = codec.raw_digest(inv_raw_opt)
-            matching_key = next(
+            matching = next(
                 (
-                    k for k in _VERIFIED_SNAPSHOT_BY_DIGEST
+                    (k, v) for k, v in snapshot_items
                     if k[0] == snapshot_path and k[1] == snap_dg and k[2] == inv_dg_opt and k[3] == report_dg
                 ),
                 None,
             )
-            if matching_key is not None:
-                cached_snap = _VERIFIED_SNAPSHOT_BY_DIGEST[matching_key][0]
+            if matching is not None:
+                cached_snap = matching[1][0]
                 artifact_digests: list[tuple[str, str]] = []
                 all_present = True
                 for row in cached_snap["raw_files"]:
@@ -1347,25 +1390,42 @@ def _load_frozen_a_snapshot(
                         artifact_digests.append((row["artifact"], codec.raw_digest(art_raw_opt)))
                 if all_present:
                     cache_key = (snapshot_path, snap_dg, inv_dg_opt, report_dg, tuple(artifact_digests))
-                    cached_verified = _VERIFIED_SNAPSHOT_BY_DIGEST.get(cache_key)
+                    with _FROZEN_CACHE_LOCK:
+                        cached_verified = _VERIFIED_SNAPSHOT_BY_DIGEST.get(cache_key)
                     if cached_verified is not None:
+                        # Public boundary: never hand out the shared cached objects.
                         return deepcopy(cached_verified[0]), deepcopy(cached_verified[1])
 
-    snapshot, report, _raw_files = protection._load_snapshot(root, snapshot_path)
-    inv_raw = observations.read(parent + "inventory.json")
+    obs_from_snap: dict[str, bytes] = {}
+    snapshot, report, _raw_files = protection._load_snapshot(
+        root, snapshot_path, _readonly=True, _observed_out=obs_from_snap
+    )
+    for obs_rel, obs_bytes in obs_from_snap.items():
+        if obs_rel in observations.values and observations.values[obs_rel] != obs_bytes:
+            preflight.fail(codec.ReasonCode.FILE_CHANGED, obs_rel, "same original bytes", "changed on repeated read")
+        observations.values[obs_rel] = obs_bytes
+    inv_raw = obs_from_snap.get(parent + "inventory.json")
+    if inv_raw is None:
+        inv_raw = observations.read(parent + "inventory.json")
     inv_dg = codec.raw_digest(inv_raw)
     report_raw2 = observations.read(parent + "report.json", optional=True)
     report_dg2 = codec.raw_digest(report_raw2) if report_raw2 is not None else None
     verified_digests: list[tuple[str, str]] = []
     for row in snapshot["raw_files"]:
         if row.get("exists") is True and row.get("artifact"):
-            art_raw = observations.read(parent + row["artifact"])
+            art_rel = parent + row["artifact"]
+            art_raw = obs_from_snap.get(art_rel)
+            if art_raw is None:
+                art_raw = observations.read(art_rel)
             verified_digests.append((row["artifact"], codec.raw_digest(art_raw)))
     cache_key = (snapshot_path, snap_dg, inv_dg, report_dg2, tuple(verified_digests))
-    if len(_VERIFIED_SNAPSHOT_BY_DIGEST) >= _FROZEN_CACHE_MAX:
-        _VERIFIED_SNAPSHOT_BY_DIGEST.pop(next(iter(_VERIFIED_SNAPSHOT_BY_DIGEST)))
-    _VERIFIED_SNAPSHOT_BY_DIGEST[cache_key] = (deepcopy(snapshot), deepcopy(report))
-    return snapshot, report
+    stored_verified = (deepcopy(snapshot), deepcopy(report))
+    with _FROZEN_CACHE_LOCK:
+        if cache_key not in _VERIFIED_SNAPSHOT_BY_DIGEST and len(_VERIFIED_SNAPSHOT_BY_DIGEST) >= _FROZEN_CACHE_MAX:
+            _VERIFIED_SNAPSHOT_BY_DIGEST.pop(next(iter(_VERIFIED_SNAPSHOT_BY_DIGEST)), None)
+        _VERIFIED_SNAPSHOT_BY_DIGEST[cache_key] = stored_verified
+    # The protection owner returned shared read-only objects; hand out copies.
+    return deepcopy(snapshot), deepcopy(report)
 
 
 def _parse_task_scope(observations: preflight.Observations, scope_path: str) -> set[int]:
@@ -1818,10 +1878,11 @@ def resolve_task_origin(
             pass
 
         # 1. Read and join the Taskmaster triplet strictly.
+        import _b_route_fast_cache as fast_cache
         triplet_raw = {name: observations.read(rel) for name, rel in TRIPLET.items()}
-        docs = {name: codec.strict_json_loads(raw) for name, raw in triplet_raw.items()}
-        task_join = records.TaskJoinContext(**docs)
-        master_tasks, _views = task_join.indexes()
+        docs, master_tasks, _views, task_join = fast_cache.cached_triplet_join(
+            triplet_raw["master"], triplet_raw["back"], triplet_raw["gameplay"], readonly=True
+        )
 
         if validated_tid not in master_tasks:
             _fail(

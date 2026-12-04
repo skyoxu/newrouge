@@ -30,6 +30,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -339,6 +340,8 @@ PUBLIC_CONTRACT_MODULES: frozenset[str] = frozenset({
     "_b_route_source_audit",
     "_b_route_adoption",
     "_b_route_completed_reuse",
+    "_b_route_fast_cache",
+    "_b_route_segmented_runner",
     "_mvg_manifest",
     "_mvg_obligations",
     "_mvg_capability_worker",
@@ -565,13 +568,45 @@ CONSUMER_REGISTRY: tuple[dict[str, Any], ...] = (
         "symbol": "main",
         "actual_read_paths": ("docs/planning/b-route/**", "logs/ci/b-route-operations/**"),
         "actual_write_paths": ("docs/planning/b-route/**", "logs/ci/b-route-operations/**"),
-        "required_contract_modules": ("_b_route_codec", "_b_route_adoption"),
-        "required_call_tokens": ("main", "register_arguments"),
+        "required_contract_modules": ("_b_route_codec", "_b_route_adoption", "_b_route_segmented_runner"),
+        "required_call_tokens": ("main", "register_arguments", "review-execute", "run_prepared_adoption_segments"),
         "shared_task_expected": False,
-        "valid_input_contract": "Reviewed 3B adoption operation; catalog.v1.json published last.",
+        "valid_input_contract": "Reviewed 3B adoption operation; catalog.v1.json published last; review-execute runs prepared Stage-6b segments (--max-workers 1..8, --runner, --timeout-sec, --resume-segments).",
         "pass_evidence_refs": (("scripts/python/tests/test_b_route_adoption_cli.py", "test_non_object_review_subject_is_blocked_through_both_public_entries"),),
         "fail_evidence_refs": (("scripts/python/tests/test_b_route_adoption_journal.py", "test_same_id_changed_complete_request_and_unsafe_freeze_reject_before_write"),),
         "remaining_epic5_items": ("reward_gap_and_no_task_3b_adoption",),
+    },
+    {
+        "consumer_id": "b_route_segmented_adoption_runner",
+        "group": "capability-mvg",
+        "entrypoint_kind": "shared_library_gate",
+        "module_path": "scripts/python/_b_route_segmented_runner.py",
+        "symbol": "run_prepared_adoption_segments",
+        "actual_read_paths": ("logs/ci/b-route-operations/**",),
+        "actual_write_paths": ("logs/ci/b-route-operations/**",),
+        "required_contract_modules": ("_b_route_codec", "_b_route_operation_scope", "_mvg_capability_checkpoint"),
+        "required_call_tokens": ("run_prepared_adoption_segments", "business_guard", "coordinator_lock", "resolve_3b_max_workers"),
+        "shared_task_expected": False,
+        "valid_input_contract": "Prepared Stage-6b segmented adoption plan; bounded 1..8 workers under business scope lease and coordinator lock; tampered evidence preserved fail-closed.",
+        "pass_evidence_refs": (("scripts/python/tests/test_b_route_performance_optimizations.py", "test_11_parallel_stage6b_segmented_adoption_runner_overlap_and_semantic_verification"),),
+        "fail_evidence_refs": (("scripts/python/tests/test_b_route_performance_optimizations.py", "test_12_parallel_stage6b_segmented_runner_resume_and_tamper_fail_closed"),),
+        "remaining_epic5_items": ("reward_gap_and_no_task_3b_adoption",),
+    },
+    {
+        "consumer_id": "b_route_fast_cache",
+        "group": "capability-mvg",
+        "entrypoint_kind": "shared_library_gate",
+        "module_path": "scripts/python/_b_route_fast_cache.py",
+        "symbol": "install",
+        "actual_read_paths": ("docs/planning/b-route/**", ".taskmaster/tasks/*.json"),
+        "actual_write_paths": (),
+        "required_contract_modules": ("_b_route_records",),
+        "required_call_tokens": ("install", "cached_triplet_join", "cached_json_document"),
+        "shared_task_expected": False,
+        "valid_input_contract": "Deterministic content-keyed caches over published records; fail-closed invalidation and deep-copy isolation.",
+        "pass_evidence_refs": (("scripts/python/tests/test_b_route_performance_optimizations.py", "test_02_fast_cache_published_bundle_hit_speedup_and_same_size_tamper_invalidation"),),
+        "fail_evidence_refs": (("scripts/python/tests/test_b_route_performance_optimizations.py", "test_03_fast_cache_published_bundle_file_deletion_and_contract_listing_invalidation"),),
+        "remaining_epic5_items": ("governed_default_b_switch_for_new_work",),
     },
     {
         "consumer_id": "b_route_commit_service",
@@ -2301,8 +2336,21 @@ def _safe_dir_ready(root: Path, rel_dir: str) -> tuple[Path | None, dict[str, An
         )
 
 
+_PY_AST_INFO_CACHE: dict[str, tuple[frozenset[str], frozenset[str], frozenset[str], frozenset[str], int]] = {}
+_PY_TEST_FNS_CACHE: dict[str, frozenset[str]] = {}
+_PY_CODEC_AUDIT_CACHE: dict[tuple[str, str], tuple[list[dict[str, Any]], list[dict[str, Any]]]] = {}
+# Guards every module-level cache in this module (thread-safe under executors).
+_ALIGN_CACHE_LOCK = threading.RLock()
+
+
 def _extract_python_ast_info(raw: bytes) -> tuple[set[str], set[str], set[str], set[str], int]:
     """Return (top_and_nested_defs, imported_modules, identifiers, string_literals, stmt_count)."""
+    dg = codec.raw_digest(raw)
+    with _ALIGN_CACHE_LOCK:
+        cached = _PY_AST_INFO_CACHE.get(dg)
+    if cached is not None:
+        c_defs, c_imp, c_names, c_strs, c_cnt = cached
+        return set(c_defs), set(c_imp), set(c_names), set(c_strs), c_cnt
     tree = ast.parse(raw.decode("utf-8-sig"))
     defs: set[str] = set()
     imports: set[str] = set()
@@ -2343,6 +2391,10 @@ def _extract_python_ast_info(raw: bytes) -> tuple[set[str], set[str], set[str], 
             strings.add(node.value)
             if node.value in PUBLIC_CONTRACT_MODULES:
                 imports.add(node.value)
+    with _ALIGN_CACHE_LOCK:
+        if len(_PY_AST_INFO_CACHE) >= 256:
+            _PY_AST_INFO_CACHE.clear()
+        _PY_AST_INFO_CACHE[dg] = (frozenset(defs), frozenset(imports), frozenset(names), frozenset(strings), non_doc_stmts)
     return defs, imports, names, strings, non_doc_stmts
 
 
@@ -2354,24 +2406,35 @@ def _verify_test_evidence_ref(root: Path, test_path: str, exact_symbol: str) -> 
         raw = _safe_read_bytes(root, test_path, allow_logs=False)
     except (OSError, ValueError) as exc:
         return False, f"unreadable test file {test_path}: {exc}"
+    if test_path.endswith(".py"):
+        dg = codec.raw_digest(raw)
+        with _ALIGN_CACHE_LOCK:
+            fn_set = _PY_TEST_FNS_CACHE.get(dg)
+        if fn_set is None:
+            try:
+                text = raw.decode("utf-8-sig", errors="strict")
+            except UnicodeDecodeError as exc:
+                return False, f"non-utf8 test file {test_path}: {exc}"
+            try:
+                tree = ast.parse(text)
+            except SyntaxError as exc:
+                return False, f"syntax error in {test_path}: {exc}"
+            fn_set = frozenset(
+                node.name
+                for node in ast.walk(tree)
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            )
+            with _ALIGN_CACHE_LOCK:
+                if len(_PY_TEST_FNS_CACHE) >= 256:
+                    _PY_TEST_FNS_CACHE.clear()
+                _PY_TEST_FNS_CACHE[dg] = fn_set
+        if exact_symbol not in fn_set:
+            return False, f"exact test function {exact_symbol!r} not found in {test_path}"
+        return True, f"{test_path}::{exact_symbol}"
     try:
         text = raw.decode("utf-8-sig", errors="strict")
     except UnicodeDecodeError as exc:
         return False, f"non-utf8 test file {test_path}: {exc}"
-    if test_path.endswith(".py"):
-        try:
-            tree = ast.parse(text)
-        except SyntaxError as exc:
-            return False, f"syntax error in {test_path}: {exc}"
-        matches = [
-            node.name
-            for node in ast.walk(tree)
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-            and node.name == exact_symbol
-        ]
-        if not matches:
-            return False, f"exact test function {exact_symbol!r} not found in {test_path}"
-        return True, f"{test_path}::{exact_symbol}"
     fn_pattern = re.compile(rf"\bfunction\s+{re.escape(exact_symbol)}\s*\(")
     if fn_pattern.search(text) and "assert" in text:
         return True, f"{test_path}::{exact_symbol}"
@@ -3206,8 +3269,12 @@ def _audit_five_state_and_migration(root: Path, *, probe_temp_contracts: bool) -
         }
 
     cache_key = _five_state_probe_cache_key(root)
-    if cache_key is not None and cache_key in _FIVE_STATE_PROBE_CACHE:
-        cached_probes, cached_diags = _FIVE_STATE_PROBE_CACHE[cache_key]
+    probe_entry = None
+    if cache_key is not None:
+        with _ALIGN_CACHE_LOCK:
+            probe_entry = _FIVE_STATE_PROBE_CACHE.get(cache_key)
+    if probe_entry is not None:
+        cached_probes, cached_diags = probe_entry
         probes = copy.deepcopy(cached_probes)
         diagnostics.extend(copy.deepcopy(cached_diags))
         all_ok = migration_doc_ok and all(p.get("ok") is True for p in probes.values())
@@ -3525,7 +3592,9 @@ def _audit_five_state_and_migration(root: Path, *, probe_temp_contracts: bool) -
             ))
 
     if cache_key is not None:
-        _FIVE_STATE_PROBE_CACHE[cache_key] = (copy.deepcopy(probes), copy.deepcopy(diagnostics[diag_start:]))
+        stored_probe = (copy.deepcopy(probes), copy.deepcopy(diagnostics[diag_start:]))
+        with _ALIGN_CACHE_LOCK:
+            _FIVE_STATE_PROBE_CACHE[cache_key] = stored_probe
     all_ok = migration_doc_ok and all(p.get("ok") is True for p in probes.values())
     return {
         "ok": all_ok,
@@ -4269,6 +4338,14 @@ def _audit_git_layout_clean_clone_and_codec(root: Path, *, probe_temp_contracts:
             rel = f"scripts/python/{py_file.name}"
             try:
                 raw = _safe_read_bytes(root, rel, allow_logs=False)
+                raw_dg = codec.raw_digest(raw)
+                ckey_ast = (rel, raw_dg)
+                with _ALIGN_CACHE_LOCK:
+                    cached_audit = _PY_CODEC_AUDIT_CACHE.get(ckey_ast)
+                if cached_audit is not None:
+                    duplicate_codec_violations.extend(copy.deepcopy(cached_audit[0]))
+                    reward_hack_violations.extend(copy.deepcopy(cached_audit[1]))
+                    continue
                 tree = ast.parse(raw.decode("utf-8-sig"))
             except (OSError, ValueError, SyntaxError, UnicodeDecodeError) as exc:
                 diagnostics.append(_diag(
@@ -4281,51 +4358,59 @@ def _audit_git_layout_clean_clone_and_codec(root: Path, *, probe_temp_contracts:
                 ))
                 continue
 
-            if py_file.name != "_b_route_codec.py":
-                for node in ast.walk(tree):
+            file_dup_viols: list[dict[str, Any]] = []
+            file_rew_viols: list[dict[str, Any]] = []
+            check_codec = py_file.name != "_b_route_codec.py"
+            check_json_loads = check_codec and (py_file.name not in LEGACY_JSON_LOADS_ALLOWLIST)
+            check_formal = py_file.name != "_b_route_schema_resources.py"
+            check_reward = py_file.name != "_b_route_consumer_alignment.py"
+
+            for node in ast.walk(tree):
+                if check_codec:
                     if isinstance(node, ast.ClassDef) and node.name in {"ReasonCode", "Stage"}:
-                        duplicate_codec_violations.append({"file": rel, "kind": "duplicate_enum_class", "symbol": node.name})
+                        file_dup_viols.append({"file": rel, "kind": "duplicate_enum_class", "symbol": node.name})
                     elif isinstance(node, ast.FunctionDef) and node.name == "strict_json_loads":
-                        duplicate_codec_violations.append({"file": rel, "kind": "duplicate_codec_function", "symbol": node.name})
+                        file_dup_viols.append({"file": rel, "kind": "duplicate_codec_function", "symbol": node.name})
                     elif isinstance(node, (ast.Assign, ast.AnnAssign)):
                         for var_name, val in _iter_assignment_targets(node):
                             if var_name in {"ReasonCode", "Stage"} and _is_functional_enum_call(val):
-                                duplicate_codec_violations.append({"file": rel, "kind": "duplicate_functional_enum", "symbol": var_name})
+                                file_dup_viols.append({"file": rel, "kind": "duplicate_functional_enum", "symbol": var_name})
                             if var_name in {"CODEC_VERSION", "PROJECTION_CODEC"} and isinstance(val, ast.Constant) and isinstance(val.value, str):
-                                duplicate_codec_violations.append({"file": rel, "kind": "duplicate_codec_constant", "symbol": var_name})
+                                file_dup_viols.append({"file": rel, "kind": "duplicate_codec_constant", "symbol": var_name})
                     elif (
-                        py_file.name not in LEGACY_JSON_LOADS_ALLOWLIST
+                        check_json_loads
                         and isinstance(node, ast.Call)
                         and isinstance(node.func, ast.Attribute)
                         and node.func.attr == "loads"
                         and isinstance(node.func.value, ast.Name)
                         and node.func.value.id == "json"
                     ):
-                        duplicate_codec_violations.append({
+                        file_dup_viols.append({
                             "file": rel,
                             "kind": "unapproved_private_json_loads",
                             "symbol": f"json.loads@L{node.lineno}",
                         })
+                if check_formal and isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    for var_name, val in _iter_assignment_targets(node):
+                        if var_name == "FORMAL" and isinstance(val, (ast.Tuple, ast.List, ast.Set)):
+                            elems = {
+                                e.value for e in val.elts
+                                if isinstance(e, ast.Constant) and isinstance(e.value, str)
+                            }
+                            if {"common", "policy", "plan", "binding", "origins", "commit", "catalog"} <= elems:
+                                file_dup_viols.append({"file": rel, "kind": "duplicate_formal_schema_registry", "symbol": "FORMAL"})
+                if check_reward and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    lname = node.name.lower()
+                    if "reward" in lname and any(tok in lname for tok in ("bypass", "exempt", "skip", "hack", "override")):
+                        file_rew_viols.append({"file": rel, "symbol": node.name, "line": node.lineno})
 
-            if py_file.name != "_b_route_schema_resources.py":
-                for node in ast.walk(tree):
-                    if isinstance(node, (ast.Assign, ast.AnnAssign)):
-                        for var_name, val in _iter_assignment_targets(node):
-                            if var_name == "FORMAL" and isinstance(val, (ast.Tuple, ast.List, ast.Set)):
-                                elems = {
-                                    e.value for e in val.elts
-                                    if isinstance(e, ast.Constant) and isinstance(e.value, str)
-                                }
-                                if {"common", "policy", "plan", "binding", "origins", "commit", "catalog"} <= elems:
-                                    duplicate_codec_violations.append({"file": rel, "kind": "duplicate_formal_schema_registry", "symbol": "FORMAL"})
-
-            # Check for Reward-only bypass/exemption hacks in generic B-route modules.
-            if py_file.name != "_b_route_consumer_alignment.py":
-                for node in ast.walk(tree):
-                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                        lname = node.name.lower()
-                        if "reward" in lname and any(tok in lname for tok in ("bypass", "exempt", "skip", "hack", "override")):
-                            reward_hack_violations.append({"file": rel, "symbol": node.name, "line": node.lineno})
+            stored_audit = (copy.deepcopy(file_dup_viols), copy.deepcopy(file_rew_viols))
+            with _ALIGN_CACHE_LOCK:
+                if len(_PY_CODEC_AUDIT_CACHE) >= 256:
+                    _PY_CODEC_AUDIT_CACHE.clear()
+                _PY_CODEC_AUDIT_CACHE[ckey_ast] = stored_audit
+            duplicate_codec_violations.extend(file_dup_viols)
+            reward_hack_violations.extend(file_rew_viols)
 
     for viol in duplicate_codec_violations:
         diagnostics.append(_diag(
@@ -4408,6 +4493,19 @@ def audit_b_route_consumer_alignment(
     probe_temp_contracts: bool = True,
 ) -> dict[str, Any]:
     """Run the full Story 4.9 read-only consumer alignment and pre-switch audit."""
+    import _b_route_commit as commit
+    import _b_route_task_resolver  # noqa: F401
+    with commit.pass_cache_scope():
+        return _audit_b_route_consumer_alignment_inner(
+            root, probe_temp_contracts=probe_temp_contracts
+        )
+
+
+def _audit_b_route_consumer_alignment_inner(
+    root: Path | str,
+    *,
+    probe_temp_contracts: bool = True,
+) -> dict[str, Any]:
     root_resolved = observability._validate_root(root)
 
     ac1 = _audit_consumer_matrix(root_resolved)

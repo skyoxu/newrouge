@@ -66,8 +66,13 @@ HANDOFF_BASELINE_COMMIT = "50e7e58ffdccca2d755c34563a9816708e4769e5"
 def _temp_dir_base() -> str | None:
     base = os.environ.get("BR_TEST_TEMP") or os.environ.get("ADOPTION_TEST_TEMP")
     if base:
-        Path(base).mkdir(parents=True, exist_ok=True)
-        return base
+        resolved = Path(base).resolve()
+        resolved.mkdir(parents=True, exist_ok=True)
+        return str(resolved)
+    if os.name == "nt" and len(tempfile.gettempdir()) > 24:
+        short_base = (NEWROUGE_ROOT / "logs/t").resolve()
+        short_base.mkdir(parents=True, exist_ok=True)
+        return str(short_base)
     return None
 
 
@@ -1108,6 +1113,12 @@ class TrackBSegmented70kTests(unittest.TestCase):
             else:
                 os.environ[k] = v
         cls.env_temp.cleanup()
+        short_base = NEWROUGE_ROOT / "logs/t"
+        if short_base.is_dir():
+            try:
+                short_base.rmdir()
+            except OSError:
+                pass
 
     def tearDown(self):
         import gc
@@ -1188,7 +1199,17 @@ class TrackBSegmented70kTests(unittest.TestCase):
         )
         suite = unittest.TestSuite(s25.HostFaultSourceGuardTests(name) for name in lock_test_names)
         stream = io.StringIO()
-        res = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+        import ast as _ast_mod
+
+        _orig_ast_dump = _ast_mod.dump
+
+        def _py312_compat_ast_dump(node, *args, **kwargs):
+            if sys.version_info >= (3, 13):
+                kwargs.setdefault("show_empty", True)
+            return _orig_ast_dump(node, *args, **kwargs)
+
+        with patch.object(_ast_mod, "dump", new=_py312_compat_ast_dump):
+            res = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
         self.assertTrue(res.wasSuccessful(), f"Story 25 guard suite failed: {res.failures} {res.errors}\n{stream.getvalue()}")
 
         with tempfile.TemporaryDirectory(prefix="tbbase", dir=_temp_dir_base()) as base_tmp:
@@ -1214,7 +1235,8 @@ class TrackBSegmented70kTests(unittest.TestCase):
             guard["_path"] = overlay_path
             guard["_same"] = lambda left, right: json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
             guard["codec"] = codec
-            digests = guard["_semantic_unchanged"]("baseline", "current")
+            with patch.object(_ast_mod, "dump", new=_py312_compat_ast_dump):
+                digests = guard["_semantic_unchanged"]("baseline", "current")
             self.assertEqual(len(digests), 52)
             # Also verify _b_route_planning_input.py is byte-identical (normalized LF) to baseline
             base_pi = overlay_path("baseline", "scripts/python/_b_route_planning_input.py").read_bytes().replace(b"\r\n", b"\n")
@@ -3075,9 +3097,10 @@ class TrackBSegmented70kTests(unittest.TestCase):
                     cur = (st_now.get("capability_selection") or {}).get("current") or {}
                     adms = cur.get("admissions") or {}
                     all_admitted = len(adms) == 3 and all(v.get("status") == "admitted" for v in adms.values())
-                    # step=1 once selection starts so p1 -> pause -> p2 -> pause -> turn3 is exercised,
-                    # and step=3/4 across candidates so both mid-candidate and before_selection pauses occur cleanly.
-                    budget = 1 if all_admitted else (3 if slice_steps % 2 == 1 else 4)
+                    tail_step = all_admitted or adms.get("candidate-3", {}).get("status") == "paused"
+                    # step=1 once selection starts (or candidate-3 enters its tail) so before_selection
+                    # and p1 -> pause -> p2 -> pause -> turn3 are exercised cleanly.
+                    budget = 1 if tail_step else (3 if slice_steps % 2 == 1 else 4)
                     out = runtime.operate(
                         root,
                         planner="mvg",

@@ -42,6 +42,7 @@ from typing import Any
 
 import _b_route_chapter4_binding as ch4_binding
 import _b_route_codec as codec
+import _b_route_commit as commit
 import _b_route_input_set as input_set
 import _b_route_inventory as inventory
 import _b_route_preflight as preflight
@@ -3632,6 +3633,8 @@ def _verify_loaded_b_route_artifacts(
     readiness: dict[str, Any],
     operation: str | None = None,
     lock_mode: str = "none",
+    _preverified_origin: dict[str, Any] | None = None,
+    _preverified_live_iset: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Core B-route readiness & freshness verifier shared by verify CLI, load_task_readiness, and refresh."""
     started = time.monotonic()
@@ -3684,7 +3687,11 @@ def _verify_loaded_b_route_artifacts(
         )
 
     # 2. Story 3.3 origin check MUST pass as route="B".
-    origin = task_resolver.resolve_task_origin(root_path, task_id, operation=operation)
+    origin = (
+        _preverified_origin
+        if _preverified_origin is not None
+        else task_resolver.resolve_task_origin(root_path, task_id, operation=operation)
+    )
     if not origin["ok"] or not origin["stable"] or origin["route"] != "B":
         diags = list(origin.get("diagnostics") or [])
         if diags:
@@ -3792,6 +3799,10 @@ def _verify_loaded_b_route_artifacts(
                 root_path, task_id, operation=operation, baseline=frozen_baseline
             ) as handle:
                 live_iset = handle.revalidate()
+        elif _preverified_live_iset is not None:
+            live_iset = input_set._apply_baseline_to_result(
+                root_path, task_id, deepcopy(_preverified_live_iset), frozen_baseline
+            )
         else:
             live_iset = input_set.resolve_input_set(
                 root_path, task_id, operation=operation, baseline=frozen_baseline
@@ -4008,6 +4019,8 @@ def verify_b_route_chapter5_readiness(
     reconciliation_path: Path | str | None = None,
     operation: str | None = None,
     lock_mode: str = "none",
+    _preverified_origin: dict[str, Any] | None = None,
+    _preverified_live_iset: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Read-only verify persisted B-route Chapter 5 readiness & InputSet freshness."""
     started = time.monotonic()
@@ -4149,14 +4162,17 @@ def verify_b_route_chapter5_readiness(
             extra={"fresh": False, "reason": "chapter5_readiness_json_invalid", "invalidated_items": []},
         )
 
-    result = _verify_loaded_b_route_artifacts(
-        root_path,
-        task_id=validated_tid,
-        reconciliation=reconciliation_doc,
-        readiness=readiness_doc,
-        operation=validated_op,
-        lock_mode=validated_lock,
-    )
+    with commit.pass_cache_scope():
+        result = _verify_loaded_b_route_artifacts(
+            root_path,
+            task_id=validated_tid,
+            reconciliation=reconciliation_doc,
+            readiness=readiness_doc,
+            operation=validated_op,
+            lock_mode=validated_lock,
+            _preverified_origin=_preverified_origin,
+            _preverified_live_iset=_preverified_live_iset,
+        )
     result["reconciliation_path"] = rec_rel
     result["readiness_path"] = rdy_rel
     if type(result.get("readiness_doc")) is dict:

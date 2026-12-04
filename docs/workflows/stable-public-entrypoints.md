@@ -296,6 +296,7 @@ Why this is stable:
 - the review is a separate anonymous A/B/C run
 - apply is restricted to derived Capability surfaces and capability-only Chapter 5 rebinds
 - for explicit task-free B-route planning alongside post-Chapter-5 A usage, pass `--input-stage 3b --planning-contract <contract.json>` (and `--planning-profile 3b-capabilities-v1` on downstream stages); see [b-route-native-planning-status.md](b-route-native-planning-status.md)
+- `--stage generate` accepts opt-in bounded concurrency `--max-workers <1..8>` (or `NEWROGUE_3B_MAX_WORKERS`); the default is `1`, values outside `1..8` and any non-`generate` stage are rejected (legacy included). Concurrent 3B candidates pin nested Stage-5 to one worker per child (`NEWROGUE_3B_MAX_WORKERS="1"` in the child environment only), and `--max-new-dispatches` never overshoots under concurrency. Gemini OAuth runners should keep the single-worker default.
 
 Owning Skill: `.agents/skills/plan-capabilities/SKILL.md`.
 
@@ -316,6 +317,8 @@ Why this is stable:
 - ordinary tasks use `--stage rebind-handoff --task-id <id>` to bind current readiness and resolve applicability without creating a fake milestone handoff
 - for a task that is actually owned by a milestone change plan, use `--stage rebind-handoff --task-id <id> --change-plan <path> --handoff-out <path>`; this reuses the existing milestone handoff contract instead of inventing a planning-owned handoff
 - for explicit task-free B-route planning alongside post-Chapter-5 A usage, pass `--input-stage 3b --planning-contract <contract.json>` (and `--planning-profile 3b-mvg-v1` on `generate`, `verify-selection`, `review`, `validate`, and `status`; invoke `--stage audit` explicitly without `--input-stage 3b`); see [b-route-native-planning-status.md](b-route-native-planning-status.md)
+- `--stage generate` accepts the same opt-in `--max-workers <1..8>` / `NEWROGUE_3B_MAX_WORKERS` bound (default `1`; invalid or non-`generate` usage is rejected); prefer the single-worker default for Gemini OAuth runners
+- prepared Stage-6b segmented adoption reviews run through `py -3 scripts/python/dev_cli.py b-route-adoption --stage review-execute --operation-id <id> [--max-workers <1..8>] [--runner codex|gemini] [--timeout-sec <n>] [--resume-segments]`; it holds the business scope lease and coordinator lock, reuses only fully valid captures on resume, and fails closed with `conflict` while preserving tampered, corrupt or partial evidence byte-for-byte
 
 Owning Skill: `.agents/skills/plan-mvg/SKILL.md`.
 

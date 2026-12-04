@@ -30,12 +30,16 @@ class _Parser(argparse.ArgumentParser):
 def register_arguments(parser):
     parser.add_argument("--root", default=".")
     parser.add_argument("--origin-profile", help="Existing finite profile; origin-prepare only")
-    parser.add_argument("--stage", choices=("origin-prepare", "review-prepare", "review-segmented-preflight", "review-segmented-prepare", "review-segmented-execute", "review-segmented-resume", "review-segmented-repair-prepare", "review-segmented-repair-execute", "review-segmented-repair-resume", "review-complete", "prepare", "reserve", "inspect",
+    parser.add_argument("--stage", choices=("origin-prepare", "review-prepare", "review-execute", "review-segmented-preflight", "review-segmented-prepare", "review-segmented-execute", "review-segmented-resume", "review-segmented-repair-prepare", "review-segmented-repair-execute", "review-segmented-repair-resume", "review-complete", "prepare", "reserve", "inspect",
                                           "apply", "verify", "publish", "read", "recover-inspect", "recover"), required=True)
     parser.add_argument("--context", action="store_true",
         help="Include original retained/published context; inspect/read only, no reuse or resume")
     parser.epilog = CONTEXT_HELP
     parser.add_argument("--operation-id", required=True)
+    parser.add_argument("--max-workers", type=int, default=None, help="Bounded parallel worker count (1..8); review-execute only")
+    parser.add_argument("--runner", default=None, help="Official isolated runner alias or script; review-execute only")
+    parser.add_argument("--timeout-sec", type=int, default=None, help="Per-segment host runner timeout seconds; review-execute only")
+    parser.add_argument("--resume-segments", action="store_true", help="Reuse valid completed segment captures; review-execute only")
     parser.add_argument("--model-request-budget",type=int,help="Explicit operation-lifetime logical call ceiling; segmented execute only, not funding authority")
     parser.add_argument('--original-source-root',help='Exact original public source DATA; one-time segmented repair prepare only')
     parser.add_argument('--review-authorization-source',help='Recorded operator authorization provenance; one-time repair execute only')
@@ -143,7 +147,11 @@ def _execute(args):
                 or getattr(args, 'compensation_review_delivery', None) is not None
                 or args.model_request_budget is not None
                 or getattr(args, 'original_source_root', None) is not None
-                or getattr(args, 'review_authorization_source', None) is not None):
+                or getattr(args, 'review_authorization_source', None) is not None
+                or getattr(args, 'max_workers', None) is not None
+                or getattr(args, 'runner', None) is not None
+                or getattr(args, 'timeout_sec', None) is not None
+                or getattr(args, 'resume_segments', False)):
             raise codec.CodecError(codec.Diagnostic(codec.ReasonCode.INVALID_ARGUMENT,
                 entity_id=args.operation_id,
                 expected='origin-prepare requires only explicit finite profile and target root',
@@ -158,9 +166,15 @@ def _execute(args):
                 expected='origin-profile is only accepted by origin-prepare',
                 actual=args.stage))
         repair_stage=args.stage in ('review-segmented-repair-prepare','review-segmented-repair-execute','review-segmented-repair-resume')
-        if args.stage not in ("review-prepare", "review-segmented-preflight", "review-segmented-prepare", "review-segmented-execute", "review-segmented-resume", "review-complete", "prepare", "reserve", "inspect", "apply", "verify", "publish", "read", "recover-inspect", "recover") and not repair_stage:
+        if args.stage not in ("review-prepare", "review-execute", "review-segmented-preflight", "review-segmented-prepare", "review-segmented-execute", "review-segmented-resume", "review-complete", "prepare", "reserve", "inspect", "apply", "verify", "publish", "read", "recover-inspect", "recover") and not repair_stage:
             raise codec.CodecError(codec.Diagnostic(codec.ReasonCode.INVALID_ARGUMENT,
-                entity_id=args.operation_id, expected="origin-prepare|review-prepare|review-segmented-preflight|review-segmented-prepare|review-segmented-execute|review-segmented-resume|review-segmented-repair-prepare|review-segmented-repair-execute|review-segmented-repair-resume|review-complete|prepare|reserve|inspect|apply|verify|publish|read|recover-inspect|recover", actual=args.stage))
+                entity_id=args.operation_id, expected="origin-prepare|review-prepare|review-execute|review-segmented-preflight|review-segmented-prepare|review-segmented-execute|review-segmented-resume|review-segmented-repair-prepare|review-segmented-repair-execute|review-segmented-repair-resume|review-complete|prepare|reserve|inspect|apply|verify|publish|read|recover-inspect|recover", actual=args.stage))
+        if (getattr(args, 'max_workers', None) is not None or getattr(args, 'runner', None) is not None
+                or getattr(args, 'timeout_sec', None) is not None or getattr(args, 'resume_segments', False)) and args.stage != 'review-execute':
+            raise codec.CodecError(codec.Diagnostic(codec.ReasonCode.INVALID_ARGUMENT,
+                entity_id=args.operation_id,
+                expected='--max-workers/--runner/--timeout-sec/--resume-segments on review-execute only',
+                actual=args.stage))
         if (args.stage in ("review-prepare", "review-segmented-preflight", "review-segmented-prepare", "prepare")) != (args.request is not None):
             raise codec.CodecError(codec.Diagnostic(codec.ReasonCode.INVALID_ARGUMENT,
                 entity_id=args.operation_id, expected="--request on review-prepare, review-segmented-preflight, review-segmented-prepare or prepare only",
@@ -235,6 +249,22 @@ def _execute(args):
         elif args.stage == "review-prepare":
             delivery_kwargs = {} if compensation_delivery is None else {'compensation_delivery': compensation_delivery}
             value = service.prepare_review(root, operation_id=args.operation_id, request_ref=args.request, **delivery_kwargs)
+        elif args.stage == "review-execute":
+            seg_runner = importlib.import_module("_b_route_segmented_runner")
+            try:
+                value = seg_runner.run_prepared_adoption_segments(
+                    root,
+                    args.operation_id,
+                    runner=getattr(args, "runner", None),
+                    max_workers=getattr(args, "max_workers", None),
+                    timeout_sec=900 if getattr(args, "timeout_sec", None) is None else args.timeout_sec,
+                    resume=bool(getattr(args, "resume_segments", False)),
+                )
+            except codec.CodecError:
+                raise
+            except ValueError as err:
+                raise codec.CodecError(codec.Diagnostic(codec.ReasonCode.INVALID_ARGUMENT,
+                    entity_id=args.operation_id, expected="valid review-execute worker/timeout options", actual=str(err))) from err
         elif args.stage == "review-complete":
             value = service.complete_review(root, operation_id=args.operation_id)
         elif args.stage == "prepare":

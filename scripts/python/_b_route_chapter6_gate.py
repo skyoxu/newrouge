@@ -50,6 +50,7 @@ import uuid
 
 import _b_route_chapter5_readiness as ch5_b
 import _b_route_codec as codec
+import _b_route_commit as commit
 import _b_route_input_set as input_set
 import _b_route_inventory as inventory
 import _planning_apply_journal as journal
@@ -730,6 +731,37 @@ def _evaluate_gate_core(
     check_legacy_a_obligations: bool,
     started: float,
     enforce_eligibility: bool = False,
+    _preverified_iset: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    with commit.pass_cache_scope():
+        return _evaluate_gate_core_inner(
+            root_path,
+            tid,
+            operation=operation,
+            expected_input_set_digest=expected_input_set_digest,
+            expected_input_set_snapshot=expected_input_set_snapshot,
+            consumer=consumer,
+            lock_mode=lock_mode,
+            check_legacy_a_obligations=check_legacy_a_obligations,
+            started=started,
+            enforce_eligibility=enforce_eligibility,
+            _preverified_iset=_preverified_iset,
+        )
+
+
+def _evaluate_gate_core_inner(
+    root_path: Path,
+    tid: int,
+    *,
+    operation: str | None,
+    expected_input_set_digest: str | None,
+    expected_input_set_snapshot: dict[str, Any] | None,
+    consumer: str,
+    lock_mode: str,
+    check_legacy_a_obligations: bool,
+    started: float,
+    enforce_eligibility: bool = False,
+    _preverified_iset: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     """Core read-only gate evaluator returning (gate_result, live_input_set_or_None)."""
     entity_id = str(tid)
@@ -985,7 +1017,11 @@ def _evaluate_gate_core(
                 ),
                 None,
             )
-        live_iset = input_set.resolve_input_set(root_path, tid, operation=operation)
+        live_iset = (
+            deepcopy(_preverified_iset)
+            if _preverified_iset is not None
+            else input_set.resolve_input_set(root_path, tid, operation=operation)
+        )
         if not live_iset["ok"] or not live_iset["stable"] or not live_iset["valid_input_set"] or live_iset["route"] != "A":
             diags = list(live_iset.get("diagnostics") or [])
             if not diags:
@@ -1199,7 +1235,11 @@ def _evaluate_gate_core(
         )
 
     # 4. Governed B-route full chain: 3.3 -> 3.5 -> 3.6 -> 3.7.
-    live_iset = input_set.resolve_input_set(root_path, tid, operation=operation)
+    live_iset = (
+        deepcopy(_preverified_iset)
+        if _preverified_iset is not None
+        else input_set.resolve_input_set(root_path, tid, operation=operation)
+    )
     if not live_iset["ok"] or not live_iset["stable"] or not live_iset["valid_input_set"] or live_iset["route"] != "B":
         diags = list(live_iset.get("diagnostics") or [])
         if not diags:
@@ -1315,6 +1355,8 @@ def _evaluate_gate_core(
         task_id=tid,
         operation=operation,
         lock_mode="none",
+        _preverified_origin=origin if origin_op == operation else None,
+        _preverified_live_iset=live_iset,
     )
     if (
         not readiness_res.get("ok")
@@ -1657,6 +1699,7 @@ def evaluate_chapter6_gate(
                     check_legacy_a_obligations=check_legacy_a_obligations,
                     started=started,
                     enforce_eligibility=enforce_eligibility,
+                    _preverified_iset=iset_handle.snapshot,
                 )
                 res["lock_mode"] = "scope"
                 res["uses_global_writer_lock"] = False

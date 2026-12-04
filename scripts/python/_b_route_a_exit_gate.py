@@ -26,8 +26,10 @@ import sys
 sys.dont_write_bytecode = True
 
 from contextlib import nullcontext
+from copy import deepcopy
 import json
 import os
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -1175,9 +1177,33 @@ def _check_recovery_and_migration_proofs(
 
 
 _INFLIGHT_STATIC_ALIGN_CACHE: dict[tuple[str, str | None, str | None, str | None], tuple[bool, dict[str, Any], list[dict[str, Any]]]] = {}
+_TRIPLET_PROJECTION_CACHE: dict[tuple[str, str, str], tuple[dict[int, str], dict[str, str], str]] = {}
+# Guards _INFLIGHT_STATIC_ALIGN_CACHE and _TRIPLET_PROJECTION_CACHE.
+_EXIT_GATE_CACHE_LOCK = threading.RLock()
 
 
 def _evaluate_unlocked(
+    root_path: Path,
+    *,
+    prior_doc: dict[str, Any] | None,
+    prior_ref: str | None,
+    prior_err: dict[str, Any] | None,
+    scope_leases_acquired: bool,
+    inflight_before_candidates: dict[str, bytes] | None = None,
+) -> dict[str, Any]:
+    import _b_route_commit as commit
+    with commit.pass_cache_scope():
+        return _evaluate_unlocked_inner(
+            root_path,
+            prior_doc=prior_doc,
+            prior_ref=prior_ref,
+            prior_err=prior_err,
+            scope_leases_acquired=scope_leases_acquired,
+            inflight_before_candidates=inflight_before_candidates,
+        )
+
+
+def _evaluate_unlocked_inner(
     root_path: Path,
     *,
     prior_doc: dict[str, Any] | None,
@@ -1318,9 +1344,11 @@ def _evaluate_unlocked(
                 ))
 
     view_docs: dict[str, list[Any] | None] = {"back": None, "gameplay": None}
+    view_raws: dict[str, bytes | None] = {"back": None, "gameplay": None}
     for key, target_map in (("back", back_by_id), ("gameplay", gameplay_by_id)):
         rel = TRIPLET[key]
         v_raw, v_doc, v_err = _safe_read_json(root_path, rel)
+        view_raws[key] = v_raw
         triplet_raw_digests[rel] = codec.raw_digest(v_raw) if v_raw is not None else None
         if v_err is not None or not isinstance(v_doc, list):
             authority_missing_or_corrupt = True
@@ -1341,17 +1369,18 @@ def _evaluate_unlocked(
     task_join: records.TaskJoinContext | None = None
     if (
         m_err is None
+        and m_raw is not None
         and isinstance(m_doc, dict)
+        and view_raws["back"] is not None
+        and view_raws["gameplay"] is not None
         and isinstance(view_docs["back"], list)
         and isinstance(view_docs["gameplay"], list)
     ):
         try:
-            task_join = records.TaskJoinContext(
-                master=m_doc,
-                back=view_docs["back"],
-                gameplay=view_docs["gameplay"],
+            import _b_route_fast_cache as fast_cache
+            _docs_cached, _mt_cached, _vw_cached, task_join = fast_cache.cached_triplet_join(
+                m_raw, view_raws["back"], view_raws["gameplay"], readonly=True
             )
-            task_join.indexes()
         except codec.CodecError as exc:
             authority_missing_or_corrupt = True
             diagnostics.append(exc.diagnostic.to_dict())
@@ -1387,29 +1416,60 @@ def _evaluate_unlocked(
             ))
 
     # Compute exact definition projection digests & live statuses for every master task.
-    task_projections: dict[int, str] = {}
-    task_statuses: dict[str, str] = {}
-    for tid in sorted(master_by_id):
-        m_row = master_by_id[tid]
-        task_statuses[str(tid)] = str(m_row.get("status", ""))
-        b_rows = back_by_id.get(tid, [])
-        g_rows = gameplay_by_id.get(tid, [])
-        if b_rows or g_rows:
-            try:
-                proj_obj = {
-                    "master": protection.task_definition_projection(m_row),
-                    "back": [protection.task_definition_projection(row) for row in b_rows],
-                    "gameplay": [protection.task_definition_projection(row) for row in g_rows],
-                }
-                task_projections[tid] = codec.canonical_digest(proj_obj)
-            except codec.CodecError as exc:
-                authority_missing_or_corrupt = True
-                diagnostics.append(exc.diagnostic.to_dict())
+    t_cache_key: tuple[str, str, str] | None = None
+    if (
+        not authority_missing_or_corrupt
+        and triplet_raw_digests.get(TRIPLET["master"]) is not None
+        and triplet_raw_digests.get(TRIPLET["back"]) is not None
+        and triplet_raw_digests.get(TRIPLET["gameplay"]) is not None
+    ):
+        t_cache_key = (
+            str(triplet_raw_digests[TRIPLET["master"]]),
+            str(triplet_raw_digests[TRIPLET["back"]]),
+            str(triplet_raw_digests[TRIPLET["gameplay"]]),
+        )
+    triplet_entry = None
+    if t_cache_key is not None:
+        with _EXIT_GATE_CACHE_LOCK:
+            triplet_entry = _TRIPLET_PROJECTION_CACHE.get(t_cache_key)
+    if triplet_entry is not None:
+        cached_tp, cached_ts, triplet_projection_digest = triplet_entry
+        task_projections = dict(cached_tp)
+        task_statuses = dict(cached_ts)
+    else:
+        task_projections = {}
+        task_statuses = {}
+        for tid in sorted(master_by_id):
+            m_row = master_by_id[tid]
+            task_statuses[str(tid)] = str(m_row.get("status", ""))
+            b_rows = back_by_id.get(tid, [])
+            g_rows = gameplay_by_id.get(tid, [])
+            if b_rows or g_rows:
+                try:
+                    proj_obj = {
+                        "master": protection.task_definition_projection(m_row),
+                        "back": [protection.task_definition_projection(row) for row in b_rows],
+                        "gameplay": [protection.task_definition_projection(row) for row in g_rows],
+                    }
+                    task_projections[tid] = codec.canonical_digest(proj_obj)
+                except codec.CodecError as exc:
+                    authority_missing_or_corrupt = True
+                    diagnostics.append(exc.diagnostic.to_dict())
 
-    triplet_projection_digest = codec.canonical_digest({
-        "projections": {str(k): v for k, v in sorted(task_projections.items())},
-        "statuses": task_statuses,
-    })
+        triplet_projection_digest = codec.canonical_digest({
+            "projections": {str(k): v for k, v in sorted(task_projections.items())},
+            "statuses": task_statuses,
+        })
+        if t_cache_key is not None and not authority_missing_or_corrupt:
+            stored_tp = (
+                dict(task_projections),
+                dict(task_statuses),
+                triplet_projection_digest,
+            )
+            with _EXIT_GATE_CACHE_LOCK:
+                if len(_TRIPLET_PROJECTION_CACHE) >= 16:
+                    _TRIPLET_PROJECTION_CACHE.clear()
+                _TRIPLET_PROJECTION_CACHE[t_cache_key] = stored_tp
 
     # 3. Verify catalog publications & optional governed exit-closure proofs.
     if cat_doc is not None:
@@ -2068,8 +2128,12 @@ def _evaluate_unlocked(
             if (inflight_before_candidates is not None and not candidate_allow)
             else None
         )
-        if inflight_cache_key is not None and inflight_cache_key in _INFLIGHT_STATIC_ALIGN_CACHE:
-            consumer_alignment_ok, consumer_alignment_summary, cached_align_diags = _INFLIGHT_STATIC_ALIGN_CACHE[inflight_cache_key]
+        inflight_entry = None
+        if inflight_cache_key is not None:
+            with _EXIT_GATE_CACHE_LOCK:
+                inflight_entry = _INFLIGHT_STATIC_ALIGN_CACHE.get(inflight_cache_key)
+        if inflight_entry is not None:
+            consumer_alignment_ok, consumer_alignment_summary, cached_align_diags = deepcopy(inflight_entry)
             diagnostics.extend(cached_align_diags)
         else:
             try:
@@ -2130,13 +2194,15 @@ def _evaluate_unlocked(
                         ))
                     diagnostics.extend(added_align_diags)
                 if inflight_cache_key is not None:
-                    if len(_INFLIGHT_STATIC_ALIGN_CACHE) >= 32:
-                        _INFLIGHT_STATIC_ALIGN_CACHE.clear()
-                    _INFLIGHT_STATIC_ALIGN_CACHE[inflight_cache_key] = (
+                    stored_align = deepcopy((
                         consumer_alignment_ok,
                         dict(consumer_alignment_summary),
                         list(added_align_diags),
-                    )
+                    ))
+                    with _EXIT_GATE_CACHE_LOCK:
+                        if len(_INFLIGHT_STATIC_ALIGN_CACHE) >= 32:
+                            _INFLIGHT_STATIC_ALIGN_CACHE.clear()
+                        _INFLIGHT_STATIC_ALIGN_CACHE[inflight_cache_key] = stored_align
             except (codec.CodecError, OSError, ValueError) as exc:
                 consumer_alignment_ok = False
                 consumer_alignment_summary = {

@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import threading
 from typing import Any, Callable
 
 from _planning_skill_common import atomic_json, atomic_json_win32_paths_fit, canonical_sha, file_sha, load_json, normalized_file_sha, relative, repo_path, text_sha
@@ -85,8 +86,9 @@ def resume_journal(root: Path, path: Path, writer: Callable) -> dict[str, Any]:
         mutable = row.get("mutable_json_keys_after_complete", [])
         if actual not in allowed and journal["status"] == "complete" and mutable and target.is_file():
             try:
-                current = json.loads(target.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
+                import _b_route_codec as codec
+                current = codec.strict_json_loads(target.read_bytes())
+            except (OSError, ValueError, codec.CodecError):
                 current = None
             if isinstance(current, dict) and isinstance(row["payload"], dict):
                 expected = dict(row["payload"])
@@ -129,6 +131,8 @@ EXTRA_OPERATION_SCHEMAS = ("policy-switch-operation", "a-revocation-operation")
 PENDING_SCHEMA = "newrouge.b-route-adoption-pending.v1"
 OPERATION_STORE = "logs/ci/b-route-operations"
 _VALIDATED_OP_BY_DIGEST: dict[str, dict] = {}
+# Guards every module-level cache in this module (thread-safe under executors).
+_JOURNAL_CACHE_LOCK = threading.RLock()
 
 
 def operation_validator(schema_id, directory=None):
@@ -214,6 +218,14 @@ def _operation_no_reparse(path):
     return info
 
 
+_WIN_DEVICE_STEMS = frozenset({
+    "con", "prn", "aux", "nul",
+    *(f"com{i}" for i in range(1, 10)),
+    *(f"lpt{i}" for i in range(1, 10)),
+})
+_SENTINEL = object()
+
+
 def _operation_path(root, reference):
     """Validate even absent targets without following an existing reparse point."""
     import _b_route_codec as codec
@@ -226,19 +238,55 @@ def _operation_path(root, reference):
         if ckey in op_cache:
             return op_cache[ckey]
     codec.validate_reference_path(reference)
-    if any(part in ("", ".", "..") for part in reference.split("/")):
+    parts = reference.split("/")
+    if any(part in ("", ".", "..") for part in parts):
         _operation_fail(codec.ReasonCode.UNSAFE_PATH, "unambiguous relative POSIX path", reference)
-    for path in reversed((base, *base.parents)):
-        _operation_no_reparse(path)
-    if not base.is_dir():
-        _operation_fail(codec.ReasonCode.PATH_UNPROVABLE, "existing repository directory", "missing root")
+    if pc is None:
+        for path in reversed((base, *base.parents)):
+            _operation_no_reparse(path)
+        if not base.is_dir():
+            _operation_fail(codec.ReasonCode.PATH_UNPROVABLE, "existing repository directory", "missing root")
+        result = base
+        for part in parts:
+            result = result / part
+            _operation_no_reparse(result)
+        if not result.resolve().is_relative_to(base.resolve()):
+            _operation_fail(codec.ReasonCode.UNSAFE_PATH, "contained operation path", reference)
+        return result
+
+    op_base = pc.setdefault('op_base', {})
+    base_resolved = op_base.get(base)
+    if base_resolved is None:
+        for path in reversed((base, *base.parents)):
+            _operation_no_reparse(path)
+        if not base.is_dir():
+            _operation_fail(codec.ReasonCode.PATH_UNPROVABLE, "existing repository directory", "missing root")
+        base_resolved = base.resolve()
+        op_base[base] = base_resolved
+
+    seg_nr = pc.setdefault('op_seg_nr', {})
     result = base
-    for part in reference.split("/"):
+    for part in parts:
         result = result / part
-        _operation_no_reparse(result)
-    if not result.resolve().is_relative_to(base.resolve()):
+        if seg_nr.get(result, _SENTINEL) is _SENTINEL:
+            seg_nr[result] = _operation_no_reparse(result)
+
+    parent_dir = result.parent
+    parent_rel = pc.setdefault('op_parent_rel', {})
+    pkey = (parent_dir, base_resolved)
+    parent_ok = True if parent_dir == base else parent_rel.get(pkey)
+    if parent_ok is None:
+        parent_ok = parent_dir.resolve().is_relative_to(base_resolved)
+        parent_rel[pkey] = parent_ok
+    if not parent_ok:
         _operation_fail(codec.ReasonCode.UNSAFE_PATH, "contained operation path", reference)
-    if pc is not None and type(reference) is str:
+
+    leaf_stem = parts[-1].split(".")[0].casefold()
+    if leaf_stem in _WIN_DEVICE_STEMS or parts[-1].endswith((" ", ".")):
+        if not result.resolve().is_relative_to(base_resolved):
+            _operation_fail(codec.ReasonCode.UNSAFE_PATH, "contained operation path", reference)
+
+    if type(reference) is str:
         pc.setdefault('op_path', {})[(base, reference)] = result
     return result
 
@@ -437,9 +485,95 @@ def _operation_validate(root, value):
     return value
 
 
-def _recheck_operation_paths(root, value):
+_OP_PATH_SUMMARY_BY_DIGEST = {}
+
+
+def _extract_operation_path_summary(value: dict) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    frozen = value["frozen"]
+    request = frozen["request"]
+    ref_list: list[str] = [r["path"] for r in frozen["authority_refs"]]
+    if request['schema_version'] == COMPENSATION_REQUEST:
+        ref_list.append(request['selection']['plan_ref']['path'])
+        if request['selection']['binding_ref'] is not None:
+            ref_list.append(request['selection']['binding_ref']['path'])
+        if 'host_review_ref' in request:
+            ref_list.append(request['host_review_ref']['path'])
+    elif request['schema_version'] == TASK_COMPILATION_REQUEST:
+        ref_list.append(request['audit_ref']['path'])
+        ref_list.append(request['preview_ref']['path'])
+        for optional_key in ('protection_ref', 'manifest_ref', 'change_intents_ref'):
+            if request.get(optional_key) is not None:
+                ref_list.append(request[optional_key]['path'])
+    elif request['schema_version'] == CHAPTER4_BINDING_REQUEST:
+        for entry in frozen['refinement']['public_sync_entries']:
+            ref_list.append(entry['path'])
+    elif request['schema_version'] == STAGE5_OBLIGATIONS_REQUEST:
+        for entry in frozen['binding_meta']['public_sync_entries']:
+            ref_list.append(entry['path'])
+    elif request['schema_version'] == POLICY_SWITCH_REQUEST:
+        prereq_ev = request['prerequisites'].get('reward_dual_path_evidence_path')
+        if prereq_ev is not None:
+            ref_list.append(prereq_ev)
+        reh_ref = request['prerequisites'].get('rehearsal_receipt_ref')
+        if reh_ref is not None:
+            ref_list.append(reh_ref)
+    elif request['schema_version'] == A_REVOCATION_REQUEST:
+        prior_ref = request['gate_binding'].get('prior_eligibility_ref')
+        if prior_ref is not None:
+            ref_list.append(prior_ref)
+        comp = request.get('compensates')
+        if type(comp) is dict and type(comp.get('operation_id')) is str and comp['operation_id']:
+            ref_list.append('docs/planning/b-route/commits/' + comp['operation_id'] + '.json')
+    else:
+        material = request['material']
+        for ref_obj in [
+            request['review_ref'],
+            *([request['host_review_ref']] if 'host_review_ref' in request else []),
+            material['handoff_ref'],
+            material['protection_ref'],
+            *material['authority_refs'],
+            *material['lineage_refs'],
+        ]:
+            ref_list.append(ref_obj['path'])
+    target_list = [t['path'] for t in frozen['targets']]
+    return tuple(dict.fromkeys(ref_list)), tuple(target_list)
+
+
+def _recheck_operation_paths(root, value, *, _path_summary=None):
     import stat
     import _b_route_codec as codec
+    import _b_route_commit as commit
+    pc = commit._PASS_CACHE.get()
+    base = Path(root).absolute()
+    recheck_key = (base, value.get("frozen_digest"))
+    if pc is not None and recheck_key[1] is not None:
+        rechecked = pc.setdefault('op_rechecked_digests', set())
+        if recheck_key in rechecked:
+            return
+    if pc is not None and _path_summary is not None:
+        ref_paths, target_paths = _path_summary
+        checked_refs = pc.setdefault('op_checked_ref_strs', set())
+        for ref_str in ref_paths:
+            rkey = (base, ref_str)
+            if rkey not in checked_refs:
+                _operation_path(root, ref_str)
+                checked_refs.add(rkey)
+        seg_nr = pc.get('op_seg_nr')
+        checked_targets = pc.setdefault('op_checked_target_strs', set())
+        for t_str in target_paths:
+            tkey = (base, t_str)
+            if tkey in checked_targets:
+                continue
+            path = _operation_path(root, t_str)
+            info = seg_nr.get(path, _SENTINEL) if seg_nr is not None else _SENTINEL
+            if info is _SENTINEL:
+                info = _operation_no_reparse(path)
+            if info is not None and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1):
+                _operation_fail(codec.ReasonCode.UNSAFE_PATH, "plain unaliased formal target", t_str)
+            checked_targets.add(tkey)
+        if recheck_key[1] is not None:
+            pc.setdefault('op_rechecked_digests', set()).add(recheck_key)
+        return
     frozen = value["frozen"]
     request = frozen["request"]
     _operation_references(root, frozen["authority_refs"])
@@ -457,44 +591,49 @@ def _recheck_operation_paths(root, value):
     elif request['schema_version'] == CHAPTER4_BINDING_REQUEST:
         references = []
         for entry in frozen['refinement']['public_sync_entries']:
-            _operation_no_reparse(_operation_path(root, entry['path']))
+            _operation_path(root, entry['path'])
     elif request['schema_version'] == STAGE5_OBLIGATIONS_REQUEST:
         references = []
         for entry in frozen['binding_meta']['public_sync_entries']:
-            _operation_no_reparse(_operation_path(root, entry['path']))
+            _operation_path(root, entry['path'])
     elif request['schema_version'] == POLICY_SWITCH_REQUEST:
         references = []
         prereq_ev = request['prerequisites'].get('reward_dual_path_evidence_path')
         if prereq_ev is not None:
-            _operation_no_reparse(_operation_path(root, prereq_ev))
+            _operation_path(root, prereq_ev)
         reh_ref = request['prerequisites'].get('rehearsal_receipt_ref')
         if reh_ref is not None:
-            _operation_no_reparse(_operation_path(root, reh_ref))
+            _operation_path(root, reh_ref)
     elif request['schema_version'] == A_REVOCATION_REQUEST:
         references = []
         prior_ref = request['gate_binding'].get('prior_eligibility_ref')
         if prior_ref is not None:
-            _operation_no_reparse(_operation_path(root, prior_ref))
+            _operation_path(root, prior_ref)
         comp = request.get('compensates')
         if type(comp) is dict and type(comp.get('operation_id')) is str and comp['operation_id']:
-            _operation_no_reparse(_operation_path(root, 'docs/planning/b-route/commits/' + comp['operation_id'] + '.json'))
+            _operation_path(root, 'docs/planning/b-route/commits/' + comp['operation_id'] + '.json')
     else:
         material = request['material']
         references = [request['review_ref'], *([request['host_review_ref']] if 'host_review_ref' in request else []),
                       material['handoff_ref'], material['protection_ref'],
                       *material['authority_refs'], *material['lineage_refs']]
     for reference in references:
-        _operation_no_reparse(_operation_path(root, reference["path"]))
+        _operation_path(root, reference["path"])
+    seg_nr = pc.get('op_seg_nr') if pc is not None else None
     targets = set()
     for target in frozen["targets"]:
         path = _operation_path(root, target["path"])
-        info = _operation_no_reparse(path)
+        info = seg_nr.get(path, _SENTINEL) if seg_nr is not None else _SENTINEL
+        if info is _SENTINEL:
+            info = _operation_no_reparse(path)
         if info is not None and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1):
             _operation_fail(codec.ReasonCode.UNSAFE_PATH, "plain unaliased formal target", target["path"])
         key = os.path.normcase(str(path))
         if key in targets:
             _operation_fail(codec.ReasonCode.CONFLICT, "unique target paths", "duplicate target")
         targets.add(key)
+    if pc is not None and recheck_key[1] is not None:
+        pc.setdefault('op_rechecked_digests', set()).add(recheck_key)
 
 
 def _operation_index_row(value):
@@ -545,14 +684,28 @@ def operation_inventory(root, *, _skip_local_commit=False):
                     _operation_fail(codec.ReasonCode.UNSAFE_PATH, "single plain operation file", "nonregular or aliased file")
                 op_raw = codec.read_reference_bytes(root, op_file.relative_to(root).as_posix())
                 op_dg = codec.raw_digest(op_raw)
-                if op_dg in _VALIDATED_OP_BY_DIGEST:
-                    value = copy.deepcopy(_VALIDATED_OP_BY_DIGEST[op_dg])
-                    _recheck_operation_paths(root, value)
+                with _JOURNAL_CACHE_LOCK:
+                    cached_op = _VALIDATED_OP_BY_DIGEST.get(op_dg)
+                    psummary = _OP_PATH_SUMMARY_BY_DIGEST.get(op_dg)
+                if cached_op is not None:
+                    # Shallow sharing only for the private read-only graph owner;
+                    # every public result is an independent deep copy.
+                    value = dict(cached_op) if _skip_local_commit else copy.deepcopy(cached_op)
+                    if psummary is None:
+                        psummary = _extract_operation_path_summary(cached_op)
+                        with _JOURNAL_CACHE_LOCK:
+                            _OP_PATH_SUMMARY_BY_DIGEST[op_dg] = psummary
+                    _recheck_operation_paths(root, cached_op, _path_summary=psummary)
                 else:
                     value = _operation_validate(root, codec.strict_json_loads(op_raw))
-                    if len(_VALIDATED_OP_BY_DIGEST) >= 128:
-                        _VALIDATED_OP_BY_DIGEST.clear()
-                    _VALIDATED_OP_BY_DIGEST[op_dg] = copy.deepcopy(value)
+                    stored_op = copy.deepcopy(value)
+                    stored_summary = _extract_operation_path_summary(value)
+                    with _JOURNAL_CACHE_LOCK:
+                        if len(_VALIDATED_OP_BY_DIGEST) >= 128:
+                            _VALIDATED_OP_BY_DIGEST.clear()
+                            _OP_PATH_SUMMARY_BY_DIGEST.clear()
+                        _VALIDATED_OP_BY_DIGEST[op_dg] = stored_op
+                        _OP_PATH_SUMMARY_BY_DIGEST[op_dg] = stored_summary
                 if value['schema_version'] not in (CHAPTER4_BINDING_SCHEMA, STAGE5_OBLIGATIONS_SCHEMA) and not names <= allowed_base:
                     _operation_fail(codec.ReasonCode.IDENTITY_UNPROVABLE, "complete single operation file", child.name,
                         resume_ref=child.relative_to(root).as_posix())
@@ -772,17 +925,24 @@ def active_operation_inventory(root):
 
     The original exact operation/index pair stays unchanged. Absence of a
     marker, a receipt or a catalog alone never completes an operation.
+    Public callers always receive independent deep copies.
     """
-    graph = operation_state_graph(root)
-    return [value for value in graph['operations'] if value['operation_id'] not in graph['terminals']
-            and value['operation_id'] not in graph['resolved_by']]
+    graph = _operation_state_graph_shared(root)
+    return copy.deepcopy([value for value in graph['operations'] if value['operation_id'] not in graph['terminals']
+            and value['operation_id'] not in graph['resolved_by']])
 
 
 def operation_state_graph(root):
+    """Public graph view: an independent deep copy never sharing cached objects."""
+    return copy.deepcopy(_operation_state_graph_shared(root))
+
+
+def _operation_state_graph_shared(root):
     """Derive resolution from one immutable inventory and actual terminal proofs.
 
     Never mutate an old operation, index row, marker, budget or native journal.
     Terminal proof does not call active inventory, so cycles cannot recurse.
+    Internal only: the result may share read-only cached objects.
     """
     import stat
     import _b_route_codec as codec
@@ -806,7 +966,7 @@ def operation_state_graph(root):
             if row['schema_version'] in (CHAPTER4_BINDING_SCHEMA, STAGE5_OBLIGATIONS_SCHEMA):
                 names.update((op_home + '/public-sync-journal.json', op_home + '/public-sync.pending.json'))
         local_bytes = {name: _safe_local_bytes(name) for name in names}
-        intents = {row['operation_id']: commit.validate_local(root, row) for row in operations}
+        intents = {row['operation_id']: commit.validate_local(root, row, _readonly=True) for row in operations}
         graph = {'operations': operations, 'intents': intents, 'terminals': set(), 'resolved_by': {},
                  'local_bytes': local_bytes, 'catalog_raw': local_bytes['docs/planning/b-route/catalog.v1.json']}
         claims = {}
@@ -833,11 +993,8 @@ def operation_state_graph(root):
             if successor in graph['terminals']:
                 compensation.prove_resolution(root, by_id[successor], by_id[previous], graph)
                 graph['resolved_by'][previous] = successor
-    bypass_token = commit._PASS_CACHE.set(None)
-    try:
+    with commit.pass_cache_scope(fresh=True):
         for name, expected in local_bytes.items():
             if _safe_local_bytes(name) != expected:
                 _operation_fail(codec.ReasonCode.INPUT_STALE, 'same complete local operation/intent/publication graph', name)
-    finally:
-        commit._PASS_CACHE.reset(bypass_token)
     return graph

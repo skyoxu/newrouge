@@ -198,6 +198,7 @@ B_ROUTE_RUNTIME_DETERMINISTIC_TESTS = (
     "scripts.python.tests.test_b_route_a_exit_gate",
     "scripts.python.tests.test_b_route_a_revocation",
     "scripts.python.tests.test_b_route_migration_closeout",
+    "scripts.python.tests.test_b_route_performance_optimizations",
     "scripts.python.tests.test_topology_frontend",
     "scripts.python.tests.test_milestone_incremental_workflow",
     "scripts.python.tests.test_milestone_authority_regression",

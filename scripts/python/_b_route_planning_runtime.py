@@ -2286,15 +2286,22 @@ def cli_stage(args, *, planner):
     prepared_ref = getattr(args, "prepared_ref", None)
     max_new_dispatches = getattr(args, "max_new_dispatches", None)
     pause_after_sec = getattr(args, "pause_after_sec", None)
+    max_workers = getattr(args, "max_workers", None)
+    if max_workers is not None and (type(max_workers) is not int or max_workers < 1 or max_workers > 8):
+        raise ValueError("invalid_max_workers")
     if stage == "legacy":
         if max_new_dispatches is not None or pause_after_sec is not None:
             raise ValueError("b_route_runtime_requires_explicit_3b")
+        if max_workers is not None and args.command != "generate":
+            raise ValueError("b_route_runtime_max_workers_requires_generate")
         if args.command == "verify-selection" or profile or (prepared_ref and args.command not in {"validate", "validate-candidate"}):
             raise ValueError("b_route_runtime_requires_explicit_3b")
         return None
     if max_new_dispatches is not None or pause_after_sec is not None:
         if args.command != "generate":
             raise ValueError("b_route_runtime_slice_limit_requires_generate")
+    if max_workers is not None and args.command != "generate":
+        raise ValueError("b_route_runtime_max_workers_requires_generate")
     if args.command == "prepare":
         if profile:
             raise ValueError("3b prepare owns planning-contract; runtime profile starts at generate")
@@ -2311,7 +2318,8 @@ def cli_stage(args, *, planner):
         prepared_ref=prepared_ref, profile=profile, runner=getattr(args, "runner", None),
         timeout_sec=getattr(args, "timeout_sec", 1800),
         max_new_dispatches=max_new_dispatches,
-        pause_after_sec=pause_after_sec)
+        pause_after_sec=pause_after_sec,
+        max_workers=max_workers)
 
 
 def operate(
@@ -2326,9 +2334,10 @@ def operate(
     timeout_sec=1800,
     max_new_dispatches=None,
     pause_after_sec=None,
+    max_workers=None,
 ):
     from _mvg_capability_checkpoint import coordinator_lock, recover_commit_outcome
-    from _mvg_capability_selection import generate_selected_capabilities, verified_prefix
+    from _mvg_capability_selection import generate_selected_capabilities, resolve_3b_max_workers, verified_prefix
     from _planning_skill_common import inspect_isolated_runner
     from _mvg_capability_worker import runner_invoke
     root = planning.root_path(root)
@@ -2336,6 +2345,9 @@ def operate(
         raise ValueError("b_route_runtime_command_or_profile_invalid")
     if command != "generate" and (max_new_dispatches is not None or pause_after_sec is not None):
         raise ValueError("b_route_runtime_slice_limit_requires_generate")
+    if command != "generate" and max_workers is not None:
+        raise ValueError("b_route_runtime_max_workers_requires_generate")
+    effective_max_workers = resolve_3b_max_workers(max_workers) if command == "generate" else 1
     if max_new_dispatches is not None and (type(max_new_dispatches) is not int or max_new_dispatches < 0):
         raise ValueError("b_route_runtime_max_new_dispatches_invalid")
     if pause_after_sec is not None and (type(pause_after_sec) is not int or pause_after_sec < 0):
@@ -2412,9 +2424,12 @@ def operate(
                                 raise ValueError("b_route_coordinator_mailbox_kind_invalid")
                             return outcome(kwargs["reservation_id"], kwargs["outcome"])
                     return runner_invoke(root, run_dir, state, workspace, config, HostMailbox())
+            # Never mutate the global os.environ: the explicit value flows to the selection
+            # owner, which pins NEWROGUE_3B_MAX_WORKERS="1" in concurrent candidate children.
             result = generate_selected_capabilities(root, run_dir, state, backend="isolated-runner",
                 invoke_factory=None, selector_factory=active_selector_factory, worker_config=config,
-                max_new_dispatches=max_new_dispatches, pause_after_sec=pause_after_sec)
+                max_new_dispatches=max_new_dispatches, pause_after_sec=pause_after_sec,
+                max_workers=max_workers if max_workers is None else effective_max_workers)
             return {**result, "input_stage": "3b", "formal_adoption": False, "runtime_verified": False}
         if command == "status" and state.get("selection_status") != "selected":
             return {"run_id": run_id, "phase": state["phase"], "selection_status": state["selection_status"],

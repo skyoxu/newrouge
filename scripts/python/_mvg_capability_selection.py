@@ -1,9 +1,12 @@
 """Coordinate three admitted increments against one immutable selected prefix."""
 from __future__ import annotations
 
+import concurrent.futures
 from copy import deepcopy
+import os
 import random
 import shutil
+import threading
 import time
 from pathlib import Path
 
@@ -13,6 +16,23 @@ import _mvg_capability_checkpoint as selected_checkpoint
 from _mvg_capability_append import RunBudgetExhausted, SlicePauseRequested
 
 STRATEGY = "capability-local-selection.v1"
+
+
+def resolve_3b_max_workers(explicit: int | None = None) -> int:
+    """Resolve bounded worker concurrency (1..8), defaulting to 1 when unset."""
+    if explicit is not None:
+        if type(explicit) is not int or explicit < 1 or explicit > 8:
+            raise ValueError("invalid_max_workers")
+        return explicit
+    raw = os.environ.get("NEWROGUE_3B_MAX_WORKERS", "").strip()
+    if not raw:
+        return 1
+    if not (raw.isascii() and raw.isdigit()):
+        raise ValueError("invalid_max_workers")
+    value = int(raw)
+    if value < 1 or value > 8:
+        raise ValueError("invalid_max_workers")
+    return value
 
 
 def _selector_recovery_active(state):
@@ -554,6 +574,7 @@ def generate_selected_capabilities(
     worker_config=None,
     max_new_dispatches=None,
     pause_after_sec=None,
+    max_workers=None,
 ):
     disk = load_json(run_dir / "run.json", None)
     if isinstance(disk, dict) and disk != state:
@@ -568,7 +589,11 @@ def generate_selected_capabilities(
         worker_config=worker_config,
         max_new_dispatches=max_new_dispatches,
         pause_after_sec=pause_after_sec,
+        max_workers=max_workers,
     )
+
+
+select_capabilities = generate_selected_capabilities
 
 
 def _generate_selected_capabilities(
@@ -582,9 +607,11 @@ def _generate_selected_capabilities(
     worker_config=None,
     max_new_dispatches=None,
     pause_after_sec=None,
+    max_workers=None,
 ):
     import plan_mvg as pm
     from _b_route_planning_runtime import enabled as is_3b
+    effective_workers = resolve_3b_max_workers(max_workers)
     if is_3b(state) and state.get("selection_status") == "selected":
         verified = verified_prefix(root, run_dir, state, recover_counters=False)
         verify_published_chain(root, run_dir, state, verified=verified)
@@ -607,108 +634,118 @@ def _generate_selected_capabilities(
     initial_active = state.get("active_elapsed_seconds", 0)
     candidate_deadlines = {}
     slice_dispatches = [0]
+    coord_lock = threading.RLock()
 
     def slice_exhausted():
-        if not is_3b(state):
+        with coord_lock:
+            if not is_3b(state):
+                return False
+            if max_new_dispatches is not None and slice_dispatches[0] >= max_new_dispatches:
+                return True
+            if pause_after_sec is not None and (_monotonic() - started) >= pause_after_sec:
+                return True
             return False
-        if max_new_dispatches is not None and slice_dispatches[0] >= max_new_dispatches:
-            return True
-        if pause_after_sec is not None and (_monotonic() - started) >= pause_after_sec:
-            return True
-        return False
 
     def persist():
-        if is_3b(state):
-            state["active_elapsed_seconds"] = initial_active + _monotonic() - started
-        if state.get("recovery"):
-            assert_epoch(root, state)
-        atomic_json(run_dir / "run.json", state)
-        try:
-            execution = load_json(run_dir / "model-execution.json", {})
-        except (OSError, ValueError, UnicodeError) as exc:
-            execution = {"previous_receipt_error": pm._compact_exception_message(exc)}
-        if not isinstance(execution, dict):
-            execution = {"previous_receipt_error": "model-execution.json was not an object"}
-        execution.update({
-            "schema_version": "newrouge.mvg-planning-model-execution.v1", "backend": backend,
-            "strategy": STRATEGY, "capability_selection": ledger,
-            "candidate_attempts": state.get("candidate_attempts", {}),
-            "selection_status": state.get("selection_status", "pending"),
-            "selection_error": state.get("selection_block_reason"),
-            "total_invocations": ledger["total_invocations"],
-            "lineage_invocations": ledger["lineage_invocations"]})
-        execution["dispatch_receipts"] = [load_json(run_dir / "dispatch-receipts" /
-            f"dispatch-{row['number']}.json", row) for row in ledger.get("calls", [])]
-        atomic_json(run_dir / "model-execution.json", execution)
+        with coord_lock:
+            if is_3b(state):
+                state["active_elapsed_seconds"] = initial_active + _monotonic() - started
+            if state.get("recovery"):
+                assert_epoch(root, state)
+            atomic_json(run_dir / "run.json", state)
+            try:
+                execution = load_json(run_dir / "model-execution.json", {})
+            except (OSError, ValueError, UnicodeError) as exc:
+                execution = {"previous_receipt_error": pm._compact_exception_message(exc)}
+            if not isinstance(execution, dict):
+                execution = {"previous_receipt_error": "model-execution.json was not an object"}
+            execution.update({
+                "schema_version": "newrouge.mvg-planning-model-execution.v1", "backend": backend,
+                "strategy": STRATEGY, "capability_selection": ledger,
+                "candidate_attempts": state.get("candidate_attempts", {}),
+                "selection_status": state.get("selection_status", "pending"),
+                "selection_error": state.get("selection_block_reason"),
+                "total_invocations": ledger["total_invocations"],
+                "lineage_invocations": ledger["lineage_invocations"]})
+            execution["dispatch_receipts"] = [load_json(run_dir / "dispatch-receipts" /
+                f"dispatch-{row['number']}.json", row) for row in ledger.get("calls", [])]
+            atomic_json(run_dir / "model-execution.json", execution)
 
     def reserve(phase, label=None, request_identity=None, publish=None):
-        if _selector_recovery_active(state) and (phase != "selection" or label is not None):
-            raise ValueError("b_route_selector_recovery_no_candidate_dispatch")
-        request = deepcopy(request_identity)
-        if is_3b(state):
-            if not isinstance(request, dict):
-                raise ValueError("b_route_dispatch_request_identity_required")
-            request["timeout_sec"] = funded_timeout(state, label, request, deadline_remaining=
-                candidate_deadlines[label] - _monotonic() if label in candidate_deadlines else None)
-            if phase == "selection":
-                request["selection_input_sha256"] = ledger["current"]["input_sha256"]
-            request["request_sha256"] = canonical_sha({k: v for k, v in request.items() if k != "request_sha256"})
-        limit = state.get("mvg.run_invocation_limit", 192)
-        campaign_preflight(state, ledger["total_invocations"])
-        if type(limit) is not int or limit <= 0:
-            raise ValueError("mvg_run_invocation_limit_invalid")
-        if ledger["total_invocations"] >= limit:
-            raise RunBudgetExhausted("run_blocked_budget_exhausted")
-        if label is not None and ledger["lineage_invocations"][label] >= 64:
-            from _mvg_capability_append import AppendBudgetExhausted
-            raise AppendBudgetExhausted("capability_append_invocation_budget_exhausted")
-        next_number = ledger["total_invocations"] + 1
-        receipt = {"number": next_number, "phase": phase, "candidate": label,
-            "capability_id": ledger["current"]["capability_id"], "run_id": state["run_id"],
-            "lineage": f"{label}-r{generation(state)}" if label else None,
-            "generation": generation(state),
-            "execution": (ledger.get("current") or {}).get("execution", 1),
-            "reservation_id": state["run_id"] + ":dispatch:" + str(next_number),
-            "reserved_at_utc": pm.now(), "status": "reserved"}
-        if request_identity is not None:
-            receipt["request_identity"] = request
-        if _selector_recovery_active(state):
-            from _b_route_selector_recovery import authorize_selector_reservation
-            authorize_selector_reservation(root, state, phase=phase, candidate=label,
-                request_identity=request, reservation=receipt)
-        ledger["total_invocations"] = next_number
-        slice_dispatches[0] += 1
-        if label is not None:
-            ledger["lineage_invocations"][label] += 1
-        ledger.setdefault("calls", []).append(receipt)
-        if publish is not None:
-            publish(receipt)
-        persist()
-        if label is not None:
-            charged = [row for row in ledger["calls"] if row.get("candidate") == label
-                       and row.get("generation", 1) == generation(state)]
-            atomic_json(candidate_root(run_dir, label, generation(state)) / "lineage-execution.json", {
-                "candidate": label, "lineage": f"{label}-r{generation(state)}",
-                "model_invocation_count": len(charged),
-                "reservation_ids": [row.get("reservation_id") for row in charged]})
-        return deepcopy(receipt)
+        with coord_lock:
+            if _selector_recovery_active(state) and (phase != "selection" or label is not None):
+                raise ValueError("b_route_selector_recovery_no_candidate_dispatch")
+            # Atomic slice-limit re-check under coord_lock: concurrent candidates can never
+            # obtain a reservation (or increment slice_dispatches) past max_new_dispatches.
+            if slice_exhausted():
+                raise SlicePauseRequested("b_route_slice_pause_requested")
+            request = deepcopy(request_identity)
+            if is_3b(state):
+                if not isinstance(request, dict):
+                    raise ValueError("b_route_dispatch_request_identity_required")
+                request["timeout_sec"] = funded_timeout(state, label, request, deadline_remaining=
+                    candidate_deadlines[label] - _monotonic() if label in candidate_deadlines else None)
+                if phase == "selection":
+                    request["selection_input_sha256"] = ledger["current"]["input_sha256"]
+                request["request_sha256"] = canonical_sha({k: v for k, v in request.items() if k != "request_sha256"})
+            limit = state.get("mvg.run_invocation_limit", 192)
+            campaign_preflight(state, ledger["total_invocations"])
+            if type(limit) is not int or limit <= 0:
+                raise ValueError("mvg_run_invocation_limit_invalid")
+            if ledger["total_invocations"] >= limit:
+                raise RunBudgetExhausted("run_blocked_budget_exhausted")
+            if label is not None and ledger["lineage_invocations"][label] >= 64:
+                from _mvg_capability_append import AppendBudgetExhausted
+                raise AppendBudgetExhausted("capability_append_invocation_budget_exhausted")
+            next_number = ledger["total_invocations"] + 1
+            receipt = {"number": next_number, "phase": phase, "candidate": label,
+                "capability_id": ledger["current"]["capability_id"], "run_id": state["run_id"],
+                "lineage": f"{label}-r{generation(state)}" if label else None,
+                "generation": generation(state),
+                "execution": (ledger.get("current") or {}).get("execution", 1),
+                "reservation_id": state["run_id"] + ":dispatch:" + str(next_number),
+                "reserved_at_utc": pm.now(), "status": "reserved"}
+            if request_identity is not None:
+                receipt["request_identity"] = request
+            if _selector_recovery_active(state):
+                from _b_route_selector_recovery import authorize_selector_reservation
+                authorize_selector_reservation(root, state, phase=phase, candidate=label,
+                    request_identity=request, reservation=receipt)
+            ledger["total_invocations"] = next_number
+            slice_dispatches[0] += 1
+            if label is not None:
+                ledger["lineage_invocations"][label] += 1
+            ledger.setdefault("calls", []).append(receipt)
+            if publish is not None:
+                publish(receipt)
+            persist()
+            if label is not None:
+                charged = [row for row in ledger["calls"] if row.get("candidate") == label
+                           and row.get("generation", 1) == generation(state)]
+                atomic_json(candidate_root(run_dir, label, generation(state)) / "lineage-execution.json", {
+                    "candidate": label, "lineage": f"{label}-r{generation(state)}",
+                    "model_invocation_count": len(charged),
+                    "reservation_ids": [row.get("reservation_id") for row in charged]})
+            return deepcopy(receipt)
 
     def reserve_replacement(label, *, context, issue):
-        from _b_route_planning_runtime import replacement_reservation
-        value = replacement_reservation(state, label, context, issue)
-        persist()
-        return value
+        with coord_lock:
+            from _b_route_planning_runtime import replacement_reservation
+            value = replacement_reservation(state, label, context, issue)
+            persist()
+            return value
 
     def publish_outcome(reservation_id, outcome):
-        matches = [row for row in ledger.get("calls", []) if row["reservation_id"] == reservation_id]
-        if len(matches) != 1 or matches[0].get("outcome") is not None:
-            raise ValueError("worker_outcome_reservation_changed")
-        row = matches[0]
-        row["outcome"] = deepcopy(outcome)
-        persist()
-        atomic_json(run_dir / "dispatch-receipts" / f"dispatch-{row['number']}.json",
-            {**{key: value for key, value in row.items() if key != "outcome"}, **outcome})
-        return True
+        with coord_lock:
+            matches = [row for row in ledger.get("calls", []) if row["reservation_id"] == reservation_id]
+            if len(matches) != 1 or matches[0].get("outcome") is not None:
+                raise ValueError("worker_outcome_reservation_changed")
+            row = matches[0]
+            row["outcome"] = deepcopy(outcome)
+            persist()
+            atomic_json(run_dir / "dispatch-receipts" / f"dispatch-{row['number']}.json",
+                {**{key: value for key, value in row.items() if key != "outcome"}, **outcome})
+            return True
 
     try:
         # A new execution restores only selected commit points. Keep all old
@@ -779,72 +816,379 @@ def _generate_selected_capabilities(
                 if (existing / "analysis-input").exists():
                     pm._validate_input_freshness(root, existing, state)
             results = []
-            for label in candidate_labels(state):
-                admission = current["admissions"].get(label)
-                if admission is None or admission.get("retryable") is True:
-                    if slice_exhausted():
-                        state.update(phase="paused-between-slices", selection_status="pending")
-                        state.pop("selection_block_reason", None)
+            if effective_workers == 1:
+                for label in candidate_labels(state):
+                    admission = current["admissions"].get(label)
+                    if admission is None or admission.get("retryable") is True:
+                        if slice_exhausted():
+                            state.update(phase="paused-between-slices", selection_status="pending")
+                            state.pop("selection_block_reason", None)
+                            persist()
+                            return {
+                                "run_id": state["run_id"],
+                                "status": "paused",
+                                "phase": "paused-between-slices",
+                                "selection_status": "pending",
+                                "paused_at": "before_candidate",
+                                "candidate": label,
+                                "capability_id": scope["capability_id"],
+                                "scope_index": index,
+                                "total_invocations": ledger["total_invocations"],
+                                "new_dispatches": slice_dispatches[0],
+                            }
+                        budget_root = candidate_root(run_dir, label, generation(state))
+                        workspace = scope_workspace(run_dir, label, index, generation(state), current.get("execution", 1))
+                        def checkpoint(progress, label=label):
+                            state["candidate_attempts"][label] = {"status": progress["status"],
+                                "attempt_count": progress["total_invocations"], "capability_append": {
+                                    key: deepcopy(progress.get(key)) for key in ("order", "completed", "status", "total_invocations", "errors")}}
+                            persist()
+                        try:
+                            workspace.mkdir(parents=True, exist_ok=True)
+                            prepared = workspace / "analysis-input"
+                            if not prepared.exists():
+                                shutil.copytree(run_dir / "analysis-input", prepared)
+                            pm._validate_input_freshness(root, workspace, state)
+                            def cost_budget(phase, *, known_evidence_calls=0, label=label):
+                                # Shared reservations span scopes and recovery; a local
+                                # scope ledger must never grant a fresh lineage budget.
+                                remaining_candidates = sum(1 for other in candidate_labels(state)
+                                    if other != label and (current["admissions"].get(other) is None
+                                        or current["admissions"][other].get("retryable") is True))
+                                future_scopes = len(scopes) - index - 1
+                                return scope_cost_budget(phase,
+                                    remaining_run=state.get("mvg.run_invocation_limit", 192) - ledger["total_invocations"],
+                                    remaining_lineage=pm.MVG_CANDIDATE_INVOCATION_LIMIT - ledger["lineage_invocations"][label],
+                                    remaining_candidates=remaining_candidates, known_evidence_calls=known_evidence_calls,
+                                    future_scopes=future_scopes)
+                            def inline():
+                                service_state = state
+                                if is_3b(state):
+                                    service_state = deepcopy(state)
+                                    service_state.update(runtime_slot=label, runtime_execution=current.get("execution", 1))
+                                from _b_route_3b_segmented_runtime import is_segmented_state, slice_pause_guard
+                                if is_segmented_state(service_state):
+                                    with slice_pause_guard(slice_exhausted):
+                                        return generate_append(root, service_state, workspace,
+                                            invoke_factory=lambda target: invoke_factory(budget_root, target, label),
+                                            before_call=lambda phase, request_identity=None: reserve(phase, label, request_identity),
+                                            checkpoint=checkpoint, scope_index=index, accepted_seed=accepted,
+                                            selected_records=prefix, cost_budget=cost_budget,
+                                            replacement=(lambda **kwargs: reserve_replacement(label, **kwargs)) if is_3b(state) else None)
+                                return generate_append(root, service_state, workspace,
+                                    invoke_factory=lambda target: invoke_factory(budget_root, target, label),
+                                    before_call=lambda phase, request_identity=None: reserve(phase, label, request_identity),
+                                    checkpoint=checkpoint, scope_index=index, accepted_seed=accepted,
+                                    selected_records=prefix, cost_budget=cost_budget,
+                                    replacement=(lambda **kwargs: reserve_replacement(label, **kwargs)) if is_3b(state) else None)
+                            if worker_config is None:
+                                result = inline()
+                            else:
+                                from _mvg_capability_worker import run_candidate
+                                private_state = deepcopy(state)
+                                private_state["capability_selection"]["current"] = None
+                                if is_3b(state):
+                                    private_state["runtime_slot"] = label
+                                    private_state["runtime_execution"] = current.get("execution", 1)
+                                private_state.pop("candidate_admissions", None)
+                                private_state.pop("candidate_attempts", None)
+                                deadline_options = {}
+                                if is_3b(state):
+                                    remaining = remaining_time(state, label)
+                                    if remaining is not None:
+                                        if int(remaining) < 1:
+                                            raise RunBudgetExhausted("b_route_active_time_cannot_fund_worker")
+                                        candidate_deadlines[label] = _monotonic() + remaining
+                                        deadline_options["timeout_sec"] = remaining
+                                lifecycle_name = "lifecycle"
+                                recovery = state.get("b_route_review_recovery")
+                                if recovery and label == "candidate-1" and index == 0:
+                                    lifecycle_name = "lifecycle-review-recovery-" + str(state.get("b_route_review_worker_attempt", 1))
+                                if state.get("b_route_synthesis_recovery") and label == "candidate-2" and index == 0:
+                                    lifecycle_name = "lifecycle-synthesis-recovery-1"
+                                if state.get("b_route_partial_generation_recovery") and label == "candidate-2" and index == 0:
+                                    lifecycle_name = "lifecycle-input-budget-recovery-1"
+                                if state.get("b_route_input_path_recovery") and label == "candidate-2" and index == 0:
+                                    lifecycle_name = "lifecycle-p1"
+                                if state.get("b_route_mvg_synthesis_recovery") and label == "candidate-2" and index == 0:
+                                    from _b_route_mvg_synthesis_recovery import NAMESPACE
+                                    lifecycle_name = "lifecycle-" + NAMESPACE
+                                if lifecycle_name == "lifecycle" and (workspace / lifecycle_name).exists():
+                                    local_ledger_path = workspace / "capability-append/append-ledger.json"
+                                    local_ledger = load_json(local_ledger_path, {}) if local_ledger_path.is_file() else {}
+                                    clean_pause = (
+                                        state.get("phase") == "paused-between-slices"
+                                        or local_ledger.get("status") == "paused"
+                                        or (isinstance(admission, dict) and admission.get("status") == "paused")
+                                    )
+                                    if clean_pause:
+                                        slice_idx = 2
+                                        while (workspace / f"{lifecycle_name}-s{slice_idx}").exists():
+                                            slice_idx += 1
+                                        lifecycle_name = f"{lifecycle_name}-s{slice_idx}"
+                                result = run_candidate(workspace / lifecycle_name, {
+                                    "root": str(root.resolve()), "run_dir": str(run_dir.resolve()),
+                                    "workspace": str(workspace.resolve()), "state": private_state,
+                                    "scope_index": index, "accepted_seed": accepted,
+                                    "selected_records": prefix, "runner": worker_config},
+                                    reserve=lambda phase, request_identity=None: reserve(phase, label, request_identity),
+                                    cost_budget=cost_budget, outcome=publish_outcome, inline=inline,
+                                    replacement=(lambda **kwargs: reserve_replacement(label, **kwargs)) if is_3b(state) else None,
+                                    should_pause=slice_exhausted if is_3b(state) else None,
+                                    **({"child_env": {"NEWROGUE_3B_MAX_WORKERS": str(effective_workers)}}
+                                       if max_workers is not None else {}),
+                                    **deadline_options)
+                                checkpoint(result)
+                            if result.get("status") == "paused":
+                                admission = {
+                                    "candidate": label,
+                                    "status": "paused",
+                                    "lineage": f"{label}-r{generation(state)}",
+                                    "generation": generation(state),
+                                    "execution": current.get("execution", 1),
+                                    "workspace": workspace.relative_to(run_dir).as_posix(),
+                                    "errors": result.get("errors", []),
+                                    "append_terminal": False,
+                                    "retryable": True,
+                                    "total_invocations": result["total_invocations"],
+                                }
+                                current["admissions"][label] = admission
+                                state["candidate_admissions"][label] = deepcopy(admission)
+                                state.update(phase="paused-between-slices", selection_status="pending")
+                                state.pop("selection_block_reason", None)
+                                persist()
+                                return {
+                                    "run_id": state["run_id"],
+                                    "status": "paused",
+                                    "phase": "paused-between-slices",
+                                    "selection_status": "pending",
+                                    "paused_at": "candidate",
+                                    "candidate": label,
+                                    "capability_id": scope["capability_id"],
+                                    "scope_index": index,
+                                    "total_invocations": ledger["total_invocations"],
+                                    "new_dispatches": slice_dispatches[0],
+                                }
+                            admission = {"candidate": label, "status": result["status"], "lineage": f"{label}-r{generation(state)}",
+                                "generation": generation(state),
+                                "execution": current.get("execution", 1),
+                                "workspace": workspace.relative_to(run_dir).as_posix(), "errors": result.get("errors", []),
+                                "append_terminal": result["status"] != "admitted", "retryable": False,
+                                "total_invocations": result["total_invocations"]}
+                            if admission["status"] == "admitted":
+                                for key, name in (("proposal", "proposal.json"), ("proof", "admission-review.json"),
+                                                  ("execution", "admission-execution.json")):
+                                    admission[key + "_path"] = (workspace / name).relative_to(run_dir).as_posix()
+                                    admission[key + "_sha256"] = file_sha(workspace / name)
+                                candidate_artifacts(root, run_dir, state, scopes, index, accepted, prefix, admission)
+                                validation = pm.validate_proposal(root, state, result["accepted"],
+                                    append_requirement_ids=set(scope["cumulative_requirement_ids"]))
+                                state["candidate_attempts"][label].update(status="valid", validation=validation,
+                                    proposal_sha256=admission["proposal_sha256"])
+                        except RunBudgetExhausted:
+                            raise
+                        except SlicePauseRequested:
+                            admission = {
+                                "candidate": label,
+                                "status": "paused",
+                                "lineage": f"{label}-r{generation(state)}",
+                                "generation": generation(state),
+                                "execution": current.get("execution", 1),
+                                "workspace": workspace.relative_to(run_dir).as_posix(),
+                                "errors": [],
+                                "append_terminal": False,
+                                "retryable": True,
+                                "total_invocations": sum(row.get("candidate") == label and
+                                    row.get("capability_id") == scope["capability_id"] and
+                                    row.get("generation", 1) == generation(state) and
+                                    row.get("execution", 1) == current.get("execution", 1) for row in ledger.get("calls", [])),
+                            }
+                            current["admissions"][label] = admission
+                            state["candidate_admissions"][label] = deepcopy(admission)
+                            state.update(phase="paused-between-slices", selection_status="pending")
+                            state.pop("selection_block_reason", None)
+                            persist()
+                            return {
+                                "run_id": state["run_id"],
+                                "status": "paused",
+                                "phase": "paused-between-slices",
+                                "selection_status": "pending",
+                                "paused_at": "candidate",
+                                "candidate": label,
+                                "capability_id": scope["capability_id"],
+                                "scope_index": index,
+                                "total_invocations": ledger["total_invocations"],
+                                "new_dispatches": slice_dispatches[0],
+                            }
+                        except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
+                            admission = {"candidate": label, "status": "execution-failed", "lineage": f"{label}-r{generation(state)}",
+                                "generation": generation(state),
+                                "execution": current.get("execution", 1),
+                                "workspace": workspace.relative_to(run_dir).as_posix(),
+                                "retryable": not is_3b(state) and isinstance(exc, (OSError, RuntimeError)),
+                                "append_terminal": is_3b(state) or not isinstance(exc, (OSError, RuntimeError)),
+                                "total_invocations": sum(row.get("candidate") == label and
+                                    row.get("capability_id") == scope["capability_id"] and
+                                    row.get("generation", 1) == generation(state) and
+                                    row.get("execution", 1) == current.get("execution", 1) for row in ledger.get("calls", [])),
+                                "errors": [{"code": "candidate_execution_failed", "error_type": pm.classify_review_error(exc),
+                                            "detail": str(exc)[:2000]}]}
+                            state["candidate_attempts"][label] = deepcopy(admission)
+                        current["admissions"][label] = admission
+                        state["candidate_admissions"][label] = deepcopy(admission)
                         persist()
-                        return {
-                            "run_id": state["run_id"],
-                            "status": "paused",
-                            "phase": "paused-between-slices",
-                            "selection_status": "pending",
-                            "paused_at": "before_candidate",
-                            "candidate": label,
-                            "capability_id": scope["capability_id"],
-                            "scope_index": index,
-                            "total_invocations": ledger["total_invocations"],
-                            "new_dispatches": slice_dispatches[0],
-                        }
+                    if admission["status"] == "admitted":
+                        candidate_artifacts(root, run_dir, state, scopes, index, accepted, prefix, admission)
+                    elif is_3b(state):
+                        ledger["terminal"] = True
+                        state.update(phase="selection-blocked", selection_status="blocked",
+                            selection_block_reason="selection_blocked_insufficient_admitted_candidates")
+                        persist()
+                        raise ValueError("selection_blocked_insufficient_admitted_candidates")
+                    results.append({"label": label, "admitted": admission["status"] == "admitted", "summary": admission})
+                    cost_failure = next((row for row in admission.get("errors", []) if isinstance(row, dict)
+                        and row.get("code") == "append_stage_cost_budget_insufficient"), None)
+                    if cost_failure is not None:
+                        ledger["terminal"] = True
+                        persist()
+                        raise ValueError(cost_failure["detail"])
+            else:
+                ordered_labels = list(candidate_labels(state))
+                pending_labels = [
+                    lbl for lbl in ordered_labels
+                    if current["admissions"].get(lbl) is None
+                    or current["admissions"][lbl].get("retryable") is True
+                ]
+                if pending_labels and slice_exhausted():
+                    state.update(phase="paused-between-slices", selection_status="pending")
+                    state.pop("selection_block_reason", None)
+                    persist()
+                    return {
+                        "run_id": state["run_id"],
+                        "status": "paused",
+                        "phase": "paused-between-slices",
+                        "selection_status": "pending",
+                        "paused_at": "before_candidate",
+                        "candidate": pending_labels[0],
+                        "capability_id": scope["capability_id"],
+                        "scope_index": index,
+                        "total_invocations": ledger["total_invocations"],
+                        "new_dispatches": slice_dispatches[0],
+                    }
+
+                workspaces_by_label = {}
+                outcomes_by_label = {}
+                runnable_jobs = []
+                deferred_labels = []
+                if max_new_dispatches is not None:
+                    # Cap concurrently launched candidates by the remaining slice dispatch budget.
+                    with coord_lock:
+                        remaining_slice = max(1, max_new_dispatches - slice_dispatches[0])
+                    deferred_labels = pending_labels[remaining_slice:]
+                    pending_labels = pending_labels[:remaining_slice]
+                for label in pending_labels:
+                    prior_adm = current["admissions"].get(label)
                     budget_root = candidate_root(run_dir, label, generation(state))
                     workspace = scope_workspace(run_dir, label, index, generation(state), current.get("execution", 1))
-                    def checkpoint(progress, label=label):
-                        state["candidate_attempts"][label] = {"status": progress["status"],
-                            "attempt_count": progress["total_invocations"], "capability_append": {
-                                key: deepcopy(progress.get(key)) for key in ("order", "completed", "status", "total_invocations", "errors")}}
-                        persist()
+                    workspaces_by_label[label] = workspace
+
+                    def checkpoint_parallel(progress, label=label):
+                        with coord_lock:
+                            state["candidate_attempts"][label] = {
+                                "status": progress["status"],
+                                "attempt_count": progress["total_invocations"],
+                                "capability_append": {
+                                    key: deepcopy(progress.get(key))
+                                    for key in ("order", "completed", "status", "total_invocations", "errors")
+                                },
+                            }
+                            persist()
+
+                    def cost_budget_parallel(phase, *, known_evidence_calls=0, label=label):
+                        with coord_lock:
+                            cur_gen = generation(state)
+                            cur_exec = current.get("execution", 1)
+                            other_future_run = 0
+                            for other in candidate_labels(state):
+                                if other == label:
+                                    continue
+                                other_adm = current["admissions"].get(other)
+                                if other_adm is None or other_adm.get("retryable") is True:
+                                    charged_other = sum(
+                                        1 for row in ledger.get("calls", [])
+                                        if row.get("candidate") == other
+                                        and row.get("capability_id") == scope["capability_id"]
+                                        and row.get("generation", 1) == cur_gen
+                                        and row.get("execution", 1) == cur_exec
+                                    )
+                                    other_future_run += max(0, (2 + known_evidence_calls) - charged_other)
+                            future_scopes = len(scopes) - index - 1
+                            budget_doc = scope_cost_budget(
+                                phase,
+                                remaining_run=state.get("mvg.run_invocation_limit", 192) - ledger["total_invocations"],
+                                remaining_lineage=pm.MVG_CANDIDATE_INVOCATION_LIMIT - ledger["lineage_invocations"][label],
+                                remaining_candidates=0,
+                                known_evidence_calls=known_evidence_calls,
+                                future_scopes=future_scopes,
+                            )
+                            budget_doc["future"]["run"] += other_future_run
+                            return budget_doc
+
+                    def inline_parallel(
+                        label=label,
+                        workspace=workspace,
+                        budget_root=budget_root,
+                        checkpoint_cb=checkpoint_parallel,
+                        cost_cb=cost_budget_parallel,
+                    ):
+                        from _b_route_3b_segmented_runtime import stage5_worker_cap
+                        # Nested Stage-5 inside concurrent candidates stays single-worker.
+                        with stage5_worker_cap(1):
+                            return _inline_parallel_body(label, workspace, budget_root, checkpoint_cb, cost_cb)
+
+                    def _inline_parallel_body(label, workspace, budget_root, checkpoint_cb, cost_cb):
+                        with coord_lock:
+                            service_state = deepcopy(state)
+                            if is_3b(state):
+                                service_state.update(runtime_slot=label, runtime_execution=current.get("execution", 1))
+                        from _b_route_3b_segmented_runtime import is_segmented_state, slice_pause_guard
+                        if is_segmented_state(service_state):
+                            with slice_pause_guard(slice_exhausted):
+                                return generate_append(
+                                    root,
+                                    service_state,
+                                    workspace,
+                                    invoke_factory=lambda target: invoke_factory(budget_root, target, label),
+                                    before_call=lambda phase, request_identity=None: reserve(phase, label, request_identity),
+                                    checkpoint=checkpoint_cb,
+                                    scope_index=index,
+                                    accepted_seed=accepted,
+                                    selected_records=prefix,
+                                    cost_budget=cost_cb,
+                                    replacement=(lambda **kwargs: reserve_replacement(label, **kwargs)) if is_3b(state) else None,
+                                )
+                        return generate_append(
+                            root,
+                            service_state,
+                            workspace,
+                            invoke_factory=lambda target: invoke_factory(budget_root, target, label),
+                            before_call=lambda phase, request_identity=None: reserve(phase, label, request_identity),
+                            checkpoint=checkpoint_cb,
+                            scope_index=index,
+                            accepted_seed=accepted,
+                            selected_records=prefix,
+                            cost_budget=cost_cb,
+                            replacement=(lambda **kwargs: reserve_replacement(label, **kwargs)) if is_3b(state) else None,
+                        )
+
                     try:
                         workspace.mkdir(parents=True, exist_ok=True)
                         prepared = workspace / "analysis-input"
                         if not prepared.exists():
                             shutil.copytree(run_dir / "analysis-input", prepared)
                         pm._validate_input_freshness(root, workspace, state)
-                        def cost_budget(phase, *, known_evidence_calls=0, label=label):
-                            # Shared reservations span scopes and recovery; a local
-                            # scope ledger must never grant a fresh lineage budget.
-                            remaining_candidates = sum(1 for other in candidate_labels(state)
-                                if other != label and (current["admissions"].get(other) is None
-                                    or current["admissions"][other].get("retryable") is True))
-                            future_scopes = len(scopes) - index - 1
-                            return scope_cost_budget(phase,
-                                remaining_run=state.get("mvg.run_invocation_limit", 192) - ledger["total_invocations"],
-                                remaining_lineage=pm.MVG_CANDIDATE_INVOCATION_LIMIT - ledger["lineage_invocations"][label],
-                                remaining_candidates=remaining_candidates, known_evidence_calls=known_evidence_calls,
-                                future_scopes=future_scopes)
-                        def inline():
-                            service_state = state
-                            if is_3b(state):
-                                service_state = deepcopy(state)
-                                service_state.update(runtime_slot=label, runtime_execution=current.get("execution", 1))
-                            from _b_route_3b_segmented_runtime import is_segmented_state, slice_pause_guard
-                            if is_segmented_state(service_state):
-                                with slice_pause_guard(slice_exhausted):
-                                    return generate_append(root, service_state, workspace,
-                                        invoke_factory=lambda target: invoke_factory(budget_root, target, label),
-                                        before_call=lambda phase, request_identity=None: reserve(phase, label, request_identity),
-                                        checkpoint=checkpoint, scope_index=index, accepted_seed=accepted,
-                                        selected_records=prefix, cost_budget=cost_budget,
-                                        replacement=(lambda **kwargs: reserve_replacement(label, **kwargs)) if is_3b(state) else None)
-                            return generate_append(root, service_state, workspace,
-                                invoke_factory=lambda target: invoke_factory(budget_root, target, label),
-                                before_call=lambda phase, request_identity=None: reserve(phase, label, request_identity),
-                                checkpoint=checkpoint, scope_index=index, accepted_seed=accepted,
-                                selected_records=prefix, cost_budget=cost_budget,
-                                replacement=(lambda **kwargs: reserve_replacement(label, **kwargs)) if is_3b(state) else None)
                         if worker_config is None:
-                            result = inline()
+                            runnable_jobs.append((label, inline_parallel))
                         else:
                             from _mvg_capability_worker import run_candidate
                             private_state = deepcopy(state)
@@ -881,24 +1225,92 @@ def _generate_selected_capabilities(
                                 clean_pause = (
                                     state.get("phase") == "paused-between-slices"
                                     or local_ledger.get("status") == "paused"
-                                    or (isinstance(admission, dict) and admission.get("status") == "paused")
+                                    or (isinstance(prior_adm, dict) and prior_adm.get("status") == "paused")
                                 )
                                 if clean_pause:
                                     slice_idx = 2
                                     while (workspace / f"{lifecycle_name}-s{slice_idx}").exists():
                                         slice_idx += 1
                                     lifecycle_name = f"{lifecycle_name}-s{slice_idx}"
-                            result = run_candidate(workspace / lifecycle_name, {
-                                "root": str(root.resolve()), "run_dir": str(run_dir.resolve()),
-                                "workspace": str(workspace.resolve()), "state": private_state,
-                                "scope_index": index, "accepted_seed": accepted,
-                                "selected_records": prefix, "runner": worker_config},
-                                reserve=lambda phase, request_identity=None: reserve(phase, label, request_identity),
-                                cost_budget=cost_budget, outcome=publish_outcome, inline=inline,
-                                replacement=(lambda **kwargs: reserve_replacement(label, **kwargs)) if is_3b(state) else None,
-                                should_pause=slice_exhausted if is_3b(state) else None,
-                                **deadline_options)
-                            checkpoint(result)
+
+                            def worker_task(
+                                label=label,
+                                workspace=workspace,
+                                lifecycle_name=lifecycle_name,
+                                private_state=private_state,
+                                deadline_options=deadline_options,
+                                cost_cb=cost_budget_parallel,
+                                inline_cb=inline_parallel,
+                                checkpoint_cb=checkpoint_parallel,
+                            ):
+                                res = run_candidate(
+                                    workspace / lifecycle_name,
+                                    {
+                                        "root": str(root.resolve()),
+                                        "run_dir": str(run_dir.resolve()),
+                                        "workspace": str(workspace.resolve()),
+                                        "state": private_state,
+                                        "scope_index": index,
+                                        "accepted_seed": accepted,
+                                        "selected_records": prefix,
+                                        "runner": worker_config,
+                                    },
+                                    reserve=lambda phase, request_identity=None: reserve(phase, label, request_identity),
+                                    cost_budget=cost_cb,
+                                    outcome=publish_outcome,
+                                    inline=inline_cb,
+                                    replacement=(lambda **kwargs: reserve_replacement(label, **kwargs)) if is_3b(state) else None,
+                                    should_pause=slice_exhausted if is_3b(state) else None,
+                                    child_env={"NEWROGUE_3B_MAX_WORKERS": "1"},
+                                    **deadline_options,
+                                )
+                                checkpoint_cb(res)
+                                return res
+
+                            runnable_jobs.append((label, worker_task))
+                    except Exception as exc:
+                        outcomes_by_label[label] = ("err", exc)
+                        if isinstance(exc, RunBudgetExhausted):
+                            break
+
+                if runnable_jobs and not any(
+                    tag == "err" and isinstance(val, RunBudgetExhausted)
+                    for tag, val in outcomes_by_label.values()
+                ):
+                    pool_size = min(effective_workers, len(runnable_jobs))
+                    pool = concurrent.futures.ThreadPoolExecutor(max_workers=pool_size)
+                    futs = {}
+                    try:
+                        futs = {lbl: pool.submit(fn) for lbl, fn in runnable_jobs}
+                        for lbl, fut in futs.items():
+                            try:
+                                outcomes_by_label[lbl] = ("ok", fut.result())
+                            except concurrent.futures.CancelledError:
+                                continue
+                            except Exception as exc:
+                                outcomes_by_label[lbl] = ("err", exc)
+                                if isinstance(exc, RunBudgetExhausted):
+                                    # Hard run budget exhaustion: never start queued candidates.
+                                    for other in futs.values():
+                                        other.cancel()
+                    except BaseException:
+                        for other in futs.values():
+                            other.cancel()
+                        pool.shutdown(wait=True, cancel_futures=True)
+                        raise
+                    pool.shutdown(wait=True, cancel_futures=True)
+                    for lbl, _fn in runnable_jobs:
+                        if lbl not in outcomes_by_label:
+                            deferred_labels.append(lbl)
+
+                paused_candidate = None
+                for label in ordered_labels:
+                    if label not in outcomes_by_label:
+                        continue
+                    workspace = workspaces_by_label[label]
+                    tag, payload = outcomes_by_label[label]
+                    if tag == "ok":
+                        result = payload
                         if result.get("status") == "paused":
                             admission = {
                                 "candidate": label,
@@ -912,106 +1324,159 @@ def _generate_selected_capabilities(
                                 "retryable": True,
                                 "total_invocations": result["total_invocations"],
                             }
-                            current["admissions"][label] = admission
-                            state["candidate_admissions"][label] = deepcopy(admission)
-                            state.update(phase="paused-between-slices", selection_status="pending")
-                            state.pop("selection_block_reason", None)
-                            persist()
-                            return {
-                                "run_id": state["run_id"],
-                                "status": "paused",
-                                "phase": "paused-between-slices",
-                                "selection_status": "pending",
-                                "paused_at": "candidate",
+                            if paused_candidate is None:
+                                paused_candidate = label
+                        else:
+                            admission = {
                                 "candidate": label,
-                                "capability_id": scope["capability_id"],
-                                "scope_index": index,
-                                "total_invocations": ledger["total_invocations"],
-                                "new_dispatches": slice_dispatches[0],
+                                "status": result["status"],
+                                "lineage": f"{label}-r{generation(state)}",
+                                "generation": generation(state),
+                                "execution": current.get("execution", 1),
+                                "workspace": workspace.relative_to(run_dir).as_posix(),
+                                "errors": result.get("errors", []),
+                                "append_terminal": result["status"] != "admitted",
+                                "retryable": False,
+                                "total_invocations": result["total_invocations"],
                             }
-                        admission = {"candidate": label, "status": result["status"], "lineage": f"{label}-r{generation(state)}",
-                            "generation": generation(state),
-                            "execution": current.get("execution", 1),
-                            "workspace": workspace.relative_to(run_dir).as_posix(), "errors": result.get("errors", []),
-                            "append_terminal": result["status"] != "admitted", "retryable": False,
-                            "total_invocations": result["total_invocations"]}
-                        if admission["status"] == "admitted":
-                            for key, name in (("proposal", "proposal.json"), ("proof", "admission-review.json"),
-                                              ("execution", "admission-execution.json")):
-                                admission[key + "_path"] = (workspace / name).relative_to(run_dir).as_posix()
-                                admission[key + "_sha256"] = file_sha(workspace / name)
-                            candidate_artifacts(root, run_dir, state, scopes, index, accepted, prefix, admission)
-                            validation = pm.validate_proposal(root, state, result["accepted"],
-                                append_requirement_ids=set(scope["cumulative_requirement_ids"]))
-                            state["candidate_attempts"][label].update(status="valid", validation=validation,
-                                proposal_sha256=admission["proposal_sha256"])
-                    except RunBudgetExhausted:
-                        raise
-                    except SlicePauseRequested:
-                        admission = {
-                            "candidate": label,
-                            "status": "paused",
-                            "lineage": f"{label}-r{generation(state)}",
-                            "generation": generation(state),
-                            "execution": current.get("execution", 1),
-                            "workspace": workspace.relative_to(run_dir).as_posix(),
-                            "errors": [],
-                            "append_terminal": False,
-                            "retryable": True,
-                            "total_invocations": sum(row.get("candidate") == label and
-                                row.get("capability_id") == scope["capability_id"] and
-                                row.get("generation", 1) == generation(state) and
-                                row.get("execution", 1) == current.get("execution", 1) for row in ledger.get("calls", [])),
-                        }
-                        current["admissions"][label] = admission
-                        state["candidate_admissions"][label] = deepcopy(admission)
-                        state.update(phase="paused-between-slices", selection_status="pending")
-                        state.pop("selection_block_reason", None)
-                        persist()
-                        return {
-                            "run_id": state["run_id"],
-                            "status": "paused",
-                            "phase": "paused-between-slices",
-                            "selection_status": "pending",
-                            "paused_at": "candidate",
-                            "candidate": label,
-                            "capability_id": scope["capability_id"],
-                            "scope_index": index,
-                            "total_invocations": ledger["total_invocations"],
-                            "new_dispatches": slice_dispatches[0],
-                        }
-                    except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
-                        admission = {"candidate": label, "status": "execution-failed", "lineage": f"{label}-r{generation(state)}",
-                            "generation": generation(state),
-                            "execution": current.get("execution", 1),
-                            "workspace": workspace.relative_to(run_dir).as_posix(),
-                            "retryable": not is_3b(state) and isinstance(exc, (OSError, RuntimeError)),
-                            "append_terminal": is_3b(state) or not isinstance(exc, (OSError, RuntimeError)),
-                            "total_invocations": sum(row.get("candidate") == label and
-                                row.get("capability_id") == scope["capability_id"] and
-                                row.get("generation", 1) == generation(state) and
-                                row.get("execution", 1) == current.get("execution", 1) for row in ledger.get("calls", [])),
-                            "errors": [{"code": "candidate_execution_failed", "error_type": pm.classify_review_error(exc),
-                                        "detail": str(exc)[:2000]}]}
-                        state["candidate_attempts"][label] = deepcopy(admission)
+                            if admission["status"] == "admitted":
+                                for key, name in (
+                                    ("proposal", "proposal.json"),
+                                    ("proof", "admission-review.json"),
+                                    ("execution", "admission-execution.json"),
+                                ):
+                                    admission[key + "_path"] = (workspace / name).relative_to(run_dir).as_posix()
+                                    admission[key + "_sha256"] = file_sha(workspace / name)
+                                candidate_artifacts(root, run_dir, state, scopes, index, accepted, prefix, admission)
+                                validation = pm.validate_proposal(
+                                    root,
+                                    state,
+                                    result["accepted"],
+                                    append_requirement_ids=set(scope["cumulative_requirement_ids"]),
+                                )
+                                state["candidate_attempts"].setdefault(label, {}).update(
+                                    status="valid",
+                                    validation=validation,
+                                    proposal_sha256=admission["proposal_sha256"],
+                                )
+                    else:
+                        exc = payload
+                        if isinstance(exc, RunBudgetExhausted):
+                            raise exc
+                        if isinstance(exc, SlicePauseRequested):
+                            admission = {
+                                "candidate": label,
+                                "status": "paused",
+                                "lineage": f"{label}-r{generation(state)}",
+                                "generation": generation(state),
+                                "execution": current.get("execution", 1),
+                                "workspace": workspace.relative_to(run_dir).as_posix(),
+                                "errors": [],
+                                "append_terminal": False,
+                                "retryable": True,
+                                "total_invocations": sum(
+                                    row.get("candidate") == label
+                                    and row.get("capability_id") == scope["capability_id"]
+                                    and row.get("generation", 1) == generation(state)
+                                    and row.get("execution", 1) == current.get("execution", 1)
+                                    for row in ledger.get("calls", [])
+                                ),
+                            }
+                            if paused_candidate is None:
+                                paused_candidate = label
+                        elif isinstance(exc, (OSError, RuntimeError, ValueError, KeyError, TypeError)):
+                            admission = {
+                                "candidate": label,
+                                "status": "execution-failed",
+                                "lineage": f"{label}-r{generation(state)}",
+                                "generation": generation(state),
+                                "execution": current.get("execution", 1),
+                                "workspace": workspace.relative_to(run_dir).as_posix(),
+                                "retryable": not is_3b(state) and isinstance(exc, (OSError, RuntimeError)),
+                                "append_terminal": is_3b(state) or not isinstance(exc, (OSError, RuntimeError)),
+                                "total_invocations": sum(
+                                    row.get("candidate") == label
+                                    and row.get("capability_id") == scope["capability_id"]
+                                    and row.get("generation", 1) == generation(state)
+                                    and row.get("execution", 1) == current.get("execution", 1)
+                                    for row in ledger.get("calls", [])
+                                ),
+                                "errors": [
+                                    {
+                                        "code": "candidate_execution_failed",
+                                        "error_type": pm.classify_review_error(exc),
+                                        "detail": str(exc)[:2000],
+                                    }
+                                ],
+                            }
+                            state["candidate_attempts"][label] = deepcopy(admission)
+                        else:
+                            raise exc
                     current["admissions"][label] = admission
                     state["candidate_admissions"][label] = deepcopy(admission)
                     persist()
-                if admission["status"] == "admitted":
-                    candidate_artifacts(root, run_dir, state, scopes, index, accepted, prefix, admission)
-                elif is_3b(state):
+
+                processed_labels = [lbl for lbl in ordered_labels if lbl in outcomes_by_label]
+                terminal_failure = is_3b(state) and any(
+                    current["admissions"][lbl]["status"] not in ("admitted", "paused")
+                    for lbl in processed_labels
+                )
+                if terminal_failure:
+                    # Match sequential semantics: a terminal 3B candidate failure is never
+                    # masked as a resumable pause by a sibling candidate.
                     ledger["terminal"] = True
-                    state.update(phase="selection-blocked", selection_status="blocked",
-                        selection_block_reason="selection_blocked_insufficient_admitted_candidates")
+                    state.update(
+                        phase="selection-blocked",
+                        selection_status="blocked",
+                        selection_block_reason="selection_blocked_insufficient_admitted_candidates",
+                    )
                     persist()
                     raise ValueError("selection_blocked_insufficient_admitted_candidates")
-                results.append({"label": label, "admitted": admission["status"] == "admitted", "summary": admission})
-                cost_failure = next((row for row in admission.get("errors", []) if isinstance(row, dict)
-                    and row.get("code") == "append_stage_cost_budget_insufficient"), None)
-                if cost_failure is not None:
-                    ledger["terminal"] = True
+                if paused_candidate is None and deferred_labels:
+                    paused_candidate = next(lbl for lbl in ordered_labels if lbl in deferred_labels)
+
+                if paused_candidate is not None:
+                    state.update(phase="paused-between-slices", selection_status="pending")
+                    state.pop("selection_block_reason", None)
                     persist()
-                    raise ValueError(cost_failure["detail"])
+                    return {
+                        "run_id": state["run_id"],
+                        "status": "paused",
+                        "phase": "paused-between-slices",
+                        "selection_status": "pending",
+                        "paused_at": "candidate",
+                        "candidate": paused_candidate,
+                        "capability_id": scope["capability_id"],
+                        "scope_index": index,
+                        "total_invocations": ledger["total_invocations"],
+                        "new_dispatches": slice_dispatches[0],
+                    }
+
+                for label in ordered_labels:
+                    admission = current["admissions"][label]
+                    if admission["status"] == "admitted":
+                        candidate_artifacts(root, run_dir, state, scopes, index, accepted, prefix, admission)
+                    elif is_3b(state):
+                        ledger["terminal"] = True
+                        state.update(
+                            phase="selection-blocked",
+                            selection_status="blocked",
+                            selection_block_reason="selection_blocked_insufficient_admitted_candidates",
+                        )
+                        persist()
+                        raise ValueError("selection_blocked_insufficient_admitted_candidates")
+                    results.append({"label": label, "admitted": admission["status"] == "admitted", "summary": admission})
+                    cost_failure = next(
+                        (
+                            row for row in admission.get("errors", [])
+                            if isinstance(row, dict) and row.get("code") == "append_stage_cost_budget_insufficient"
+                        ),
+                        None,
+                    )
+                    if cost_failure is not None:
+                        ledger["terminal"] = True
+                        persist()
+                        raise ValueError(cost_failure["detail"])
             if sum(row["admitted"] for row in results) != len(candidate_labels(state)):
                 ledger["terminal"] = any(row["summary"].get("append_terminal") is True for row in results)
                 persist()

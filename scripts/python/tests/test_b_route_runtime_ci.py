@@ -278,6 +278,8 @@ class RuntimeCITests(unittest.TestCase):
         self.assertIn("'scripts.python.tests.test_b_route_a_exit_gate'", selectors_block)
         self.assertIn("'scripts.python.tests.test_b_route_a_revocation'", selectors_block)
         self.assertIn("'scripts.python.tests.test_b_route_migration_closeout'", selectors_block)
+        self.assertIn("'scripts.python.tests.test_b_route_performance_optimizations'", selectors_block)
+        self.assertIn('scripts.python.tests.test_b_route_performance_optimizations', selector_names())
         path_block = workflow.split('    paths:\n', 1)[1].split('  workflow_dispatch:', 1)[0]
         patterns = [line.strip()[3:-1] for line in path_block.splitlines()
             if line.strip().startswith("- '") and line.strip().endswith("'")]
@@ -473,6 +475,9 @@ class RuntimeCITests(unittest.TestCase):
             'scripts/python/tests/test_b_route_a_exit_gate.py',
             'scripts/python/tests/test_b_route_a_revocation.py',
             'scripts/python/tests/test_b_route_migration_closeout.py',
+            'scripts/python/_b_route_fast_cache.py',
+            'scripts/python/_b_route_segmented_runner.py',
+            'scripts/python/tests/test_b_route_performance_optimizations.py',
             '.agents/skills/workflow-chapter3-task-triplet-baseline/SKILL.md',
             '.agents/skills/maintain-knowledge-base/SKILL.md',
             'docs/adr/ADR-0040-b-route-stages-authority-and-activation.md',

@@ -6,6 +6,7 @@ import base64
 import importlib
 import os
 from pathlib import Path
+import threading
 import uuid
 
 import _b_route_codec as codec
@@ -27,6 +28,7 @@ def _load_a_revocation():
     return importlib.import_module('_b_route_a_revocation')
 
 
+_COMMIT_CACHE_LOCK = threading.RLock()
 _task_doc_digest_cache = {}
 _PUB_HISTORY_CACHE = {}
 _PASS_CACHE = ContextVar('b_route_pass_cache', default=None)
@@ -215,12 +217,13 @@ def _install_records_memo():
             self.__dict__.pop('_inst_lookup_cache', None)
             self.__dict__.pop('_inst_step_cache', None)
             self.__dict__.pop('_inst_root_resolved', None)
-            for spelling, key in list(self.aliases.items()):
-                if self.lookup(spelling, _bypass_cache=True) != key:
-                    records._fail(codec.ReasonCode.FILE_CHANGED, path=spelling, expected=key, actual='lookup target changed')
-            for path, data in self.observed.items():
-                if codec.read_reference_bytes(self.root, path) != data:
-                    records._fail(codec.ReasonCode.FILE_CHANGED, path=path, expected='same observed original bytes', actual='changed bytes')
+            with pass_cache_scope(fresh=True):
+                for spelling, key in list(self.aliases.items()):
+                    if self.lookup(spelling, _bypass_cache=True) != key:
+                        records._fail(codec.ReasonCode.FILE_CHANGED, path=spelling, expected=key, actual='lookup target changed')
+                for path, data in self.observed.items():
+                    if codec.read_reference_bytes(self.root, path) != data:
+                        records._fail(codec.ReasonCode.FILE_CHANGED, path=path, expected='same observed original bytes', actual='changed bytes')
 
         records._Bytes._contained = fast_contained
         records._Bytes.lookup = fast_lookup
@@ -267,8 +270,16 @@ def _install_records_memo():
                 )
             except Exception:
                 cache_key = None
-        if cache_key is not None and cache_key in _PUB_HISTORY_CACHE:
-            obs_digests = _PUB_HISTORY_CACHE[cache_key]
+        hist_entry = None
+        if cache_key is not None:
+            with _COMMIT_CACHE_LOCK:
+                hist_entry = _PUB_HISTORY_CACHE.get(cache_key)
+        if hist_entry is not None:
+            obs_digests = hist_entry
+            pc_hist = _PASS_CACHE.get()
+            pass_hist_key = (cache_key[0], cache_key[1], cache_key[3], obs_digests) if pc_hist is not None else None
+            if pass_hist_key is not None and pass_hist_key in pc_hist.setdefault('pub_hist_verified', set()):
+                return None
             all_match = False
             try:
                 probe = records._Bytes(candidates, root_path)
@@ -282,8 +293,12 @@ def _install_records_memo():
             except Exception:
                 all_match = False
             if all_match:
+                if pass_hist_key is not None:
+                    pc_hist.setdefault('pub_hist_verified', set()).add(pass_hist_key)
                 return None
-            _PUB_HISTORY_CACHE.pop(cache_key, None)
+            with _COMMIT_CACHE_LOCK:
+                if _PUB_HISTORY_CACHE.get(cache_key) is hist_entry:
+                    _PUB_HISTORY_CACHE.pop(cache_key, None)
         bundle = records._PublicationHistory(candidates, root_path, records.CATALOG_PATH, None, None)
         catalog = bundle.load(records.CATALOG_PATH)
         bundle.reference(receipt_ref)
@@ -291,13 +306,14 @@ def _install_records_memo():
         bundle.relationships(catalog)
         bundle.bytes.stable()
         if cache_key is not None and not bundle.bytes.aliases:
-            if len(_PUB_HISTORY_CACHE) >= 128:
-                _PUB_HISTORY_CACHE.clear()
             obs_tuple = tuple(
                 (obs_path, codec.raw_digest(obs_raw))
                 for obs_path, obs_raw in sorted(bundle.bytes.observed.items())
             )
-            _PUB_HISTORY_CACHE[cache_key] = obs_tuple
+            with _COMMIT_CACHE_LOCK:
+                if len(_PUB_HISTORY_CACHE) >= 128:
+                    _PUB_HISTORY_CACHE.clear()
+                _PUB_HISTORY_CACHE[cache_key] = obs_tuple
             if not extra_candidates:
                 for rec_path, rec_val in bundle.records.items():
                     if type(rec_val) is dict and rec_val.get('schema_version') == 'newrouge.b-route-commit.v1':
@@ -312,8 +328,9 @@ def _install_records_memo():
                                 'codec_version': None,
                             }
                             skey = (cache_key[0], cache_key[1], codec.canonical_digest(synth_ref), '')
-                            if len(_PUB_HISTORY_CACHE) < 128:
-                                _PUB_HISTORY_CACHE[skey] = obs_tuple
+                            with _COMMIT_CACHE_LOCK:
+                                if len(_PUB_HISTORY_CACHE) < 128:
+                                    _PUB_HISTORY_CACHE[skey] = obs_tuple
                         except Exception:
                             pass
         return None
@@ -371,12 +388,16 @@ def _install_records_memo():
     def fast_task_doc_digest(path, raw):
         if type(path) is str and type(raw) is bytes:
             key = (path, codec.raw_digest(raw))
-            if key in _task_doc_digest_cache:
-                return _task_doc_digest_cache[key]
+            with _COMMIT_CACHE_LOCK:
+                found = key in _task_doc_digest_cache
+                hit = _task_doc_digest_cache.get(key)
+            if found:
+                return hit
             res = orig_task_doc_digest(path, raw)
-            if len(_task_doc_digest_cache) >= 512:
-                _task_doc_digest_cache.clear()
-            _task_doc_digest_cache[key] = res
+            with _COMMIT_CACHE_LOCK:
+                if len(_task_doc_digest_cache) >= 512:
+                    _task_doc_digest_cache.clear()
+                _task_doc_digest_cache[key] = res
             return res
         return orig_task_doc_digest(path, raw)
 
@@ -415,6 +436,8 @@ def _install_records_memo():
         return orig_validate_schema(value, path)
 
     records._validate_schema = fast_validate_schema
+    import _b_route_fast_cache as fast_cache
+    fast_cache.install(pass_cache_scope)
     records._commit_memo_installed = True
 
 
@@ -477,19 +500,45 @@ def _read(root, relative, *, optional=False):
     return codec.read_reference_bytes(root, relative)
 
 
+_COMMIT_INTENT_VALIDATOR_CACHE = {}
+
+
 def _schema(value):
     import _b_route_schema_resources as schemas
-    document = codec.strict_json_loads(SCHEMA_PATH.read_bytes())
-    validator = schemas.validator('newrouge.b-route-plan.v1').evolve(schema=document)
+    # Live bytes on every call (no stat()-only key): the commit-intent schema plus
+    # every resource the base plan validator consumes, keyed by exact raw digests.
+    intent_raw = SCHEMA_PATH.read_bytes()
+    base_contents = schemas.resources(None)
+    skey = (
+        str(SCHEMA_PATH), codec.raw_digest(intent_raw),
+        str(schemas.DIRECTORY), tuple((name, codec.raw_digest(raw)) for name, raw in base_contents),
+    )
+    # A warm validator must never hide a now-unavailable validation backend.
+    try:
+        import jsonschema  # noqa: F401
+        import referencing  # noqa: F401
+    except ImportError:
+        schemas.fail(codec.ReasonCode.DEPENDENCY_UNAVAILABLE,
+                     'jsonschema==4.26.0 and referencing==0.37.0', 'dependency unavailable')
+    with _COMMIT_CACHE_LOCK:
+        validator = _COMMIT_INTENT_VALIDATOR_CACHE.get(skey)
+    if validator is None:
+        document = codec.strict_json_loads(intent_raw)
+        validator = schemas.validator('newrouge.b-route-plan.v1').evolve(schema=document)
+        with _COMMIT_CACHE_LOCK:
+            if len(_COMMIT_INTENT_VALIDATOR_CACHE) >= 8:
+                _COMMIT_INTENT_VALIDATOR_CACHE.clear()
+            _COMMIT_INTENT_VALIDATOR_CACHE[skey] = validator
     errors = sorted(validator.iter_errors(value), key=lambda item: str(list(item.path)))
     _require(not errors, 'closed versioned commit intent', 'schema mismatch', codec.ReasonCode.SCHEMA_MISMATCH)
 
 
-def _seal(value):
+def _seal(value, *, _skip_schema=False):
     value = deepcopy(value)
     value['catalog_after_digest'] = _digest(_decode(value['catalog_after']))
     value['intent_digest'] = codec.canonical_digest({key: item for key, item in value.items() if key != 'intent_digest'})
-    _schema(value)
+    if not _skip_schema:
+        _schema(value)
     return value
 
 
@@ -594,27 +643,33 @@ def _classify_target(root, target, *, sealed=None):
 _VALIDATE_LOCAL_CACHE: dict[tuple[str, str, str | None, str | None], dict | None] = {}
 
 
-def validate_local(root, envelope):
+def validate_local(root, envelope, *, _readonly=False):
     """Validate optional local commit metadata without erasing operation history."""
     intent_ref, pending_ref = _paths(envelope['operation_id'])
     raw = _read(root, intent_ref, optional=True)
     pending = _read(root, pending_ref, optional=True)
     cache_key = (envelope['operation_id'], envelope['frozen_digest'], _digest(raw), _digest(pending))
-    if cache_key in _VALIDATE_LOCAL_CACHE:
-        cached = _VALIDATE_LOCAL_CACHE[cache_key]
-        return None if cached is None else deepcopy(cached)
+    with _COMMIT_CACHE_LOCK:
+        found = cache_key in _VALIDATE_LOCAL_CACHE
+        cached = _VALIDATE_LOCAL_CACHE.get(cache_key)
+    if found:
+        if cached is None:
+            return None
+        # _readonly=True is reserved for verified read-only internal callers.
+        return cached if _readonly else deepcopy(cached)
     expected_marker = {'schema_version': SCHEMA + '.pending', 'operation_id': envelope['operation_id'],
                        'frozen_digest': envelope['frozen_digest']}
     if pending is not None:
         _require(codec.strict_json_loads(pending) == expected_marker, 'exact owned pending marker', pending_ref)
     if raw is None:
-        if len(_VALIDATE_LOCAL_CACHE) >= 128:
-            _VALIDATE_LOCAL_CACHE.clear()
-        _VALIDATE_LOCAL_CACHE[cache_key] = None
+        with _COMMIT_CACHE_LOCK:
+            if len(_VALIDATE_LOCAL_CACHE) >= 128:
+                _VALIDATE_LOCAL_CACHE.clear()
+            _VALIDATE_LOCAL_CACHE[cache_key] = None
         return None
     value = codec.strict_json_loads(raw)
     _schema(value)
-    _require(value == _seal(value) and value['operation_id'] == envelope['operation_id']
+    _require(value == _seal(value, _skip_schema=True) and value['operation_id'] == envelope['operation_id']
              and value['frozen_digest'] == envelope['frozen_digest'], 'original operation-bound intent', intent_ref)
     frozen = envelope['frozen']
     _require(value['receipt']['operation_digest'] == envelope['frozen_digest']
@@ -656,9 +711,11 @@ def validate_local(root, envelope):
                  'all frozen scopes select one receipt', intent_ref)
     _require(value['phase'] not in ('publishing', 'published', 'complete') or value['catalog_after'] is not None,
              'durable catalog payload before publication', intent_ref)
-    if len(_VALIDATE_LOCAL_CACHE) >= 128:
-        _VALIDATE_LOCAL_CACHE.clear()
-    _VALIDATE_LOCAL_CACHE[cache_key] = deepcopy(value)
+    stored = deepcopy(value)
+    with _COMMIT_CACHE_LOCK:
+        if len(_VALIDATE_LOCAL_CACHE) >= 128:
+            _VALIDATE_LOCAL_CACHE.clear()
+        _VALIDATE_LOCAL_CACHE[cache_key] = stored
     return value
 
 
@@ -1140,6 +1197,16 @@ def _inflight_governance_before(root, envelope, current, *, graph=None):
     fails closed.
     """
     inventory = journal.operation_inventory(root) if graph is None else graph['operations']
+    if graph is not None:
+        has_inflight = any(
+            other['operation_id'] != envelope['operation_id']
+            and other['state'] == 'reserved'
+            and (oi := graph['intents'].get(other['operation_id'])) is not None
+            and oi['phase'] in ('intent', 'applied', 'verified', 'publishing')
+            for other in inventory
+        )
+        if not has_inflight:
+            return None
     substitutions = {}
     for gov_path in (records.BASE + 'policy.v1.json', records.BASE + 'task-origins.v1.json'):
         actual_gov = _read(root, gov_path, optional=True)
@@ -1174,6 +1241,26 @@ def _inflight_governance_before(root, envelope, current, *, graph=None):
     return substitutions or None
 
 
+_RECEIPT_SERIALIZED_CACHE = {}
+
+
+def _serialized_receipt_cached(operation_id: str, frozen_digest: str, receipt: dict) -> bytes:
+    # The key binds the exact receipt content: different catalog_before,
+    # resolved_definitions, target overrides or a tampered intent receipt can
+    # never return stale serialized bytes for the same operation/frozen pair.
+    rkey = (operation_id, frozen_digest, codec.canonical_digest(receipt))
+    with _COMMIT_CACHE_LOCK:
+        cached = _RECEIPT_SERIALIZED_CACHE.get(rkey)
+    if cached is not None:
+        return cached
+    raw_bytes = projection.serialized(receipt)
+    with _COMMIT_CACHE_LOCK:
+        if len(_RECEIPT_SERIALIZED_CACHE) >= 256:
+            _RECEIPT_SERIALIZED_CACHE.clear()
+        _RECEIPT_SERIALIZED_CACHE[rkey] = raw_bytes
+    return raw_bytes
+
+
 def _publication_proven(root, envelope, intent, *, graph=None, historical=False):
     """Prove publication lineage; only completed history omits current freshness."""
     if intent is None or intent['phase'] not in ('publishing', 'published', 'complete'):
@@ -1182,7 +1269,7 @@ def _publication_proven(root, envelope, intent, *, graph=None, historical=False)
     if current is None:
         return False
     receipt_raw = (_read(root, _receipt_path(envelope)) if graph is None else graph['local_bytes'][_receipt_path(envelope)])
-    _require(receipt_raw == projection.serialized(intent['receipt']),
+    _require(receipt_raw == _serialized_receipt_cached(envelope['operation_id'], envelope['frozen_digest'], intent['receipt']),
              'unchanged published receipt', envelope['operation_id'])
     if not _lineage_proven(root, envelope, intent, current, graph=graph):
         return False
@@ -1223,7 +1310,7 @@ def _lineage_proven(root, envelope, intent, current, *, graph=None):
         # otherwise that older claim would prevent the explicit cleanup.
         saved_receipt = (_read(root, _receipt_path(item), optional=True) if graph is None
                          else graph['local_bytes'][_receipt_path(item)])
-        if saved_receipt != projection.serialized(saved['receipt']):
+        if saved_receipt != _serialized_receipt_cached(item['operation_id'], item['frozen_digest'], saved['receipt']):
             continue
         publications.append((saved['catalog_after_digest'], _digest(_decode(saved['publication_base']))))
     while required not in observed:

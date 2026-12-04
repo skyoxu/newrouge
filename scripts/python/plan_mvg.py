@@ -4641,8 +4641,18 @@ coverage_table must account for EVERY active delivery-relevant Requirement. Star
 """
 
 
-def generate(root: Path, *, run_id: str, timeout_sec: int, llm_backend: str, segmented: bool = True) -> dict[str, Any]:
+def generate(
+    root: Path,
+    *,
+    run_id: str,
+    timeout_sec: int,
+    llm_backend: str,
+    segmented: bool = True,
+    max_workers: int | None = None,
+) -> dict[str, Any]:
     """Serialize fresh incremental generation before any run state mutation."""
+    from _mvg_capability_selection import resolve_3b_max_workers
+    resolve_3b_max_workers(max_workers)
     run_path, state = _load_run(root, run_id)
     if (state.get("generation_strategy") == "capability-local-selection.v1"
             and isinstance(state.get("capability_selection"), dict)
@@ -4657,12 +4667,20 @@ def generate(root: Path, *, run_id: str, timeout_sec: int, llm_backend: str, seg
             recover_commit_outcome(run_path.parent, state,
                 verify=lambda: verified_prefix(root, run_path.parent, state))
             return _generate(root, run_id=run_id, timeout_sec=timeout_sec,
-                llm_backend=llm_backend, segmented=segmented)
+                llm_backend=llm_backend, segmented=segmented, max_workers=max_workers)
     return _generate(root, run_id=run_id, timeout_sec=timeout_sec,
-        llm_backend=llm_backend, segmented=segmented)
+        llm_backend=llm_backend, segmented=segmented, max_workers=max_workers)
 
 
-def _generate(root: Path, *, run_id: str, timeout_sec: int, llm_backend: str, segmented: bool = True) -> dict[str, Any]:
+def _generate(
+    root: Path,
+    *,
+    run_id: str,
+    timeout_sec: int,
+    llm_backend: str,
+    segmented: bool = True,
+    max_workers: int | None = None,
+) -> dict[str, Any]:
     """Generate three isolated MVG proposals, then have an isolated reviewer select one."""
     # Legacy correction runs still use apply_restricted_patch; new candidates
     # are complete independent proposals and never patch another candidate.
@@ -4941,7 +4959,8 @@ Frozen manifest scope:
                 lineage=f"{label}-r{state['capability_selection'].get('generation', 1)}"),
             selector_factory=lambda workspace: invoke_for(workspace, workspace),
             worker_config={"runner": str(runner), "backend": llm_backend,
-                "backend_info": backend_info, "timeout_sec": timeout_sec})
+                "backend_info": backend_info, "timeout_sec": timeout_sec},
+            max_workers=max_workers)
 
     def generate_candidate(label: str) -> dict[str, Any]:
         prior_admission = state.get("candidate_admissions", {}).get(label) or {}
@@ -7341,6 +7360,7 @@ def main(argv: list[str] | None = None) -> int:
     p_generate.add_argument("--llm-backend", default="codex-cli")
     p_generate.add_argument("--max-new-dispatches", type=int, default=None)
     p_generate.add_argument("--pause-after-sec", type=int, default=None)
+    p_generate.add_argument("--max-workers", type=int, default=None)
 
     p_review = sub.add_parser("review")
     p_review.add_argument("--run-id", required=True)
@@ -7455,10 +7475,12 @@ def main(argv: list[str] | None = None) -> int:
                 run_invocation_limit=args.run_invocation_limit,
             )
         elif args.command == "generate":
+            gen_kwargs = {"max_workers": args.max_workers} if args.max_workers is not None else {}
             result = generate(
                 root, run_id=args.run_id,
                 timeout_sec=args.timeout_sec,
                 llm_backend=args.llm_backend,
+                **gen_kwargs,
             )
         elif args.command == "validate":
             result = validate(root, run_id=args.run_id)

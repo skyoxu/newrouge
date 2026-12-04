@@ -116,32 +116,34 @@ class Observations:
         return result
 
     def finish(self):
+        import _b_route_commit as commit
         diagnostics = []
-        for source, before in list(self.values.items()):
-            try:
-                after = self.read(source, optional=before is None)
-                if after != before:
-                    fail(codec.ReasonCode.FILE_CHANGED, source, "original observation", "changed")
-            except codec.CodecError as error:
-                diagnostics.append(error.diagnostic.to_dict())
-        for source in list(self.errors):
-            if source in self.values:
-                continue
-            try:
-                self.read(source, optional=True)
-            except codec.CodecError as error:
-                if error.diagnostic.to_dict() == self.errors[source]:
+        with commit.pass_cache_scope(fresh=True):
+            for source, before in list(self.values.items()):
+                try:
+                    after = self.read(source, optional=before is None)
+                    if after != before:
+                        fail(codec.ReasonCode.FILE_CHANGED, source, "original observation", "changed")
+                except codec.CodecError as error:
+                    diagnostics.append(error.diagnostic.to_dict())
+            for source in list(self.errors):
+                if source in self.values:
                     continue
-            diagnostics.append(codec.Diagnostic(codec.ReasonCode.FILE_CHANGED, codec.Stage.BUNDLE,
-                expected={"path": source, "value": "same failed observation"},
-                actual="changed observation", resume_ref=source).to_dict())
-        for directory in list(self.directories):
-            try:
-                self.scan(directory)
-            except (codec.CodecError, OSError, ValueError) as error:
-                diagnostics.append(error.diagnostic.to_dict() if isinstance(error, codec.CodecError)
-                    else codec.Diagnostic(codec.ReasonCode.FILE_CHANGED, codec.Stage.BUNDLE,
-                        expected=directory, actual="directory changed", resume_ref=directory).to_dict())
+                try:
+                    self.read(source, optional=True)
+                except codec.CodecError as error:
+                    if error.diagnostic.to_dict() == self.errors[source]:
+                        continue
+                diagnostics.append(codec.Diagnostic(codec.ReasonCode.FILE_CHANGED, codec.Stage.BUNDLE,
+                    expected={"path": source, "value": "same failed observation"},
+                    actual="changed observation", resume_ref=source).to_dict())
+            for directory in list(self.directories):
+                try:
+                    self.scan(directory)
+                except (codec.CodecError, OSError, ValueError) as error:
+                    diagnostics.append(error.diagnostic.to_dict() if isinstance(error, codec.CodecError)
+                        else codec.Diagnostic(codec.ReasonCode.FILE_CHANGED, codec.Stage.BUNDLE,
+                            expected=directory, actual="directory changed", resume_ref=directory).to_dict())
         return diagnostics
 
     def identities(self):

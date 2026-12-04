@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import threading
 import time
 import uuid
 
@@ -41,33 +42,41 @@ class Mailbox:
         self.directory, self.identity, self.timeout = directory, identity, timeout
         self.sequence = 0
         self.reservation = None
+        self._lock = threading.Lock()
+        self._local = threading.local()
 
     def request(self, kind, **payload):
-        self.sequence += 1
-        stem = str(self.sequence)
-        atomic_json(self.directory / (stem + ".request.json"), {
-            "identity": self.identity, "sequence": self.sequence, "kind": kind, **payload})
-        deadline = time.monotonic() + self.timeout
-        target = self.directory / (stem + ".response.json")
-        while time.monotonic() < deadline:
-            if target.is_file():
-                response = load_json(target)
-                if response.get("identity") != self.identity or response.get("sequence") != self.sequence:
-                    raise ValueError("worker_mailbox_response_identity_changed")
-                if response.get("error"):
-                    from _mvg_capability_append import RunBudgetExhausted, AppendBudgetExhausted
-                    error = response["error"]
-                    if error["type"] == "RunBudgetExhausted":
-                        raise RunBudgetExhausted(error["detail"])
-                    if error["type"] == "AppendBudgetExhausted":
-                        raise AppendBudgetExhausted(error["detail"])
-                    raise ValueError(error["detail"])
-                value = response.get("value")
-                if kind == "reserve":
-                    self.reservation = value
-                return value
-            time.sleep(.025)
-        raise RuntimeError("worker_coordinator_mailbox_timeout")
+        with self._lock:
+            self.sequence += 1
+            seq = self.sequence
+            stem = str(seq)
+            atomic_json(self.directory / (stem + ".request.json"), {
+                "identity": self.identity, "sequence": seq, "kind": kind, **payload})
+            deadline = time.monotonic() + self.timeout
+            target = self.directory / (stem + ".response.json")
+            while time.monotonic() < deadline:
+                if target.is_file():
+                    response = load_json(target)
+                    if response.get("identity") != self.identity or response.get("sequence") != seq:
+                        raise ValueError("worker_mailbox_response_identity_changed")
+                    if response.get("error"):
+                        from _mvg_capability_append import RunBudgetExhausted, AppendBudgetExhausted
+                        error = response["error"]
+                        if error["type"] == "RunBudgetExhausted":
+                            raise RunBudgetExhausted(error["detail"])
+                        if error["type"] == "AppendBudgetExhausted":
+                            raise AppendBudgetExhausted(error["detail"])
+                        if error["type"] == "SlicePauseRequested":
+                            from _mvg_capability_append import SlicePauseRequested
+                            raise SlicePauseRequested(error["detail"])
+                        raise ValueError(error["detail"])
+                    value = response.get("value")
+                    if kind == "reserve":
+                        self.reservation = value
+                        self._local.reservation = value
+                    return value
+                time.sleep(.025)
+            raise RuntimeError("worker_coordinator_mailbox_timeout")
 
 
 def runner_invoke(root, run_dir, state, workspace, config, mailbox):
@@ -113,12 +122,18 @@ def runner_invoke(root, run_dir, state, workspace, config, mailbox):
             from _b_route_planning_runtime import prepare_dispatch
             request, actual_payload, measurement = prepare_dispatch(root, run_dir, state, runner, sandbox,
                 prompt_path, schema, output, attempt, binding_path, timeout_sec=config["timeout_sec"])
-        previous_reservation = mailbox.reservation
+        local_state = getattr(mailbox, "_local", None)
+        # A fresh thread must never inherit a sibling thread's shared mailbox reservation.
+        previous_reservation = (getattr(local_state, "reservation", None)
+                                if local_state is not None else mailbox.reservation)
         if before_dispatch:
             returned_reservation = before_dispatch(request_identity=request)
             if is_3b(state) and isinstance(returned_reservation, dict):
                 mailbox.reservation = returned_reservation
-        reservation = mailbox.reservation
+                if local_state is not None:
+                    local_state.reservation = returned_reservation
+        reservation = (getattr(local_state, "reservation", None)
+                       if local_state is not None else mailbox.reservation)
         if not isinstance(reservation, dict) or reservation is previous_reservation:
             raise ValueError("worker_dispatch_requires_parent_reservation")
         dispatch_timeout = reservation.get("request_identity", {}).get("timeout_sec", config["timeout_sec"])
@@ -246,8 +261,15 @@ def _cleanup_candidate(process, job, job_dir, flags, *, primary_error, cleanup_t
     raise error
 
 
-def run_candidate(job_dir, data, *, reserve, cost_budget, outcome, inline=None, replacement=None, timeout_sec=None, should_pause=None):
-    """Run a real OS child; the optional inline callable is a unit-test seam."""
+def run_candidate(job_dir, data, *, reserve, cost_budget, outcome, inline=None, replacement=None, timeout_sec=None, should_pause=None, child_env=None):
+    """Run a real OS child; the optional inline callable is a unit-test seam.
+
+    child_env adds explicit overrides (for example NEWROGUE_3B_MAX_WORKERS="1" for
+    concurrent candidates) without mutating the coordinator's global os.environ.
+    """
+    if child_env is not None and (type(child_env) is not dict or any(
+            type(k) is not str or type(v) is not str for k, v in child_env.items())):
+        raise ValueError("worker_child_env_invalid")
     deadline = time.monotonic() + timeout_sec if timeout_sec is not None else None
     job_dir.mkdir(parents=True, exist_ok=False)
     identity = canonical_sha(data)
@@ -261,7 +283,7 @@ def run_candidate(job_dir, data, *, reserve, cost_budget, outcome, inline=None, 
         process = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--job", str(job_path), "--start-gate"],
             cwd=data["workspace"], stdout=log, stderr=subprocess.STDOUT,
             stdin=subprocess.PIPE,
-            env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}, creationflags=flags)
+            env={**os.environ, **(child_env or {}), "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}, creationflags=flags)
         try:
             if job is not None:
                 job.assign(process)
