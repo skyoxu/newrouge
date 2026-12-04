@@ -556,6 +556,7 @@ def _hard_gate_commands(task_files: list[str], task_links_max_warnings: int = -1
                 "scripts.python.tests.test_planning_dev_cli",
                 "scripts.python.tests.test_chapter6_route",
                 "scripts.python.tests.test_chapter7_ui_wiring",
+                "scripts.python.tests.test_code_size_ratchet",
                 "scripts.sc.tests.test_generate_knowledge_links",
                 "scripts.sc.tests.test_godot_scene_graph",
                 "scripts.sc.tests.test_project_health_navigation",
@@ -580,6 +581,10 @@ def _hard_gate_commands(task_files: list[str], task_links_max_warnings: int = -1
         {
             "name": "check_workflow_gate_enforcement",
             "cmd": ["py", "-3", "scripts/python/check_workflow_gate_enforcement.py"],
+        },
+        {
+            "name": "code_size_ratchet",
+            "cmd": ["py", "-3", "scripts/python/check_code_size_ratchet.py"],
         },
         {
             "name": "chapter7_ui_wiring_gate",

@@ -90,6 +90,7 @@ py -3 scripts/python/remind_overlay_task_drift.py --write --overlay-index docs/a
 - `validate_semantic_topology.py` (current worktree validation; source text uses the ledger's universal-newline hashing contract)
 - `check_gate_bundle_consistency.py`
 - `check_workflow_gate_enforcement.py`
+- `check_code_size_ratchet.py`
 - `validate_chapter7_ui_wiring.py` (profile-aware when invoked with `--chapter7-profile-path`)
 
 ### Soft Gates
