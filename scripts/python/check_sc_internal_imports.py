@@ -41,6 +41,20 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
+def _iter_sc_sources(sc_dir: Path) -> list[Path]:
+    sources = [p for p in sc_dir.glob("*.py") if not p.name.startswith("__")]
+    build_dir = sc_dir / "build"
+    if build_dir.is_dir():
+        sources.extend(p for p in build_dir.glob("*.py") if not p.name.startswith("__"))
+    sources.sort(key=lambda p: p.relative_to(sc_dir).as_posix())
+    return sources
+
+
+def _resolves_internal_module(src: Path, mod: str, *, sc_dir: Path, py_dir: Path) -> bool:
+    candidates = (src.parent / f"{mod}.py", sc_dir / f"{mod}.py", py_dir / f"{mod}.py")
+    return any(candidate.is_file() for candidate in candidates)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Check scripts/sc internal module imports.")
     ap.add_argument("--out", required=True, help="Output JSON path.")
@@ -48,7 +62,8 @@ def main() -> int:
 
     root = repo_root()
     sc_dir = root / "scripts" / "sc"
-    out_path = root / args.out
+    py_dir = root / "scripts" / "python"
+    out_path = Path(args.out) if Path(args.out).is_absolute() else (root / args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     if not sc_dir.exists():
@@ -56,26 +71,29 @@ def main() -> int:
         out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
         return 0
 
+    sources = _iter_sc_sources(sc_dir)
     imports: dict[str, set[str]] = {}
-    for py in sc_dir.glob("*.py"):
-        if py.name.startswith("__"):
-            continue
+    src_by_key: dict[str, Path] = {}
+    for py in sources:
+        rel_key = py.relative_to(sc_dir).as_posix()
+        src_by_key[rel_key] = py
         text = py.read_text(encoding="utf-8", errors="strict")
         mods = set(FROM_RE.findall(text)) | set(IMPORT_RE.findall(text))
         if mods:
-            imports[py.name] = set(mods)
+            imports[rel_key] = set(mods)
 
     missing: list[dict[str, Any]] = []
-    for src, mods in sorted(imports.items()):
+    for src_key, mods in sorted(imports.items()):
+        src_path = src_by_key[src_key]
         for mod in sorted(mods):
-            expected = sc_dir / f"{mod}.py"
-            if not expected.exists():
-                missing.append({"source": src, "module": mod, "expected": str(expected.relative_to(root).as_posix())})
+            if not _resolves_internal_module(src_path, mod, sc_dir=sc_dir, py_dir=py_dir):
+                expected = src_path.parent / f"{mod}.py"
+                missing.append({"source": src_key, "module": mod, "expected": str(expected.relative_to(root).as_posix())})
 
     payload = {
         "status": "ok" if not missing else "fail",
         "sc_dir": str(sc_dir.relative_to(root).as_posix()),
-        "sc_files_scanned": len(list(sc_dir.glob("*.py"))),
+        "sc_files_scanned": len(sources),
         "imports": {k: sorted(v) for k, v in sorted(imports.items())},
         "missing": missing,
     }

@@ -13,27 +13,30 @@ Usage (Windows):
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
 import sys
 import time
-import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 
 def _bootstrap_imports() -> None:
-    # scripts/sc/build/tdd.py -> scripts/sc/build -> scripts/sc and scripts/python
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
+    for candidate in (
+        Path(__file__).resolve().parent,
+        Path(__file__).resolve().parents[1],
+        Path(__file__).resolve().parents[2] / "python",
+    ):
+        text = str(candidate)
+        if text not in sys.path:
+            sys.path.insert(0, text)
 
 
 _bootstrap_imports()
 
-from _acceptance_verification_surface import collect_acceptance_verification  # noqa: E402
 from _acceptance_testgen_red import evaluate_direct_dotnet_red  # noqa: E402
+from _acceptance_verification_surface import collect_acceptance_verification  # noqa: E402
 import _b_route_chapter6_gate as _ch6_gate  # noqa: E402
 from _delivery_profile import (  # noqa: E402
     default_security_profile_for_delivery,
@@ -42,17 +45,34 @@ from _delivery_profile import (  # noqa: E402
     resolve_delivery_profile,
 )
 from _security_profile import resolve_security_profile  # noqa: E402
-from solution_target import resolve_test_solution_arg  # noqa: E402
 from _taskmaster import resolve_triplet  # noqa: E402
-from _util import ci_dir, repo_root, run_cmd, today_str, write_json, write_text  # noqa: E402
+from _tdd_prereq import bind_prereq_helpers  # noqa: E402
+from _tdd_runners import bind_runner_helpers  # noqa: E402
 from _tdd_shared import (  # noqa: E402
     assert_no_new_contract_files,
     check_no_task_red_test_skeletons,
     snapshot_contract_files,
     write_coverage_hotspots,
 )
+from _tdd_stages import execute_green_stage, execute_red_stage, execute_refactor_stage  # noqa: E402
+from _util import ci_dir, repo_root, run_cmd, today_str, write_json, write_text  # noqa: E402
+from solution_target import resolve_test_solution_arg  # noqa: E402
 
 DELIVERY_PROFILE_CHOICES = tuple(sorted(known_delivery_profiles()))
+_STRICT_RAW_TASK_ID_RE = re.compile(r"^[1-9][0-9]*(\.[1-9][0-9]*)?$", re.ASCII)
+
+
+class _LiveModuleProxy:
+    def __init__(self, namespace: dict[str, Any]) -> None:
+        self._ns = namespace
+
+    def __getattr__(self, name: str) -> Any:
+        return self._ns[name]
+
+
+_TDD_PROXY = _LiveModuleProxy(globals())
+globals().update(bind_prereq_helpers(_TDD_PROXY))
+globals().update(bind_runner_helpers(_TDD_PROXY))
 
 
 def _utc_now_iso() -> str:
@@ -65,7 +85,12 @@ def _finalize_summary(summary: dict[str, Any], *, start_monotonic: float) -> dic
     return summary
 
 
-def resolve_tdd_runtime(*, delivery_profile: str | None, security_profile: str | None, no_coverage_gate: bool) -> dict[str, Any]:
+def resolve_tdd_runtime(
+    *,
+    delivery_profile: str | None,
+    security_profile: str | None,
+    no_coverage_gate: bool,
+) -> dict[str, Any]:
     resolved_delivery_profile = resolve_delivery_profile(delivery_profile)
     resolved_security_profile = resolve_security_profile(
         security_profile or default_security_profile_for_delivery(resolved_delivery_profile)
@@ -118,667 +143,6 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
-def default_task_test_path(task_id: str) -> Path:
-    return repo_root() / "Game.Core.Tests" / "Tasks" / f"Task{task_id}RedTests.cs"
-
-
-def ensure_red_test_exists(task_id: str, title: str, *, allow_create: bool, out_dir: Path) -> Path | None:
-    target = default_task_test_path(task_id)
-    if target.exists():
-        return target
-    if not allow_create:
-        return None
-
-    target.parent.mkdir(parents=True, exist_ok=True)
-    class_name = f"Task{task_id}RedTests"
-    safe_title = " ".join(str(title).split())
-    content = f"""using FluentAssertions;
-using Xunit;
-
-namespace Game.Core.Tests.Tasks;
-
-public class {class_name}
-{{
-    [Fact]
-    public void Red_IsFailingUntilTaskIsImplemented()
-    {{
-        // This test is intentionally failing to start a TDD cycle.
-        true.Should().BeFalse(\"Task {task_id} not implemented yet: {safe_title}\");
-    }}
-}}
-"""
-    target.write_text(content, encoding="utf-8")
-    write_text(out_dir / "generated-red-test.txt", str(target))
-    return target
-
-
-def run_dotnet_test_filtered(task_id: str, *, solution: str, configuration: str, out_dir: Path) -> dict[str, Any]:
-    # Best-effort filter to keep the red stage scoped.
-    filter_expr = f"FullyQualifiedName~Game.Core.Tests.Tasks.Task{task_id}"
-    # A fresh directory prevents a failed invocation from consuming yesterday's TRX.
-    report_dir = out_dir / "direct-red" / uuid.uuid4().hex
-    report_dir.mkdir(parents=True, exist_ok=False)
-    trx_path = report_dir / "direct-red.trx"
-    cmd = [
-        "dotnet", "test", solution, "-c", configuration, "--filter", filter_expr,
-        "--results-directory", str(report_dir), "--logger", f"trx;LogFileName={trx_path.name}",
-    ]
-    rc, out = run_cmd(cmd, cwd=repo_root(), timeout_sec=900)
-    log_path = out_dir / "dotnet-test-filtered.log"
-    write_text(log_path, out)
-    return {
-        "name": "dotnet-test-filtered", "cmd": cmd, "rc": rc, "log": str(log_path),
-        "filter": filter_expr, "trx_path": str(trx_path),
-    }
-
-
-def _collect_task_test_refs(triplet: Any) -> list[str]:
-    refs: list[str] = []
-    for view in (getattr(triplet, "back", None), getattr(triplet, "gameplay", None)):
-        if not isinstance(view, dict):
-            continue
-        test_refs = view.get("test_refs")
-        if not isinstance(test_refs, list):
-            continue
-        for ref in test_refs:
-            ref_s = str(ref or "").strip()
-            if not ref_s:
-                continue
-            if not ref_s.lower().endswith(".cs"):
-                continue
-            refs.append(ref_s.replace("\\", "/"))
-    # preserve order but unique
-    seen: set[str] = set()
-    uniq: list[str] = []
-    for r in refs:
-        key = r.lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        uniq.append(r)
-    return uniq
-
-
-def _class_token_from_test_ref(test_ref: str) -> str | None:
-    name = Path(test_ref).stem.strip()
-    if not name:
-        return None
-    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) is None:
-        return None
-    return name
-
-
-def _build_green_filter_expr(*, task_id: str, triplet: Any) -> tuple[str, list[str]]:
-    refs = _collect_task_test_refs(triplet)
-    tokens: list[str] = []
-    for ref in refs:
-        token = _class_token_from_test_ref(ref)
-        if token:
-            tokens.append(token)
-
-    # Fallback to task-scoped namespace/class naming.
-    if not tokens:
-        tokens = [f"Task{task_id}"]
-
-    # `dotnet test --filter` uses `|` as OR.
-    terms = [f"FullyQualifiedName~{token}" for token in tokens]
-    return "|".join(terms), refs
-
-
-def run_sc_analyze_task_context(*, task_id: str, out_dir: Path) -> dict[str, Any]:
-    # Ensure logs/ci/<date>/sc-analyze/task_context.json exists and is fresh enough for this TDD stage.
-    # We intentionally use the repo's deterministic analyzer (no LLM).
-    cmd = [
-        "py",
-        "-3",
-        "scripts/sc/analyze.py",
-        "--task-id",
-        str(task_id),
-        "--focus",
-        "all",
-        "--depth",
-        "quick",
-        "--format",
-        "json",
-    ]
-    rc, out = run_cmd(cmd, cwd=repo_root(), timeout_sec=900)
-    log_path = out_dir / "sc-analyze.log"
-    write_text(log_path, out)
-    return {"name": "sc-analyze", "cmd": cmd, "rc": rc, "log": str(log_path), "status": "ok" if rc == 0 else "fail"}
-
-
-def _read_json(path: Path) -> dict[str, Any]:
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
-    return payload if isinstance(payload, dict) else {}
-
-
-def _normalize_task_id(value: Any) -> str:
-    return str(value or "").split(".", 1)[0].strip()
-
-
-def _find_latest_red_first_summary(task_id: str) -> tuple[Path | None, dict[str, Any]]:
-    logs_root = repo_root() / "logs" / "ci"
-    if not logs_root.exists():
-        return None, {}
-    candidates = sorted(
-        [item for item in logs_root.glob(f"*/sc-llm-acceptance-tests/summary-{task_id}.json") if item.is_file()],
-        key=lambda item: item.stat().st_mtime,
-        reverse=True,
-    )
-    for candidate in candidates:
-        payload = _read_json(candidate)
-        if _normalize_task_id(payload.get("task_id")) != task_id:
-            continue
-        return candidate, payload
-    return None, {}
-
-
-def _find_latest_green_summary(task_id: str) -> tuple[Path | None, dict[str, Any]]:
-    logs_root = repo_root() / "logs" / "ci"
-    if not logs_root.exists():
-        return None, {}
-    candidates = sorted(
-        [item for item in logs_root.glob("*/sc-build-tdd/summary.json") if item.is_file()],
-        key=lambda item: item.stat().st_mtime,
-        reverse=True,
-    )
-    for candidate in candidates:
-        payload = _read_json(candidate)
-        if str(payload.get("stage") or "").strip().lower() != "green":
-            continue
-        task_info = payload.get("task")
-        summary_task_id = _normalize_task_id(task_info.get("task_id")) if isinstance(task_info, dict) else ""
-        if summary_task_id != task_id:
-            continue
-        return candidate, payload
-    return None, {}
-
-
-def _green_prerequisite_surface_state(triplet: Any | None) -> dict[str, Any]:
-    if triplet is None:
-        return {
-            "metadata_present": False,
-            "manual_only": False,
-            "automated_obligations": [],
-            "integration_obligations": [],
-            "human_obligations": [],
-            "red_not_required": False,
-            "unclassified_anchors": [],
-            "errors": [],
-        }
-
-    mapping = collect_acceptance_verification(triplet)
-    if not mapping:
-        return {
-            "metadata_present": False,
-            "manual_only": False,
-            "automated_obligations": [],
-            "integration_obligations": [],
-            "human_obligations": [],
-            "red_not_required": False,
-            "unclassified_anchors": [],
-            "errors": [],
-        }
-
-    task_id = str(getattr(triplet, "task_id", "") or "").strip()
-    acceptance_anchors: set[str] = set()
-    for view in (getattr(triplet, "back", None), getattr(triplet, "gameplay", None)):
-        if not isinstance(view, dict):
-            continue
-        acceptance = view.get("acceptance")
-        if not isinstance(acceptance, list):
-            continue
-        for index, _item in enumerate(acceptance, start=1):
-            acceptance_anchors.add(f"ACC:T{task_id}.{index}")
-
-    automated: list[str] = []
-    integration: list[str] = []
-    human: list[str] = []
-    errors: list[str] = []
-    for anchor, row in sorted(mapping.items()):
-        obligations = row.get("obligations") if isinstance(row, dict) else None
-        rows = obligations if isinstance(obligations, list) and obligations else [row]
-        for index, obligation in enumerate(rows, start=1):
-            if not isinstance(obligation, dict):
-                errors.append(f"{anchor}: verification obligation #{index} must be an object")
-                continue
-            label = anchor
-            if isinstance(obligations, list):
-                obligation_id = str(obligation.get("obligation_id") or "").strip()
-                label = f"{anchor}#{obligation_id or index}"
-            surface = str(obligation.get("verification_surface") or "").strip()
-            if surface == "human-experience":
-                human.append(label)
-                primary = obligation.get("primary_evidence")
-                if (
-                    obligation.get("human_evidence_required") is not True
-                    or not isinstance(primary, list)
-                    or not primary
-                    or any(not str(item or "").strip() for item in primary)
-                ):
-                    errors.append(f"{label}: human manual preflight requires bound primary_evidence and human_evidence_required=true")
-                status = str(obligation.get("human_evidence_status") or "").strip().lower()
-                if status not in {"pending", "failed", "passed"}:
-                    errors.append(f"{label}: human manual preflight requires explicit pending/failed/passed status")
-                if status == "passed" and not str(obligation.get("human_evidence_revision") or "").strip():
-                    errors.append(f"{label}: passed human evidence requires human_evidence_revision")
-            elif surface == "player-journey":
-                journey_scope = str(obligation.get("journey_scope") or "task-local").strip().lower()
-                if journey_scope == "task-local":
-                    automated.append(label)
-                elif journey_scope in {"mvg-critical", "mvg-full"}:
-                    integration.append(label)
-                    expected_mode = "critical" if journey_scope == "mvg-critical" else "full"
-                    primary = obligation.get("primary_evidence")
-                    manifest_refs = [
-                        str(item or "").strip().replace("\\", "/")
-                        for item in primary
-                        if isinstance(item, str)
-                        and str(item or "").strip().replace("\\", "/").startswith("docs/testing/mvg/")
-                        and str(item or "").strip().lower().endswith(".json")
-                    ] if isinstance(primary, list) else []
-                    valid_manifest = False
-                    for manifest_ref in manifest_refs:
-                        manifest_path = repo_root() / manifest_ref
-                        try:
-                            manifest_payload = json.loads(manifest_path.read_text(encoding="utf-8"))
-                        except (OSError, json.JSONDecodeError):
-                            continue
-                        coverage = manifest_payload.get("coverage") if isinstance(manifest_payload, dict) else None
-                        if isinstance(coverage, dict) and str(coverage.get("mode") or "").strip().lower() == expected_mode:
-                            valid_manifest = True
-                            break
-                    if not valid_manifest:
-                        errors.append(
-                            f"{label}: {journey_scope} requires a readable docs/testing/mvg manifest "
-                            f"with coverage.mode={expected_mode}"
-                        )
-                else:
-                    errors.append(f"{label}: invalid journey_scope={journey_scope or '<missing>'}")
-            elif surface in {"core-behavior", "godot-scene"}:
-                automated.append(label)
-            else:
-                errors.append(f"{label}: invalid or missing verification_surface")
-
-    unclassified = sorted(anchor for anchor in acceptance_anchors if anchor not in mapping)
-    manual_only = bool(mapping) and bool(human) and not automated and not integration and not unclassified and not errors
-    red_not_required = bool(mapping) and bool(human or integration) and not automated and not unclassified and not errors
-    return {
-        "metadata_present": True,
-        "manual_only": manual_only,
-        "red_not_required": red_not_required,
-        "automated_obligations": automated,
-        "integration_obligations": integration,
-        "human_obligations": human,
-        "unclassified_anchors": unclassified,
-        "errors": errors,
-    }
-
-
-def validate_green_red_prerequisite(*, task_id: str, out_dir: Path, triplet: Any | None = None) -> dict[str, Any]:
-    surface_state = _green_prerequisite_surface_state(triplet)
-    errors: list[str] = list(surface_state.get("errors") or [])
-    failed_refs: list[str] = []
-    summary_path: Path | None = None
-    payload: dict[str, Any] = {}
-    if surface_state.get("unclassified_anchors"):
-        errors.append(
-            "verification surface metadata is partial; unclassified anchors cannot waive RED: "
-            + ", ".join(surface_state["unclassified_anchors"])
-        )
-
-    if not surface_state.get("red_not_required"):
-        summary_path, payload = _find_latest_red_first_summary(task_id)
-        if summary_path is None:
-            errors.append("missing red-first summary: run workflow chapter 6.4 first")
-        else:
-            if str(payload.get("tdd_stage") or "").strip().lower() != "red-first":
-                errors.append("latest acceptance test summary is not red-first")
-            results = payload.get("results")
-            if isinstance(results, list):
-                for item in results:
-                    if not isinstance(item, dict):
-                        continue
-                    if str(item.get("status") or "").strip().lower() == "fail":
-                        failed_refs.append(str(item.get("ref") or "").strip())
-            if failed_refs:
-                errors.append(f"red-first summary contains failed refs: {len(failed_refs)}")
-            created = int(payload.get("created") or 0)
-            if created > 0:
-                red_verify = payload.get("red_verify")
-                red_status = str(red_verify.get("status") or "").strip().lower() if isinstance(red_verify, dict) else ""
-                if red_status != "ok":
-                    errors.append("red-first created new tests but red_verify.status is not ok")
-
-    log_path = out_dir / "validate_green_red_prerequisite.log"
-    lines = [
-        f"task_id={task_id}",
-        f"summary_path={summary_path if summary_path is not None else ''}",
-        f"errors={len(errors)}",
-        f"manual_only={bool(surface_state.get('manual_only'))}",
-        f"red_not_required={bool(surface_state.get('red_not_required'))}",
-        f"automated_obligations={len(surface_state.get('automated_obligations') or [])}",
-        f"integration_obligations={len(surface_state.get('integration_obligations') or [])}",
-        f"human_obligations={len(surface_state.get('human_obligations') or [])}",
-    ]
-    for ref in failed_refs[:30]:
-        lines.append(f"FAILED_REF: {ref}")
-    for err in errors:
-        lines.append(f"ERROR: {err}")
-    write_text(log_path, "\n".join(lines) + "\n")
-    return {
-        "name": "validate_green_red_prerequisite",
-        "cmd": ["internal:validate_green_red_prerequisite"],
-        "rc": 0 if not errors else 1,
-        "log": str(log_path),
-        "status": "ok" if not errors else "fail",
-        "summary_path": str(summary_path) if summary_path is not None else "",
-        "manual_only": bool(surface_state.get("manual_only")),
-        "red_not_required": bool(surface_state.get("red_not_required")),
-        "automated_obligations": list(surface_state.get("automated_obligations") or []),
-        "integration_obligations": list(surface_state.get("integration_obligations") or []),
-        "human_obligations": list(surface_state.get("human_obligations") or []),
-        "unclassified_anchors": list(surface_state.get("unclassified_anchors") or []),
-        "errors": errors,
-    }
-
-
-def validate_refactor_green_prerequisite(*, task_id: str, out_dir: Path) -> dict[str, Any]:
-    summary_path, payload = _find_latest_green_summary(task_id)
-    errors: list[str] = []
-    if summary_path is None:
-        errors.append("missing green summary: run workflow chapter 6.5 first")
-    else:
-        if str(payload.get("status") or "").strip().lower() != "ok":
-            errors.append(f"latest green summary status is not ok: {payload.get('status')}")
-
-    log_path = out_dir / "validate_refactor_green_prerequisite.log"
-    lines = [
-        f"task_id={task_id}",
-        f"summary_path={summary_path if summary_path is not None else ''}",
-        f"errors={len(errors)}",
-    ]
-    for err in errors:
-        lines.append(f"ERROR: {err}")
-    write_text(log_path, "\n".join(lines) + "\n")
-    return {
-        "name": "validate_refactor_green_prerequisite",
-        "cmd": ["internal:validate_refactor_green_prerequisite"],
-        "rc": 0 if not errors else 1,
-        "log": str(log_path),
-        "status": "ok" if not errors else "fail",
-        "summary_path": str(summary_path) if summary_path is not None else "",
-        "errors": errors,
-    }
-
-
-def validate_task_context_required_fields(*, task_id: str, stage: str, out_dir: Path) -> dict[str, Any]:
-    # Hard gate: TDD stages MUST use the full triplet semantics (master/back/gameplay) captured by sc-analyze.
-    ctx_path = repo_root() / "logs" / "ci" / today_str() / "sc-analyze" / f"task_context.{task_id}.json"
-
-    cmd = [
-        "py",
-        "-3",
-        "scripts/python/validate_task_context_required_fields.py",
-        "--task-id",
-        str(task_id),
-        "--stage",
-        str(stage),
-        "--context",
-        str(ctx_path),
-        "--out",
-        str(out_dir / "task-context-required.json"),
-    ]
-    rc, out = run_cmd(cmd, cwd=repo_root(), timeout_sec=60)
-    log_path = out_dir / "validate-task-context-required.log"
-    write_text(log_path, out)
-    return {"name": "validate_task_context_required_fields", "cmd": cmd, "rc": rc, "log": str(log_path), "status": "ok" if rc == 0 else "fail"}
-
-
-def run_task_preflight(*, triplet: Any, out_dir: Path) -> dict[str, Any]:
-    errors: list[str] = []
-    warnings: list[str] = []
-
-    task_id = str(getattr(triplet, "task_id", "") or "").strip()
-    master = dict(getattr(triplet, "master", {}) or {})
-    back = dict(getattr(triplet, "back", {}) or {})
-    gameplay = dict(getattr(triplet, "gameplay", {}) or {})
-
-    if not task_id:
-        errors.append("missing task_id in triplet")
-    if not str(master.get("title") or "").strip():
-        errors.append("missing master.title")
-    if not isinstance(back.get("acceptance"), list):
-        warnings.append("missing back.acceptance list")
-    if not isinstance(gameplay.get("acceptance"), list):
-        warnings.append("missing gameplay.acceptance list")
-
-    payload = {
-        "task_id": task_id,
-        "errors": errors,
-        "warnings": warnings,
-        "status": "ok" if not errors else "fail",
-    }
-    out_json = out_dir / "task-preflight.json"
-    write_json(out_json, payload)
-    log_path = out_dir / "task-preflight.log"
-    if errors:
-        write_text(log_path, "\n".join([f"ERROR: {item}" for item in errors]) + "\n")
-        return {
-            "name": "task_preflight",
-            "cmd": ["internal:task_preflight"],
-            "rc": 1,
-            "log": str(log_path),
-            "status": "fail",
-            "errors": errors,
-            "warnings": warnings,
-            "out": str(out_json),
-        }
-
-    lines = [f"OK: task_id={task_id}", f"warnings={len(warnings)}"]
-    lines.extend([f"WARN: {item}" for item in warnings])
-    write_text(log_path, "\n".join(lines) + "\n")
-    return {
-        "name": "task_preflight",
-        "cmd": ["internal:task_preflight"],
-        "rc": 0,
-        "log": str(log_path),
-        "status": "ok",
-        "warnings": warnings,
-        "out": str(out_json),
-    }
-
-
-def run_green_gate(
-    *,
-    task_id: str,
-    triplet: Any,
-    solution: str,
-    configuration: str,
-    out_dir: Path,
-    coverage_gate: bool,
-    coverage_lines_min: int,
-    coverage_branches_min: int,
-    green_scope: str,
-) -> dict[str, Any]:
-    prev_lines_min = os.environ.get("COVERAGE_LINES_MIN")
-    prev_branches_min = os.environ.get("COVERAGE_BRANCHES_MIN")
-    prev_gate_mode = os.environ.get("COVERAGE_GATE_MODE")
-
-    coverage_gate_enabled = (green_scope == "all") and bool(coverage_gate)
-    if coverage_gate_enabled:
-        os.environ["COVERAGE_LINES_MIN"] = str(max(0, int(coverage_lines_min)))
-        os.environ["COVERAGE_BRANCHES_MIN"] = str(max(0, int(coverage_branches_min)))
-        os.environ["COVERAGE_GATE_MODE"] = "hard"
-    else:
-        # Task-scoped green should validate correctness quickly without global denominator drift.
-        os.environ.pop("COVERAGE_LINES_MIN", None)
-        os.environ.pop("COVERAGE_BRANCHES_MIN", None)
-        os.environ["COVERAGE_GATE_MODE"] = "soft"
-
-    cmd = ["py", "-3", "scripts/python/run_dotnet.py", "--solution", solution, "--configuration", configuration]
-    filter_expr = ""
-    filter_refs: list[str] = []
-    if green_scope == "task":
-        filter_expr, filter_refs = _build_green_filter_expr(task_id=task_id, triplet=triplet)
-        cmd.extend(["--filter", filter_expr])
-
-    try:
-        inner_timeout_ms = int(os.environ.get("DOTNET_TEST_TIMEOUT_MS", "1800000") or "1800000")
-    except ValueError:
-        inner_timeout_ms = 1_800_000
-    inner_timeout_ms = max(60_000, inner_timeout_ms)
-    outer_timeout_sec = max(1_800, int(inner_timeout_ms / 1000) + 120)
-
-    try:
-        rc, out = run_cmd(cmd, cwd=repo_root(), timeout_sec=outer_timeout_sec)
-    finally:
-        if prev_lines_min is None:
-            os.environ.pop("COVERAGE_LINES_MIN", None)
-        else:
-            os.environ["COVERAGE_LINES_MIN"] = prev_lines_min
-        if prev_branches_min is None:
-            os.environ.pop("COVERAGE_BRANCHES_MIN", None)
-        else:
-            os.environ["COVERAGE_BRANCHES_MIN"] = prev_branches_min
-        if prev_gate_mode is None:
-            os.environ.pop("COVERAGE_GATE_MODE", None)
-        else:
-            os.environ["COVERAGE_GATE_MODE"] = prev_gate_mode
-    log_path = out_dir / "run_dotnet.log"
-    write_text(log_path, out)
-    return {
-        "name": "run_dotnet",
-        "cmd": cmd,
-        "rc": rc,
-        "log": str(log_path),
-        "stdout": out,
-        "inner_timeout_ms": inner_timeout_ms,
-        "outer_timeout_sec": outer_timeout_sec,
-        "scope": green_scope,
-        "coverage_gate_enabled": coverage_gate_enabled,
-        "filter": filter_expr,
-        "test_refs": filter_refs,
-    }
-
-
-def run_refactor_checks(out_dir: Path, *, task_id: str) -> list[dict[str, Any]]:
-    steps: list[dict[str, Any]] = []
-    steps.append(check_no_task_red_test_skeletons(out_dir))
-    # Hard gate: every task must have non-empty test_refs evidence in both task views.
-    # This is enforced at refactor stage, when test files are expected to be stable.
-    test_refs_script = repo_root() / "scripts" / "python" / "validate_task_test_refs.py"
-    test_refs_log = out_dir / "validate_task_test_refs.log"
-    if not test_refs_script.exists():
-        write_text(
-            test_refs_log,
-            "FAIL: missing scripts/python/validate_task_test_refs.py\n"
-            "Fix:\n"
-            "  - git pull (or restore the file)\n",
-        )
-        steps.append(
-            {
-                "name": "validate_task_test_refs",
-                "cmd": ["py", "-3", "scripts/python/validate_task_test_refs.py"],
-                "rc": 1,
-                "log": str(test_refs_log),
-                "status": "fail",
-                "reason": "missing:validate_task_test_refs.py",
-            }
-        )
-    else:
-        cmd = [
-            "py",
-            "-3",
-            "scripts/python/validate_task_test_refs.py",
-            "--task-id",
-            str(task_id),
-            "--out",
-            str(out_dir / "task-test-refs.json"),
-            "--require-non-empty",
-        ]
-        rc, out = run_cmd(cmd, cwd=repo_root(), timeout_sec=60)
-        write_text(test_refs_log, out)
-        steps.append(
-            {
-                "name": "validate_task_test_refs",
-                "cmd": cmd,
-                "rc": rc,
-                "log": str(test_refs_log),
-                "status": "ok" if rc == 0 else "fail",
-            }
-        )
-
-    # Hard gate: acceptance items must map to deterministic evidence via "Refs:" and be included in test_refs.
-    acceptance_cmd = [
-        "py",
-        "-3",
-        "scripts/python/validate_acceptance_refs.py",
-        "--task-id",
-        str(task_id),
-        "--stage",
-        "refactor",
-        "--out",
-        str(out_dir / "acceptance-refs.json"),
-    ]
-    acceptance_rc, acceptance_out = run_cmd(acceptance_cmd, cwd=repo_root(), timeout_sec=60)
-    acceptance_log = out_dir / "validate_acceptance_refs.log"
-    write_text(acceptance_log, acceptance_out)
-    steps.append(
-        {
-            "name": "validate_acceptance_refs",
-            "cmd": acceptance_cmd,
-            "rc": acceptance_rc,
-            "log": str(acceptance_log),
-            "status": "ok" if acceptance_rc == 0 else "fail",
-        }
-    )
-
-    # Hard gate: referenced tests must contain ACC:T<id>.<n> anchors for each acceptance item.
-    anchors_cmd = [
-        "py",
-        "-3",
-        "scripts/python/validate_acceptance_anchors.py",
-        "--task-id",
-        str(task_id),
-        "--stage",
-        "refactor",
-        "--out",
-        str(out_dir / "acceptance-anchors.json"),
-    ]
-    anchors_rc, anchors_out = run_cmd(anchors_cmd, cwd=repo_root(), timeout_sec=60)
-    anchors_log = out_dir / "validate_acceptance_anchors.log"
-    write_text(anchors_log, anchors_out)
-    steps.append(
-        {
-            "name": "validate_acceptance_anchors",
-            "cmd": anchors_cmd,
-            "rc": anchors_rc,
-            "log": str(anchors_log),
-            "status": "ok" if anchors_rc == 0 else "fail",
-        }
-    )
-    candidates = [
-        ("check_test_naming", ["py", "-3", "scripts/python/check_test_naming.py", "--task-id", str(task_id), "--style", "should_when"], "scripts/python/check_test_naming.py"),
-        ("check_tasks_all_refs", ["py", "-3", "scripts/python/check_tasks_all_refs.py"], "scripts/python/check_tasks_all_refs.py"),
-        ("validate_contracts", ["py", "-3", "scripts/python/validate_contracts.py"], "scripts/python/validate_contracts.py"),
-    ]
-    for name, cmd, requires in candidates:
-        log_path = out_dir / f"{name}.log"
-        if not (repo_root() / requires).exists():
-            write_text(log_path, f"SKIP missing: {requires}\n")
-            steps.append({"name": name, "cmd": cmd, "rc": 0, "log": str(log_path), "status": "skipped", "reason": f"missing:{requires}"})
-            continue
-
-        rc, out = run_cmd(cmd, cwd=repo_root(), timeout_sec=900)
-        write_text(log_path, out)
-        steps.append({"name": name, "cmd": cmd, "rc": rc, "log": str(log_path), "status": "ok" if rc == 0 else "fail"})
-    return steps
-
-
 def _check_b_route_tdd_gate(task_id: str, *, step_name: str, expected_digest: str | None = None) -> dict[str, Any]:
     gate_res = _ch6_gate.enforce_internal_script_gate(
         repo_root(),
@@ -804,40 +168,41 @@ def _is_false_green_step(step: dict[str, Any] | None) -> bool:
         return True
     status = str(step.get("status") or "").strip().lower()
     reason = str(step.get("reason") or "").strip().lower()
-    if status in {"planned", "skipped", ""}:
-        return True
-    if "planned" in reason:
-        return True
-    return False
+    return status in {"planned", "skipped", ""} or "planned" in reason
 
 
-_STRICT_RAW_TASK_ID_RE = re.compile(r"^[1-9][0-9]*(\.[1-9][0-9]*)?$", re.ASCII)
+def _validate_entry_b_route_gate(task_id_arg: str | None) -> int | None:
+    if task_id_arg is not None:
+        raw_arg = str(task_id_arg)
+        if _STRICT_RAW_TASK_ID_RE.fullmatch(raw_arg) is None:
+            print("[sc-build-tdd] ERROR: --task-id must be an ASCII positive integer.")
+            return 2
+        try:
+            _check_b_route_tdd_gate(raw_arg.split(".", 1)[0], step_name="entry")
+        except _ch6_gate.Chapter6GateBlockedError as exc:
+            print(_ch6_gate.format_gate_block_message("sc-build-tdd", exc.gate_result))
+            return 2
+        return None
+
+    presence = _ch6_gate.detect_b_route_presence(repo_root(), None)
+    if (
+        presence.get("has_b_traces")
+        or presence.get("capability_apply_pending")
+        or presence.get("pending_journals")
+        or presence.get("na_labels")
+    ):
+        print("[sc-build-tdd] BLOCKED by b-route-chapter6-gate: --task-id is required on B-route repositories.")
+        return 2
+    return None
 
 
 def main() -> int:
     start_monotonic = time.monotonic()
     args = build_parser().parse_args()
-    if args.task_id is not None:
-        raw_arg = str(args.task_id)
-        if _STRICT_RAW_TASK_ID_RE.fullmatch(raw_arg) is None:
-            print("[sc-build-tdd] ERROR: --task-id must be an ASCII positive integer.")
-            return 2
-        raw_tid = raw_arg.split(".", 1)[0]
-        try:
-            _check_b_route_tdd_gate(raw_tid, step_name="entry")
-        except _ch6_gate.Chapter6GateBlockedError as exc:
-            print(_ch6_gate.format_gate_block_message("sc-build-tdd", exc.gate_result))
-            return 2
-    else:
-        presence = _ch6_gate.detect_b_route_presence(repo_root(), None)
-        if (
-            presence.get("has_b_traces")
-            or presence.get("capability_apply_pending")
-            or presence.get("pending_journals")
-            or presence.get("na_labels")
-        ):
-            print("[sc-build-tdd] BLOCKED by b-route-chapter6-gate: --task-id is required on B-route repositories.")
-            return 2
+    entry_rc = _validate_entry_b_route_gate(args.task_id)
+    if entry_rc is not None:
+        return entry_rc
+
     runtime = resolve_tdd_runtime(
         delivery_profile=args.delivery_profile,
         security_profile=args.security_profile,
@@ -846,7 +211,6 @@ def main() -> int:
     os.environ["DELIVERY_PROFILE"] = str(runtime["delivery_profile"])
     os.environ["SECURITY_PROFILE"] = str(runtime["security_profile"])
     out_dir = ci_dir("sc-build-tdd")
-
     before_contracts = snapshot_contract_files()
 
     summary: dict[str, Any] = {
@@ -860,16 +224,15 @@ def main() -> int:
         "default_b_enabled": False,
         "started_at": _utc_now_iso(),
         "steps": [],
+        "solution": resolve_test_solution_arg(args.solution, root=repo_root()),
     }
-    resolved_solution = resolve_test_solution_arg(args.solution, root=repo_root())
-    summary["solution"] = resolved_solution
-
     triplet = resolve_triplet(task_id=args.task_id)
     try:
         entry_gate = _check_b_route_tdd_gate(str(triplet.task_id), step_name="resolved_triplet")
     except _ch6_gate.Chapter6GateBlockedError as exc:
         print(_ch6_gate.format_gate_block_message("sc-build-tdd", exc.gate_result))
         return 2
+
     expected_digest = entry_gate.get("input_set_digest")
     summary["b_route_gate"] = entry_gate
     summary["task"] = {
@@ -881,191 +244,21 @@ def main() -> int:
         "overlay": triplet.overlay(),
         "taskdoc": triplet.taskdoc_path,
     }
-
     if args.stage == "red":
-        preflight_step = run_task_preflight(triplet=triplet, out_dir=out_dir)
-        summary["steps"].append(preflight_step)
-        if preflight_step["rc"] != 0:
-            write_json(out_dir / "summary.json", _finalize_summary(summary, start_monotonic=start_monotonic))
-            print(f"SC_BUILD_TDD status=fail out={out_dir}")
-            assert_no_new_contract_files(before_contracts, allow_changes=bool(args.allow_contract_changes))
-            return 1
-        summary["steps"].append(run_sc_analyze_task_context(task_id=triplet.task_id, out_dir=out_dir))
-        ctx_step = validate_task_context_required_fields(task_id=triplet.task_id, stage="red", out_dir=out_dir)
-        summary["steps"].append(ctx_step)
-        if ctx_step["rc"] != 0:
-            write_json(out_dir / "summary.json", _finalize_summary(summary, start_monotonic=start_monotonic))
-            print(f"SC_BUILD_TDD status=fail out={out_dir}")
-            assert_no_new_contract_files(before_contracts, allow_changes=bool(args.allow_contract_changes))
-            return 1
-
-        try:
-            _check_b_route_tdd_gate(str(triplet.task_id), step_name="before_ensure_red_test_exists", expected_digest=expected_digest)
-        except _ch6_gate.Chapter6GateBlockedError as exc:
-            print(_ch6_gate.format_gate_block_message("sc-build-tdd", exc.gate_result))
-            return 2
-        test_path = ensure_red_test_exists(
-            triplet.task_id,
-            str(triplet.master.get("title") or ""),
-            allow_create=args.generate_red_test,
-            out_dir=out_dir,
+        return execute_red_stage(
+            args, triplet=triplet, resolved_solution=summary["solution"], out_dir=out_dir, summary=summary,
+            expected_digest=expected_digest, start_monotonic=start_monotonic, before_contracts=before_contracts, tdd_mod=_TDD_PROXY,
         )
-        if not test_path:
-            write_json(out_dir / "summary.json", _finalize_summary(summary, start_monotonic=start_monotonic))
-            print("[sc-build-tdd] ERROR: no task-scoped test found. Use --generate-red-test to create one.")
-            return 2
-
-        try:
-            _check_b_route_tdd_gate(str(triplet.task_id), step_name="before_run_dotnet_test_filtered", expected_digest=expected_digest)
-        except _ch6_gate.Chapter6GateBlockedError as exc:
-            print(_ch6_gate.format_gate_block_message("sc-build-tdd", exc.gate_result))
-            return 2
-        step = run_dotnet_test_filtered(
-            triplet.task_id,
-            solution=resolved_solution,
-            configuration=args.configuration,
-            out_dir=out_dir,
-        )
-        summary["steps"].append(step)
-
-        verify_log_path = Path(str(step.get("log") or ""))
-        verify_log_text = (
-            verify_log_path.read_text(encoding="utf-8", errors="ignore")
-            if verify_log_path.is_file()
-            else ""
-        )
-        expected_refs = _collect_task_test_refs(triplet)
-        expected_refs.append(str(test_path).replace("\\", "/"))
-        red_verify = evaluate_direct_dotnet_red(
-            test_step=step,
-            verify_log_text=verify_log_text,
-            expected_test_refs=expected_refs,
-        )
-        summary["red_verify"] = red_verify
-        summary["status"] = "ok" if red_verify["status"] == "ok" else "fail"
-        write_json(out_dir / "summary.json", _finalize_summary(summary, start_monotonic=start_monotonic))
-        print(f"SC_BUILD_TDD status={summary['status']} out={out_dir}")
-        assert_no_new_contract_files(before_contracts, allow_changes=bool(args.allow_contract_changes))
-        return 0 if summary["status"] == "ok" else 1
-
     if args.stage == "green":
-        prereq_step = validate_green_red_prerequisite(task_id=triplet.task_id, out_dir=out_dir, triplet=triplet)
-        summary["steps"].append(prereq_step)
-        if prereq_step["rc"] != 0:
-            write_json(out_dir / "summary.json", _finalize_summary(summary, start_monotonic=start_monotonic))
-            print(f"SC_BUILD_TDD status=fail out={out_dir}")
-            assert_no_new_contract_files(before_contracts, allow_changes=bool(args.allow_contract_changes))
-            return 1
-
-        preflight_step = run_task_preflight(triplet=triplet, out_dir=out_dir)
-        summary["steps"].append(preflight_step)
-        if preflight_step["rc"] != 0:
-            write_json(out_dir / "summary.json", _finalize_summary(summary, start_monotonic=start_monotonic))
-            print(f"SC_BUILD_TDD status=fail out={out_dir}")
-            assert_no_new_contract_files(before_contracts, allow_changes=bool(args.allow_contract_changes))
-            return 1
-        summary["steps"].append(run_sc_analyze_task_context(task_id=triplet.task_id, out_dir=out_dir))
-        ctx_step = validate_task_context_required_fields(task_id=triplet.task_id, stage="green", out_dir=out_dir)
-        summary["steps"].append(ctx_step)
-        if ctx_step["rc"] != 0:
-            write_json(out_dir / "summary.json", _finalize_summary(summary, start_monotonic=start_monotonic))
-            print(f"SC_BUILD_TDD status=fail out={out_dir}")
-            assert_no_new_contract_files(before_contracts, allow_changes=bool(args.allow_contract_changes))
-            return 1
-        try:
-            _check_b_route_tdd_gate(str(triplet.task_id), step_name="before_run_green_gate", expected_digest=expected_digest)
-        except _ch6_gate.Chapter6GateBlockedError as exc:
-            print(_ch6_gate.format_gate_block_message("sc-build-tdd", exc.gate_result))
-            return 2
-        step = run_green_gate(
-            task_id=triplet.task_id,
-            triplet=triplet,
-            solution=resolved_solution,
-            configuration=args.configuration,
-            out_dir=out_dir,
-            coverage_gate=bool(runtime["coverage_gate"]),
-            coverage_lines_min=int(runtime["coverage_lines_min"]),
-            coverage_branches_min=int(runtime["coverage_branches_min"]),
-            green_scope=args.green_scope,
+        return execute_green_stage(
+            args, triplet=triplet, runtime=runtime, resolved_solution=summary["solution"], out_dir=out_dir, summary=summary,
+            expected_digest=expected_digest, start_monotonic=start_monotonic, before_contracts=before_contracts, tdd_mod=_TDD_PROXY,
         )
-        summary["steps"].append(step)
-        if step["rc"] == 2:
-            summary["steps"].append(write_coverage_hotspots(ci_out_dir=out_dir, run_dotnet_output=step.get("stdout") or ""))
-        green_ok = step["rc"] == 0 and not _is_false_green_step(step)
-        summary["status"] = "ok" if green_ok else "fail"
-        write_json(out_dir / "summary.json", _finalize_summary(summary, start_monotonic=start_monotonic))
-        print(f"SC_BUILD_TDD status={summary['status']} out={out_dir}")
-        assert_no_new_contract_files(before_contracts, allow_changes=bool(args.allow_contract_changes))
-        return 0 if green_ok else 1
-
     if args.stage == "refactor":
-        prereq_step = validate_refactor_green_prerequisite(task_id=triplet.task_id, out_dir=out_dir)
-        summary["steps"].append(prereq_step)
-        if prereq_step["rc"] != 0:
-            write_json(out_dir / "summary.json", _finalize_summary(summary, start_monotonic=start_monotonic))
-            print(f"SC_BUILD_TDD status=fail out={out_dir}")
-            assert_no_new_contract_files(before_contracts, allow_changes=bool(args.allow_contract_changes))
-            return 1
-
-        preflight_step = run_task_preflight(triplet=triplet, out_dir=out_dir)
-        summary["steps"].append(preflight_step)
-        if preflight_step["rc"] != 0:
-            write_json(out_dir / "summary.json", _finalize_summary(summary, start_monotonic=start_monotonic))
-            print(f"SC_BUILD_TDD status=fail out={out_dir}")
-            assert_no_new_contract_files(before_contracts, allow_changes=bool(args.allow_contract_changes))
-            return 1
-        summary["steps"].append(run_sc_analyze_task_context(task_id=triplet.task_id, out_dir=out_dir))
-        ctx_step = validate_task_context_required_fields(task_id=triplet.task_id, stage="refactor", out_dir=out_dir)
-        summary["steps"].append(ctx_step)
-        if ctx_step["rc"] != 0:
-            write_json(out_dir / "summary.json", _finalize_summary(summary, start_monotonic=start_monotonic))
-            print(f"SC_BUILD_TDD status=fail out={out_dir}")
-            assert_no_new_contract_files(before_contracts, allow_changes=bool(args.allow_contract_changes))
-            return 1
-
-        try:
-            _check_b_route_tdd_gate(str(triplet.task_id), step_name="before_run_refactor_checks", expected_digest=expected_digest)
-        except _ch6_gate.Chapter6GateBlockedError as exc:
-            print(_ch6_gate.format_gate_block_message("sc-build-tdd", exc.gate_result))
-            return 2
-        steps = run_refactor_checks(out_dir, task_id=triplet.task_id)
-        summary["steps"].extend(steps)
-        executed_steps = [s for s in steps if str(s.get("status") or "").strip().lower() != "skipped"]
-        summary["status"] = "ok" if (bool(executed_steps) and all(s["rc"] == 0 for s in steps) and all(str(s.get("status") or "").strip().lower() != "planned" for s in steps)) else "fail"
-        write_json(out_dir / "summary.json", _finalize_summary(summary, start_monotonic=start_monotonic))
-
-        if summary["status"] != "ok":
-            failed = [s for s in steps if s.get("rc") != 0]
-            print(f"SC_BUILD_TDD status=fail out={out_dir} failed_steps={len(failed)}")
-
-            def _print_top_errors(json_path: Path, *, label: str, max_items: int = 12) -> None:
-                if not json_path.exists():
-                    return
-                try:
-                    payload = json.loads(json_path.read_text(encoding="utf-8"))
-                except Exception:
-                    return
-                errs = payload.get("errors")
-                if not isinstance(errs, list) or not errs:
-                    return
-                print(f"{label}:")
-                for e in [str(x) for x in errs[:max_items]]:
-                    print(f"  - {e}")
-                if len(errs) > max_items:
-                    print(f"  ... ({len(errs) - max_items} more)")
-
-            _print_top_errors(out_dir / "acceptance-refs.json", label="ACCEPTANCE_REFS_TOP_ERRORS")
-            _print_top_errors(out_dir / "task-test-refs.json", label="TASK_TEST_REFS_TOP_ERRORS")
-            print("Fix hints:")
-            print(f"  - Check logs: {out_dir}")
-            print(f"  - Ensure every acceptance item has 'Refs:' and referenced files exist")
-            print(f"  - Ensure refs are included in test_refs (or run update_task_test_refs_from_acceptance_refs.py)")
-        else:
-            print(f"SC_BUILD_TDD status=ok out={out_dir}")
-
-        assert_no_new_contract_files(before_contracts, allow_changes=bool(args.allow_contract_changes))
-        return 0 if summary["status"] == "ok" else 1
-
+        return execute_refactor_stage(
+            args, triplet=triplet, out_dir=out_dir, summary=summary, expected_digest=expected_digest,
+            start_monotonic=start_monotonic, before_contracts=before_contracts, tdd_mod=_TDD_PROXY,
+        )
     write_json(out_dir / "summary.json", _finalize_summary(summary, start_monotonic=start_monotonic))
     return 1
 

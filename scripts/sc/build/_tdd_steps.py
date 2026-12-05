@@ -195,6 +195,52 @@ def build_summary(*, stage: str, allow_contract_changes: bool, triplet: Any) -> 
     }
 
 
+def run_task_preflight(*, triplet: Any, out_dir: Path) -> dict[str, Any]:
+    root = repo_root()
+    errors: list[str] = []
+    missing_contract_refs: list[str] = []
+    task_id = str(getattr(triplet, "task_id", "") or "").strip()
+    overlay_candidates: list[str] = []
+    master_overlay = str(triplet.overlay() or "").strip() if hasattr(triplet, "overlay") else ""
+    if master_overlay:
+        overlay_candidates.append(master_overlay)
+    for view in (getattr(triplet, "back", None), getattr(triplet, "gameplay", None)):
+        if not isinstance(view, dict):
+            continue
+        for item in list(view.get("overlay_refs") or []):
+            ref = str(item or "").strip()
+            if ref and ref not in overlay_candidates:
+                overlay_candidates.append(ref)
+        for item in list(view.get("contractRefs") or []):
+            cref = str(item or "").strip()
+            if cref and not (root / cref).is_file():
+                missing_contract_refs.append(cref)
+                errors.append(f"missing contract ref: {cref}")
+    for oref in overlay_candidates:
+        if not (root / oref).is_file():
+            errors.append(f"missing overlay ref: {oref}")
+
+    payload = {
+        "task_id": task_id,
+        "errors": errors,
+        "missing_contract_refs": missing_contract_refs,
+        "status": "ok" if not errors else "fail",
+    }
+    out_json = out_dir / "task-preflight.json"
+    write_json(out_json, payload)
+    log_path = out_dir / "task-preflight.log"
+    write_text(log_path, ("\n".join(errors) + "\n") if errors else f"OK: task_id={task_id}\n")
+    return {
+        "name": "task_preflight",
+        "cmd": ["internal:task_preflight"],
+        "rc": 0 if not errors else 1,
+        "log": str(log_path),
+        "status": "ok" if not errors else "fail",
+        "errors": errors,
+        "out": str(out_json),
+    }
+
+
 def write_summary(out_dir: Path, summary: dict[str, Any]) -> None:
     write_json(out_dir / "summary.json", summary)
 
