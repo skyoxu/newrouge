@@ -153,6 +153,8 @@ on:
       - 'scripts/sc/build/_tdd_*.py'
       - 'scripts/sc/run_review_pipeline.py'
       - 'scripts/sc/llm_review_needs_fix_fast.py'
+      - 'scripts/sc/_needs_fix_*.py'
+      - 'scripts/sc/_review_pipeline_*.py'
       - 'scripts/sc/_llm_review_engine.py'
       - 'scripts/sc/acceptance_check.py'
       - 'scripts/sc/test.py'

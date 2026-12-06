@@ -3,22 +3,22 @@
 - Title: Wave 0-4 Codebase Ratchet, Doc Slimming, Audit-Closure Decoupling, and Modular Split
 - Status: active
 - Branch: build/cloud-epic2-recovery-20261111
-- Git Head: bbf6c048
+- Git Head: e6e88cd9
 - Goal: Establish a deterministic 3-level code-size and audit-closure ratchet gate in Wave 0, then execute contract-preserving documentation slimming, audit-closure leaf extraction, and modular splits across Waves 1-4 without breaking B-route authority, consumer alignment, or Windows CI gates.
 - Scope: Repository-level Python tooling under `scripts/python/` and `scripts/sc/`, gate wiring in `scripts/python/run_gate_bundle.py`, governance docs under `docs/workflows/` and `docs/agents/`, and Wave 3-4 planning/audit modules. Strictly excludes `workflow.md`, `sanguo.md`, `.claude/**`, `.agents/skills/bmad-*`, `_bmad/**`, Lock Set 1, and Story 25 AST-locked files.
-- Current step: Wave 2B (next batch of low-risk non-closure oversized module splits into `<= 400`-line contract-preserving facades plus flat `scripts/python/_<owner>_*.py` helpers, monotonically shrinking `docs/workflows/code-size-ratchet.json`).
-- Last completed step: Wave 1 committed at `bbf6c048` (`docs(workflows): slim AGENTS.md and script-entrypoints-index.md`); Wave 2A split of `scripts/python/dev_cli.py` + `_dev_cli_*.py` and `scripts/sc/build/tdd.py` + `_tdd_*.py` verified (`oversized_files` 275 -> 273, `oversized_functions` 998 -> 992, `tool_identity_closure_max` 165).
+- Current step: Wave 3
+- Last completed step: Wave 2
 - Stop-loss: Stop immediately if any hard gate regresses, if `check_code_size_ratchet.py` enters `tool_identity` closure, if Lock Set 1 or Story 25 AST-locked files would need edits, or if any newly created Python file exceeds 400 lines or any newly created function exceeds 80 lines.
-- Next action: Commit Wave 2A via parent orchestrator and launch Wave 2B non-closure oversized module splits.
+- Next action: Commit Wave 2B (`scripts/sc/llm_review_needs_fix_fast.py` + 7 `_needs_fix_*.py` helpers and `scripts/sc/run_review_pipeline.py` + 8 `_review_pipeline_*.py` helpers; `oversized_files` 273 -> 271, `oversized_functions` 992 -> 979, `tool_identity_closure_max` 165) via parent orchestrator and launch Wave 3 audit-closure leaf decoupling and `ADR-0064`.
 - Recovery command: `py -3 -B scripts/python/check_code_size_ratchet.py` and `py -3 -B scripts/python/validate_recovery_docs.py`
-- Open questions: None for Wave 0-2A; Wave 3 will finalize `ADR-0064` wording for `rules_identity` / `policy_observations` synchronization before tightening `tool_identity_closure_max`.
+- Open questions: None for Wave 0-2; Wave 3 will finalize `ADR-0064` wording for `rules_identity` / `policy_observations` synchronization before tightening `tool_identity_closure_max`.
 - Exit criteria: Wave 0-4 gates green, 3-level ratchet active in `run_gate_bundle.py`, `tool_identity` closure tightened from 165-171 down to ~30-38 in Wave 3, and `plan_capabilities.py` / `plan_mvg.py` split into `<= 400`-line contract-preserving facades plus flat helpers in Wave 4.
 - Related ADRs: `docs/adr/ADR-0040-b-route-stages-authority-and-activation.md` (Wave 3 adds planned `ADR-0064`)
 - Related decision logs: n/a (no irreversible policy/authority change in Wave 0; Wave 3 closure policy change will record ADR and decision log if required)
 - Related task id(s): n/a (repository-level engineering governance and refactoring program spanning multiple B-route tooling modules rather than a single Taskmaster gameplay task)
 - Related run id: n/a (deterministic offline governance and modularization work, not tied to a single Chapter 6 pipeline run id)
 - Related latest.json: n/a (no Chapter 6 task pipeline `latest.json` artifact applies to Wave 0-4 tooling governance)
-- Related pipeline artifacts: `logs/ci/2026-12-04/wave0-ratchet/verify.log`, `logs/ci/2026-12-04/code-size-ratchet/summary.json`, `logs/ci/2026-12-04/wave1-docs/verify.log`, `logs/ci/2026-12-05/wave2a-split/verify.log`, `logs/ci/2026-12-05/wave2a-split/sc-internal-imports.json`
+- Related pipeline artifacts: `logs/ci/2026-12-04/wave0-ratchet/verify.log`, `logs/ci/2026-12-04/code-size-ratchet/summary.json`, `logs/ci/2026-12-04/wave1-docs/verify.log`, `logs/ci/2026-12-05/wave2a-split/verify.log`, `logs/ci/2026-12-05/wave2a-split/sc-internal-imports.json`, `logs/ci/2026-12-06/wave2b-verify/verify.log`, `logs/ci/2026-12-06/wave2b-verify/sc-imports.json`
 
 ## Why Rewritten From Original Draft
 
