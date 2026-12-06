@@ -228,7 +228,7 @@ class RepairOriginTraversalTests(unittest.TestCase):
     def leaves(self, graph, stack):
         def name(binding):
             return Path(binding["output_path"]).stem
-        def reserved(run, row):
+        def reserved(run, row, state=None, check_originals=True):
             graph["reserved_reads"] += 1
             return graph["bindings"][Path(row["request_identity"]["output_path"]).stem]
         def raw(binding):

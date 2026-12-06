@@ -25,6 +25,7 @@ import _b_route_commit as commit
 import _b_route_commit_projection as projection
 import _b_route_consumer_alignment as alignment
 import _b_route_default_switch as default_switch
+import _b_route_migration_closeout as closeout
 import _b_route_planning_page as planning_page
 import _b_route_records as records
 import _b_route_schema_resources as schema_resources
@@ -72,12 +73,7 @@ def _rewind_clone_to_pre_switch(dst: Path) -> None:
         if sh.get("scope_id") == default_switch.TARGET_SCOPE:
             continue
         if sh.get("scope_id") == pol_file_scope:
-            sh = {
-                "scope_id": pol_file_scope,
-                "plan_refs": [],
-                "binding_refs": [],
-                "receipt_ref": op53_ref,
-            }
+            sh = {"scope_id": pol_file_scope, "plan_refs": [], "binding_refs": [], "receipt_ref": op53_ref}
         new_heads.append(sh)
     cat_doc["scope_heads"] = new_heads
     cat_path.write_bytes(projection.serialized(cat_doc))
@@ -100,6 +96,8 @@ def _rewind_clone_to_pre_switch(dst: Path) -> None:
                 if (sh.get("receipt_ref") or {}).get("entity_id") == "OP-reward-52-adopt-20261126":
                     sh["receipt_ref"] = op52_ref
             cat_path.write_bytes(projection.serialized(cat_doc))
+    if not (dst / closeout.SNAPSHOT_REL).is_file():
+        closeout._compact_clean_clone_commits_in_isolated_ws(dst)
 
 
 def _materialize_pre_switch_clone(dst: Path) -> None:

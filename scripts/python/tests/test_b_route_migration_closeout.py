@@ -63,7 +63,7 @@ def _restore_mutable_work_clone(src_tpl: Path, work_clone: Path) -> None:
             shutil.copytree(src_dir, dst_dir)
     src_logs = src_tpl / "logs"
     dst_logs = work_clone / "logs"
-    if not (work_clone / closeout.SNAPSHOT_REL).is_file():
+    if not (src_tpl / closeout.SNAPSHOT_REL).is_file() or not (work_clone / closeout.SNAPSHOT_REL).is_file():
         if dst_logs.exists():
             shutil.rmtree(dst_logs)
         if src_logs.exists():
@@ -190,16 +190,13 @@ class BRouteMigrationCloseoutTests(unittest.TestCase):
         self.assertTrue(ac1["checks"]["insufficient_b_governance_blocked_not_legacy_a"], ac1)
         self.assertTrue(ac1["checks"]["binding_compensation_preserved_history_status_and_b_origins"], ac1)
         with self._mutable_workspace() as iso:
+            if not (iso / closeout.SNAPSHOT_REL).is_file():
+                closeout._compact_clean_clone_commits_in_isolated_ws(iso)
             _, pol_before = closeout._read_json(iso, closeout.POLICY_PATH)
-            comp_cand = default_switch.build_candidate_policy(
-                iso, current_policy_doc=pol_before, target_default_route="A", a_write_allowed=True,
-            )
+            comp_cand = default_switch.build_candidate_policy(iso, current_policy_doc=pol_before, target_default_route="A", a_write_allowed=True)
             comp_req = default_switch.build_switch_request(
-                iso,
-                operation_id="OP-test04-policy-comp",
-                action="compensate_policy_switch",
-                candidate_policy=comp_cand,
-                compensates=closeout._switch_compensates_relation(iso, default_switch.DEFAULT_OPERATION_ID),
+                iso, operation_id="OP-test04-policy-comp", action="compensate_policy_switch",
+                candidate_policy=comp_cand, compensates=closeout._switch_compensates_relation(iso, default_switch.DEFAULT_OPERATION_ID),
             )
             default_switch._execute_commit_lifecycle(iso, "OP-test04-policy-comp", comp_req)
             closeout._publish_binding_compensation_rev6(

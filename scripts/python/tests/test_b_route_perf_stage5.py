@@ -114,6 +114,8 @@ class BRoutePerfStage5Tests(PerfRuntimeTemplateMixin, unittest.TestCase):
         pending = [(0, 1, {}, {}, "p0"), (1, 2, {}, {}, "p1"), (2, 3, {}, {}, "p2")]
 
         def _make_factory(mode: str):
+            barrier = threading.Barrier(2) if mode == "pause_vs_err" else None
+
             def _factory(call_dir: Path):
                 call_dir.mkdir(parents=True, exist_ok=True)
                 def _invoke(_prm, call_no, *, output_name, output_schema_path, output_schema, before_dispatch):
@@ -122,6 +124,8 @@ class BRoutePerfStage5Tests(PerfRuntimeTemplateMixin, unittest.TestCase):
                     if mode == "raise_before_bd" and call_no == 1:
                         raise RuntimeError("early_abort_before_bd")
                     before_dispatch({"call_no": call_no})
+                    if barrier is not None and call_no in (1, 2):
+                        barrier.wait(timeout=3.0)
                     if mode == "pause_vs_err" and call_no == 1:
                         raise SlicePauseRequested("b_route_slice_pause_requested")
                     if mode == "pause_vs_err" and call_no == 2:

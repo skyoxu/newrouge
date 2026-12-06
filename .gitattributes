@@ -25,6 +25,25 @@ scripts/** text eol=lf
 # Semantic topology manifests are hashed from canonical Git text-blob bytes.
 docs/planning/semantic-topology/** text eol=lf
 
+# B-route formal records and schemas are verified by raw-byte SHA-256 digest (LF canonical).
+docs/planning/b-route/** text eol=lf
+# reward-scope-baseline.v1.json digest in migration-closeout.v1.json is pinned to CRLF bytes.
+docs/planning/b-route/reward-scope-baseline.v1.json text eol=crlf
+# m1-full.json raw_digest is pinned across committed B-route records to its exact bytes.
+docs/testing/mvg/m1-full.json -text
+
+# Reward pilot source and test files pinned by raw-byte SHA-256 digest in B-route records (LF canonical).
+Game.Core/Services/Reward/RewardPresentationSnapshot.cs text eol=lf
+Game.Core/Services/Reward/RewardProductionCommandService.cs text eol=lf
+Game.Core/Services/Reward/RewardProductionStateOwner.cs text eol=lf
+Game.Core.Tests/Services/Reward/RewardContinueBoundaryRecoveryTests.cs text eol=lf
+Game.Core.Tests/Services/Reward/RewardProductionCommandServiceTests.cs text eol=lf
+Game.Godot/Scripts/Reward/RewardProductionSessionBridge.cs text eol=lf
+Game.Godot/Scripts/Reward/RewardSceneThinAdapter.cs text eol=lf
+Game.Godot/Scripts/RewardScene.gd text eol=lf
+Tests.Godot/tests/Scenes/Reward/test_reward_continue_and_reentry_boundary.gd text eol=lf
+Tests.Godot/tests/Scenes/Reward/test_reward_thin_adapter_production_flow.gd text eol=lf
+
 # Binary files (no EOL conversions)
 *.png  binary
 *.jpg  binary

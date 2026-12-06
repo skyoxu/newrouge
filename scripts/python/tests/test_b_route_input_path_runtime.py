@@ -59,20 +59,22 @@ class InputPathRuntimeTests(unittest.TestCase):
         tree = ast.parse(source.read_bytes())
         blocks = []
         for node in ast.walk(tree):
-            for _name, value in ast.iter_fields(node):
-                if not isinstance(value, list):
-                    continue
-                for index, item in enumerate(value):
-                    if (isinstance(item, ast.Assign) and len(item.targets) == 1
-                            and isinstance(item.targets[0], ast.Name) and item.targets[0].id == "lifecycle_name"):
-                        statements = []
-                        for statement in value[index:]:
-                            if (isinstance(statement, ast.Assign) and isinstance(statement.value, ast.Call)
-                                    and isinstance(statement.value.func, ast.Name) and statement.value.func.id == "run_candidate"):
-                                break
-                            statements.append(statement)
-                        if len(statements) > 1:
-                            blocks.append(statements)
+            if not (isinstance(node, ast.FunctionDef) and node.name == "_resolve_worker_lifecycle_name"):
+                continue
+            for index, item in enumerate(node.body):
+                if (isinstance(item, ast.Assign) and len(item.targets) == 1
+                        and isinstance(item.targets[0], ast.Name) and item.targets[0].id == "lifecycle_name"):
+                    statements = []
+                    for statement in node.body[index:]:
+                        if isinstance(statement, ast.Return):
+                            break
+                        if (isinstance(statement, ast.If)
+                                and any(isinstance(n, ast.Name) and n.id == "workspace"
+                                        for n in ast.walk(statement.test))):
+                            break
+                        statements.append(statement)
+                    if len(statements) > 1:
+                        blocks.append(statements)
         if len(blocks) != 1:
             raise AssertionError("Expected exactly the native lifecycle routing block")
         return compile(ast.fix_missing_locations(ast.Module(body=blocks[0], type_ignores=[])), str(source), "exec")

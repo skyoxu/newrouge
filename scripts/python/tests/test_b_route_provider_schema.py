@@ -242,7 +242,7 @@ class ProviderSchemaTests(unittest.TestCase):
             errors = runtime.proof_errors(self.root, active, {}, proof)
             self.assertIn("stop after source resolution", errors[0])
             route.assert_called_once_with(self.root, active, proof)
-            frozen.assert_called_once_with(self.root, original)
+            frozen.assert_called_once_with(self.root, original, check_originals=True)
         with patch.object(transition, "source_state_for_proof", side_effect=ValueError("unpinned proof")), \
                 patch.object(runtime, "frozen_input") as frozen:
             self.assertIn("unpinned proof", runtime.proof_errors(self.root, active, {}, proof)[0])

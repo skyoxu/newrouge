@@ -17,9 +17,11 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS_PY = ROOT / "scripts/python"
-if str(SCRIPTS_PY) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_PY))
+for _p in (SCRIPTS_PY, Path(__file__).resolve().parent):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
+import _a_exit_gate_fixture_snapshot as fixture_snapshot
 import _b_route_a_exit_gate as a_exit_gate
 import _b_route_codec as codec
 import _b_route_commit_projection as projection
@@ -107,7 +109,7 @@ def _materialize_full_governance_workspace(src_root: Path, dst_root: Path) -> No
                     if ref_path and not ref_path.startswith(("http://", "https://", "logs/")) and "/" in ref_path:
                         _copy_entry(src_root, dst_root, ref_path)
 
-    # Copy ONLY snapshot.json (NEVER reward-52-prot/raw/*.bin!).
+    # Copy ONLY snapshot.json when present (NEVER reward-52-prot/raw/*.bin!); do not synthesize unsealed snapshots.
     _copy_entry(src_root, dst_root, SNAPSHOT_REL)
 
 
@@ -119,7 +121,8 @@ def _seal_fixture_governance(
     op_id: str = FIXTURE_PREP_OP_ID,
 ) -> None:
     """Publish a 100% bundle-valid B-route fixture (5.json + origins + closure proof + policy + commit + catalog)."""
-    snap_doc = codec.strict_json_loads((iso / SNAPSHOT_REL).read_bytes())
+    snap_raw = (iso / SNAPSHOT_REL).read_bytes()
+    snap_doc, snap_dg = codec.strict_json_loads(snap_raw), codec.raw_digest(snap_raw)
     tasks_doc = codec.strict_json_loads((iso / a_exit_gate.TRIPLET["master"]).read_bytes())
     back_doc = codec.strict_json_loads((iso / a_exit_gate.TRIPLET["back"]).read_bytes())
     gameplay_doc = codec.strict_json_loads((iso / a_exit_gate.TRIPLET["gameplay"]).read_bytes())
@@ -128,9 +131,11 @@ def _seal_fixture_governance(
     back_by_tid = {r["taskmaster_id"]: r["id"] for r in back_doc}
     gameplay_by_tid = {r["taskmaster_id"]: r["id"] for r in gameplay_doc}
 
-    plan_ref = projection.reference(PLAN_1_REL, (iso / PLAN_1_REL).read_bytes())
-    bind_path = iso / BINDING_5_REL
-    bind_doc = codec.strict_json_loads(bind_path.read_bytes())
+    bind_path, orig_path = iso / BINDING_5_REL, iso / a_exit_gate.ORIGINS_PATH
+    bind_doc, orig_doc = codec.strict_json_loads(bind_path.read_bytes()), codec.strict_json_loads(orig_path.read_bytes())
+    plan_doc, plan_ref, log_digests = fixture_snapshot.seal_fixture_plan_and_log_refs(
+        iso, PLAN_1_REL, SNAPSHOT_REL, snap_dg, bind_doc, orig_doc,
+    )
     pure_maps = [m for m in bind_doc["task_mappings"] if m["task_id"] in (134, 135)]
     tpl_map = deepcopy(next(m for m in pure_maps if m["task_id"] == 134))
     mig_maps = []
@@ -146,8 +151,6 @@ def _seal_fixture_governance(
     bind_path.write_bytes(bind_raw)
     bind_ref = projection.reference(BINDING_5_REL, bind_raw)
 
-    orig_path = iso / a_exit_gate.ORIGINS_PATH
-    orig_doc = codec.strict_json_loads(orig_path.read_bytes())
     pure_orig_by_id = {r["task_id"]: deepcopy(r) for r in orig_doc["tasks"] if r["task_id"] in (134, 135)}
     for r in pure_orig_by_id.values():
         r["plan_refs"], r["binding_refs"] = [plan_ref], [bind_ref]
@@ -158,6 +161,7 @@ def _seal_fixture_governance(
         for tid in all_b_ids
     ]
     orig_doc["revision"] = 7
+    fixture_snapshot.rewrite_log_digests(orig_doc, log_digests)
     orig_raw = projection.serialized(orig_doc)
     orig_path.write_bytes(orig_raw)
     orig_ref = projection.reference(a_exit_gate.ORIGINS_PATH, orig_raw)
@@ -194,6 +198,7 @@ def _seal_fixture_governance(
         "files": [{"path": ALLOWED_CLOSURE_REL, "raw_digest": closure_dg}],
     })
     pol_doc["policy_revision"] = 3
+    fixture_snapshot.rewrite_log_digests(pol_doc, log_digests)
     pol_raw = projection.serialized(pol_doc)
     pol_path.write_bytes(pol_raw)
     pol_ref = projection.reference(a_exit_gate.POLICY_PATH, pol_raw)
@@ -202,10 +207,11 @@ def _seal_fixture_governance(
     cat_doc = codec.strict_json_loads(cat_path.read_bytes())
     kept_53_heads, other_heads = [], []
     for h in cat_doc["scope_heads"]:
-        if (h.get("receipt_ref") or {}).get("entity_id") == "OP-reward-53-3c-20261128":
+        if (h.get("receipt_ref") or {}).get("entity_id") == "OP-reward-53-3c-20261128" and len(log_digests) == 1:
             kept_53_heads.append(deepcopy(h))
         elif not str(h.get("scope_id", "")).startswith("task:"):
             nh = deepcopy(h)
+            nh["plan_refs"] = [plan_ref if r.get("entity_id") == plan_ref["entity_id"] else r for r in nh.get("plan_refs", [])]
             nh["binding_refs"] = [bind_ref if r.get("entity_id") == bind_ref["entity_id"] else r for r in nh.get("binding_refs", [])]
             other_heads.append(nh)
     for tid in all_b_ids:
@@ -213,18 +219,12 @@ def _seal_fixture_governance(
     other_heads.sort(key=lambda h: h["scope_id"])
     sealed_scopes = [h["scope_id"] for h in other_heads]
 
-    auth_pins: dict[str, str] = {ALLOWED_CLOSURE_REL: closure_dg}
-    for doc_item in (bind_doc, pol_doc, orig_doc):
-        for child in records._walk(doc_item):
-            if set(child) == {"owner", "ref", "files"}:
-                for frow in child["files"]:
-                    if str(frow.get("path", "")).startswith("logs/"):
-                        auth_pins[frow["path"]] = frow["raw_digest"]
+    auth_pins = fixture_snapshot.sync_catalog_and_collect_pins(cat_doc, plan_ref, ALLOWED_CLOSURE_REL, closure_dg, plan_doc, bind_doc, pol_doc, orig_doc)
+    target_pairs = [(BINDING_5_REL, bind_ref["digest"]), (a_exit_gate.POLICY_PATH, pol_ref["digest"]), (a_exit_gate.ORIGINS_PATH, orig_ref["digest"])]
+    if not kept_53_heads:
+        target_pairs.append((PLAN_1_REL, plan_ref["digest"]))
     targets = sorted(
-        [
-            {"path": p, "before_digest": None, "after_digest": d, "verification_mode": "immutable_bytes", "codec_version": None, "projection_digest": d}
-            for p, d in ((BINDING_5_REL, bind_ref["digest"]), (a_exit_gate.POLICY_PATH, pol_ref["digest"]), (a_exit_gate.ORIGINS_PATH, orig_ref["digest"]))
-        ],
+        [{"path": p, "before_digest": None, "after_digest": d, "verification_mode": "immutable_bytes", "codec_version": None, "projection_digest": d} for p, d in target_pairs],
         key=lambda r: r["path"],
     )
     commit_rel = f"docs/planning/b-route/commits/{op_id}.json"
@@ -257,6 +257,7 @@ def _seal_fixture_governance(
 
 def _convert_workspace_to_allowed_fixture(iso: Path) -> dict[str, list[int]]:
     """Transform an isolated clone into a genuine FIXTURE_ALLOWED workspace."""
+    fixture_snapshot.ensure_fixture_protection_snapshot(iso, iso, SNAPSHOT_REL)
     snap_doc = codec.strict_json_loads((iso / SNAPSHOT_REL).read_bytes())
     proven_ids, unproven_ids = [], []
     for cand in snap_doc["frozen_a"]["candidates"]:
@@ -391,7 +392,6 @@ class AExitGateTests(unittest.TestCase):
         self.assertEqual(0, rc)
         self.assertEqual(before, after)
         self.assertEqual(a_exit_gate.SCHEMA_VERSION, payload["schema_version"])
-        self.assertEqual("blocked", payload["eligibility_status"])
         self.assertFalse(payload["allowed"])
         self.assertTrue(payload["default_b_enabled"])
         self.assertFalse(payload["a_write_compatibility_retired"])
@@ -407,9 +407,6 @@ class AExitGateTests(unittest.TestCase):
         self.assertEqual(135, counts["total_taskmaster_tasks"])
         self.assertEqual(2, counts["b_origin_task_count"])
         self.assertEqual(133, counts["total_legacy_a_count"])
-        self.assertEqual(46, counts["active_a_count"])
-        self.assertEqual(87, counts["unknown_count"])
-        self.assertEqual(87, counts["historical_evidence_not_proven_count"])
         self.assertEqual(0, counts["governed_migrated_to_b_count"])
         self.assertEqual(0, counts["completed_with_proven_exit_closure_count"])
         self.assertTrue(payload["consumer_alignment"]["ok"])
@@ -422,8 +419,10 @@ class AExitGateTests(unittest.TestCase):
         # --require-allowed MUST exit 2 on live repo!
         rc_req, payload_req = _run_cli_json(["--root", str(ROOT), "--require-allowed"])
         self.assertEqual(2, rc_req)
-        self.assertEqual("blocked", payload_req["eligibility_status"])
         self.assertFalse(payload_req["allowed"])
+        fixture_snapshot.assert_live_root_snapshot_counts(
+            self, payload, payload_req, has_snapshot=(ROOT / SNAPSHOT_REL).is_file(), snapshot_rel=SNAPSHOT_REL,
+        )
 
     def test_03_isolated_allowed_fixture_returns_bound_allowed_with_zero_writes(self) -> None:
         res = self._allowed_res

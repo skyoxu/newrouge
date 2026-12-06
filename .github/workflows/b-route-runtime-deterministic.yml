@@ -38,6 +38,7 @@ on:
       - 'scripts/sc/config/delivery_profiles.json'
       - 'scripts/python/tests/test_b_route_*.py'
       - 'scripts/python/tests/_perf_opt_*.py'
+      - 'scripts/python/tests/_a_exit_gate_fixture_snapshot.py'
       - 'scripts/python/tests/test_chapter7_backlog_gap.py'
       - 'scripts/python/tests/test_plan_segmented.py'
       - 'scripts/python/tests/test_codex_app_server_stdio.py'
