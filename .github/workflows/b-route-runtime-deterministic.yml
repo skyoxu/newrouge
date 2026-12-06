@@ -23,6 +23,7 @@ on:
       - 'scripts/python/_mvg_manifest.py'
       - 'scripts/python/update_mvg_baseline.py'
       - 'scripts/python/plan_capabilities.py'
+      - 'scripts/python/_plan_capabilities_*.py'
       - 'scripts/python/plan_mvg.py'
       - 'scripts/python/plan_segmented.py'
       - 'scripts/python/dev_cli.py'

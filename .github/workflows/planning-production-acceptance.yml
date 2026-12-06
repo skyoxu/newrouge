@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/planning-production-acceptance.yml'
       - 'scripts/python/plan_capabilities.py'
+      - 'scripts/python/_plan_capabilities_*.py'
       - 'scripts/python/plan_mvg.py'
       - 'scripts/python/openai_isolated_model_runner.py'
       - 'scripts/python/copilot_isolated_model_runner.py'
