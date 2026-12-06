@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.python.tests.test_planning_audit_repair import prepare_cap, selected_cap, prepared_mvg, milestone_plan
+from scripts.python.tests.test_planning_audit_repair import apply_ready_mvg, prepare_cap, selected_cap, prepared_mvg, milestone_plan
 from planning_acceptance_fixture import build_fixture
 from _planning_skill_common import atomic_json, canonical_sha, file_sha, load_json
 from _mvg_obligations import check_task_obligations
@@ -522,7 +522,7 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
         self.assertEqual(1, len(load_json(run / "run.json")["review_attempts"]))
 
     def test_manifest_and_milestone_checkout_eol_keep_binding_but_real_edit_blocks(self):
-        _, proposal, destination = prepared_mvg(self.root)
+        _, proposal, destination = apply_ready_mvg(self.root)
         mvg.apply(self.root, run_id="repair", confirm=True)
         mvg.rebind_handoff(self.root, run_id="repair", task_id="7", change_plan_path=None, out_path=None)
         before = manifest_sha256(destination.read_bytes())
@@ -530,7 +530,7 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
         self.assertEqual(before, manifest_sha256(destination.read_bytes()))
         self.assertTrue(check_task_obligations(self.root, "7")[0])
         plan = milestone_plan(self.root, proposal, destination)
-        handoff = self.root / "docs/planning/milestones/task-7-handoff.json"
+        handoff = self.root / "logs/ci/mvg-planning/repair/handoffs/task-7-handoff.json"
         mvg.rebind_handoff(self.root, run_id="repair", task_id="7", change_plan_path=plan, out_path=handoff)
         for path in (plan, handoff):
             path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))

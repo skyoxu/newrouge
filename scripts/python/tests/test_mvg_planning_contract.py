@@ -2281,18 +2281,23 @@ class MvgPlanningContractTests(unittest.TestCase):
                 "state": "result", "assertions": ["result visible"], "implementation_acceptance": ["flow-a"]}
                 for tid in (1, 2)]}
 
+    @staticmethod
+    def _plan_mvg_family_source() -> str:
+        owner = Path(plan_mvg.__file__).resolve()
+        return "\n".join(p.read_text(encoding="utf-8") for p in [owner, *sorted(owner.parent.glob("_plan_mvg_*.py"))])
+
     def test_llm_backend_module_is_resolved_from_tool_installation_not_target_repo(self) -> None:
-        source = Path(plan_mvg.__file__).read_text(encoding="utf-8")
+        source = self._plan_mvg_family_source()
         self.assertIn('Path(__file__).resolve().parents[1] / "sc"', source)
         self.assertNotIn('str(root / "scripts/sc")', source)
 
     def test_openai_api_generation_routes_through_text_only_workspace_runner(self) -> None:
-        source = Path(plan_mvg.__file__).read_text(encoding="utf-8")
-        self.assertIn("run_isolated_model(", source)
-        self.assertIn("openai_isolated_model_runner.py", source)
-        self.assertIn('llm_workspace = workspace / "llm-sandbox"', source)
-        self.assertIn('prompt_path = llm_workspace / f"prompt-{attempt}-{prompt_stem}.txt"', source)
-        self.assertIn('"proposal-attempt-{attempt}.json"', source)
+        source = self._plan_mvg_family_source()
+        for needle in ("run_isolated_model(", "openai_isolated_model_runner.py",
+                       'llm_workspace = workspace / "llm-sandbox"',
+                       'prompt_path = llm_workspace / f"prompt-{attempt}-{prompt_stem}.txt"',
+                       '"proposal-attempt-{attempt}.json"'):
+            self.assertIn(needle, source)
 
     def test_copilot_cli_is_a_supported_real_planning_backend(self) -> None:
         self.assertIn("copilot-cli", SUPPORTED_LLM_BACKENDS)
@@ -2338,7 +2343,7 @@ class MvgPlanningContractTests(unittest.TestCase):
             self.assertTrue(result["formal_applicable"])
 
     def test_openai_generation_state_does_not_depend_on_codex_command_variable(self) -> None:
-        source = Path(plan_mvg.__file__).read_text(encoding="utf-8")
+        source = self._plan_mvg_family_source()
         self.assertIn('"runner": runner.as_posix()', source)
         self.assertIn('"attempt_count": len(attempts)', source)
         self.assertNotIn('state["model_command"] = cmd', source)
@@ -2454,20 +2459,14 @@ class MvgPlanningContractTests(unittest.TestCase):
             self.assertEqual(run_state["applied_manifest_sha256"], state["handoff_bindings"]["1"]["manifest_sha256"])
 
     def test_model_correction_contract_mentions_numeric_task_ids_and_required_manifest_shape(self) -> None:
-        import inspect
-        import plan_mvg
-
-        source = inspect.getsource(plan_mvg._generate)
-        self.assertIn("task_ids and every handoff", source)
-        self.assertIn("JSON integers", source)
-        self.assertIn("coverage is mandatory", source)
-        self.assertIn("correction_prompt(errors)", source)
-        self.assertIn("apply_restricted_patch", source)
-        self.assertIn("Known Taskmaster IDs for this planning input", source)
-        self.assertIn("Declared authoritative source paths", source)
-        self.assertIn("Existing reviewed contract refs", source)
-        self.assertIn("Existing test refs", source)
-        self.assertIn("for attempt in (1, 2, 3)", source)
+        source = self._plan_mvg_family_source()
+        for needle in (
+            "task_ids and every handoff", "JSON integers", "coverage is mandatory",
+            "correction_prompt(errors)", "apply_restricted_patch",
+            "Known Taskmaster IDs for this planning input", "Declared authoritative source paths",
+            "Existing reviewed contract refs", "Existing test refs", "for attempt in (1, 2, 3)",
+        ):
+            self.assertIn(needle, source)
 
     def test_selector_validation_explains_exact_class_name_requirement(self) -> None:
         source = Path(__import__("_mvg_manifest").__file__).read_text(encoding="utf-8")

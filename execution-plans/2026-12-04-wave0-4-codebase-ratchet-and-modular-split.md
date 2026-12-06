@@ -1,24 +1,24 @@
 # Wave 0-4 Codebase Ratchet and Modular Split Execution Plan
 
 - Title: Wave 0-4 Codebase Ratchet, Doc Slimming, Audit-Closure Decoupling, and Modular Split
-- Status: active
+- Status: done
 - Branch: build/cloud-epic2-recovery-20261111
-- Git Head: 0e898702
+- Git Head: f57cad23
 - Goal: Establish a deterministic 3-level code-size and audit-closure ratchet gate in Wave 0, then execute contract-preserving documentation slimming, audit-closure leaf extraction, and modular splits across Waves 1-4 without breaking B-route authority, consumer alignment, or Windows CI gates.
 - Scope: Repository-level Python tooling under `scripts/python/` and `scripts/sc/`, gate wiring in `scripts/python/run_gate_bundle.py`, governance docs under `docs/workflows/` and `docs/agents/`, and Wave 3-4 planning/audit modules. Strictly excludes `workflow.md`, `sanguo.md`, `.claude/**`, `.agents/skills/bmad-*`, `_bmad/**`, Lock Set 1, and Story 25 AST-locked files.
-- Current step: Wave 4B (plan_mvg.py split)
-- Last completed step: Wave 4A (plan_capabilities.py split)
+- Current step: Completed (Wave 0-4 closed)
+- Last completed step: Wave 4B (plan_mvg.py split & full regression)
 - Stop-loss: Stop immediately if any hard gate regresses, if `check_code_size_ratchet.py` enters `tool_identity` closure, if Lock Set 1 or Story 25 AST-locked files would need edits, or if any newly created Python file exceeds 400 lines or any newly created function exceeds 80 lines.
-- Next action: Commit Wave 4A (`scripts/python/plan_capabilities.py` 2,398L -> 308L contract-preserving facade + 11 flat `_plan_capabilities_*.py` modules all <= 400L and all functions <= 80L, CI workflow path sync in `b-route-runtime-deterministic.yml` and `planning-production-acceptance.yml`, ratchet tightened `oversized_files` 271 -> 270 and `oversized_functions` 977 -> 970 with `tool_identity_closure_max` = 166 and `tool_identity_logical_owners` = 151) via parent orchestrator and execute Wave 4B (`plan_mvg.py` modular split + CI path sync + final ratchet tighten).
+- Next action: Parent orchestrator final commit and git push
 - Recovery command: `py -3 -B scripts/python/check_code_size_ratchet.py` and `py -3 -B scripts/python/validate_recovery_docs.py`
-- Open questions: None for Wave 0-4A; Wave 4B will split `plan_mvg.py` into a `<= 400`-line contract-preserving facade plus flat `_plan_mvg_*.py` helpers under `tool_identity_logical_owners` governance.
-- Exit criteria: Wave 0-4 gates green, 3-level ratchet + `tool_identity_logical_owners` active in `run_gate_bundle.py`, `plan_capabilities.py` decoupled from `tool_identity` closure in Wave 3 (`tool_identity_closure_max` locked at 166 Lock Set 1 floor with 151 logical owners), and `plan_capabilities.py` / `plan_mvg.py` split into `<= 400`-line contract-preserving facades plus flat helpers in Wave 4.
+- Open questions: None (Wave 0-4 closed; `plan_mvg.py` split from 7,528L into a 311L contract-preserving facade plus 37 flat `_plan_mvg_*.py` helpers all `<= 400`L with all functions `<= 80`L under `tool_identity_logical_owners = 151`).
+- Exit criteria: Wave 0-4 gates green, 3-level ratchet + `tool_identity_logical_owners` active in `run_gate_bundle.py`, `plan_capabilities.py` decoupled from `tool_identity` closure in Wave 3 (`tool_identity_logical_owners` locked at 151 canonical owners), and `plan_capabilities.py` / `plan_mvg.py` split into `<= 400`-line contract-preserving facades plus flat helpers in Wave 4.
 - Related ADRs: `docs/adr/ADR-0040-b-route-stages-authority-and-activation.md`, `docs/adr/ADR-0064-b-route-audit-closure-leaf-decoupling.md`
 - Related decision logs: n/a (Wave 3 closure governance is formally recorded in `docs/adr/ADR-0064-b-route-audit-closure-leaf-decoupling.md`; no separate decision log required)
 - Related task id(s): n/a (repository-level engineering governance and refactoring program spanning multiple B-route tooling modules rather than a single Taskmaster gameplay task)
 - Related run id: n/a (deterministic offline governance and modularization work, not tied to a single Chapter 6 pipeline run id)
 - Related latest.json: n/a (no Chapter 6 task pipeline `latest.json` artifact applies to Wave 0-4 tooling governance)
-- Related pipeline artifacts: `logs/ci/2026-12-04/wave0-ratchet/verify.log`, `logs/ci/2026-12-04/code-size-ratchet/summary.json`, `logs/ci/2026-12-04/wave1-docs/verify.log`, `logs/ci/2026-12-05/wave2a-split/verify.log`, `logs/ci/2026-12-05/wave2a-split/sc-internal-imports.json`, `logs/ci/2026-12-06/wave2b-verify/verify.log`, `logs/ci/2026-12-06/wave2b-verify/sc-imports.json`, `logs/ci/2026-12-06/wave3-closure/closure-blocker-analysis.json`, `logs/ci/2026-12-06/wave3-closure/verify.log`, `logs/ci/2026-12-06/wave4a-capabilities/verify.log`
+- Related pipeline artifacts: `logs/ci/2026-12-04/wave0-ratchet/verify.log`, `logs/ci/2026-12-04/code-size-ratchet/summary.json`, `logs/ci/2026-12-04/wave1-docs/verify.log`, `logs/ci/2026-12-05/wave2a-split/verify.log`, `logs/ci/2026-12-05/wave2a-split/sc-internal-imports.json`, `logs/ci/2026-12-06/wave2b-verify/verify.log`, `logs/ci/2026-12-06/wave2b-verify/sc-imports.json`, `logs/ci/2026-12-06/wave3-closure/closure-blocker-analysis.json`, `logs/ci/2026-12-06/wave3-closure/verify.log`, `logs/ci/2026-12-06/wave4a-capabilities/verify.log`, `logs/ci/2026-12-06/wave4b-mvg/verify.log`
 
 ## Why Rewritten From Original Draft
 

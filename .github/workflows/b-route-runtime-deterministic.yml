@@ -25,6 +25,7 @@ on:
       - 'scripts/python/plan_capabilities.py'
       - 'scripts/python/_plan_capabilities_*.py'
       - 'scripts/python/plan_mvg.py'
+      - 'scripts/python/_plan_mvg_*.py'
       - 'scripts/python/plan_segmented.py'
       - 'scripts/python/dev_cli.py'
       - 'scripts/python/_dev_cli_*.py'
