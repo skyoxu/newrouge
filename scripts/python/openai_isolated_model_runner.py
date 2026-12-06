@@ -944,7 +944,7 @@ def _validate_synthesis_draft(raw, *, workspace, schema_path, token_limit, byte_
         if schema_path is not None:
             import jsonschema
             jsonschema.validate(value, load_json(schema_path, {}))
-            from plan_capabilities import normalize_candidate_output, validate_candidate
+            from _mvg_capability_validation import normalize_candidate_output, validate_candidate
             ledger = load_json(workspace / 'analysis-input/source-blocks.v1.json', {})
             semantics = load_json(workspace / 'analysis-input/semantic-requirements.v1.json', {})
             identity = load_json(workspace / 'analysis-input/analysis-index.json', {}).get('analysis_identity_sha256')
@@ -952,7 +952,7 @@ def _validate_synthesis_draft(raw, *, workspace, schema_path, token_limit, byte_
             if errors:
                 raise ValueError(';'.join(errors))
         elif (workspace / 'candidates').is_dir():
-            from plan_capabilities import validate_review_report
+            from _mvg_capability_validation import validate_review_report
             errors = validate_review_report(value, workspace,
                 allow_incumbent=(workspace / 'candidates/D.json').is_file())
             if errors:

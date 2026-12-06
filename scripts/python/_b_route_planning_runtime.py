@@ -76,11 +76,11 @@ def labels(state):
 
 def rules_identity():
     files = ("_b_route_planning_runtime.py", "_b_route_planning_wire.py", "_b_route_compact_literal.py", "_mvg_lossless_context.py", "_mvg_evidence_transport.py",
-        "_mvg_structured_context.py", "_b_route_issue_accounts.py",
-        "_planning_execution_binding.py", "_mvg_capability_append.py",
+        "_mvg_structured_context.py", "_b_route_issue_accounts.py", "_mvg_capability_validation.py",
+        "_planning_execution_binding.py", "_mvg_capability_append.py", "_mvg_snapshot_digest.py",
         "_mvg_capability_worker.py", "_mvg_worker_lifetime.py", "_mvg_capability_selection.py",
         "_mvg_capability_checkpoint.py", "_mvg_capability_generation.py", "_planning_skill_common.py",
-        "_mvg_capability_recovery.py", "_b_route_completed_reuse.py",
+        "_mvg_capability_recovery.py", "_b_route_completed_reuse.py", "_mvg_envelope_paths.py",
         "_codex_app_server.py", "openai_isolated_model_runner.py", "codex_isolated_model_runner.py",
         "_isolated_runner_registry.py", "_gemini_cli_protocol.py", "gemini_isolated_model_runner.py",
         "_b_route_3b_segmented_input.py", "_b_route_3b_segmented_runtime.py")

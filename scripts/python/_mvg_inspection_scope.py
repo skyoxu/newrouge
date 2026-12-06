@@ -13,7 +13,7 @@ def inspection_core(core, parts):
     result = deepcopy(core)
     if core.get("evidence_scope_schema") not in SCOPED_SCHEMAS or not parts:
         return result
-    from _mvg_input_envelope import _acceptance_refs, _reference_path
+    from _mvg_envelope_paths import _acceptance_refs, _reference_path
     views = core.get("task_views", [])
     master = core.get("task_master", [])
     readiness = core.get("chapter5", {}).get("tasks", [])

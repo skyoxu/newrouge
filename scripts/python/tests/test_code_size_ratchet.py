@@ -139,6 +139,39 @@ class CodeSizeRatchetTests(unittest.TestCase):
             codes = [v["code"] for v in json.loads(out_file.read_text(encoding="utf-8"))["violations"]]
             self.assertEqual(codes, ["baseline_missing"])
 
+    def test_logical_owner_rejects_flat_swap_and_allows_same_owner_split(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write(root / "scripts/python/_b_route_source_audit.py", "import _b_route_sources\n")
+            _write(root / "scripts/python/_b_route_sources.py", "import old_leaf\n")
+            _write(root / "scripts/python/old_leaf.py", "A = 1\n")
+            _write(root / "scripts/python/openai_isolated_model_runner.py", "Y = 2\n")
+            baseline = root / "docs/workflows/code-size-ratchet.json"
+            out_file = root / "out.json"
+            self.assertEqual(
+                _run_cli(["--root", str(root), "--baseline", str(baseline), "--write-baseline"])[0],
+                0,
+            )
+            # Swap old_leaf.py for unrelated_module.py so total closure count stays flat (4 -> 4).
+            (root / "scripts/python/old_leaf.py").unlink()
+            _write(root / "scripts/python/unrelated_module.py", "B = 2\n")
+            _write(root / "scripts/python/_b_route_sources.py", "import unrelated_module\n")
+            rc_swap, _ = _run_cli(["--root", str(root), "--baseline", str(baseline), "--out", str(out_file)])
+            self.assertEqual(rc_swap, 1)
+            swap_codes = [v["code"] for v in json.loads(out_file.read_text(encoding="utf-8"))["violations"]]
+            self.assertIn("tool_identity_unexpected_owner", swap_codes)
+            self.assertNotIn("tool_identity_closure_grew", swap_codes)
+            # Restore valid closure and add same-owner split helper _b_route_sources_helper.py.
+            (root / "scripts/python/unrelated_module.py").unlink()
+            _write(root / "scripts/python/old_leaf.py", "A = 1\n")
+            _write(root / "scripts/python/_b_route_sources_helper.py", "H = 1\n")
+            _write(root / "scripts/python/_b_route_sources.py", "import old_leaf\nimport _b_route_sources_helper\n")
+            base_doc = json.loads(baseline.read_text(encoding="utf-8"))
+            base_doc["tool_identity_closure_max"] = {k: v + 1 for k, v in base_doc["tool_identity_closure_max"].items()}
+            baseline.write_text(json.dumps(base_doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            rc_split, _ = _run_cli(["--root", str(root), "--baseline", str(baseline), "--out", str(out_file)])
+            self.assertEqual(rc_split, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

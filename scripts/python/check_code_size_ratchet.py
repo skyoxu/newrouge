@@ -113,10 +113,27 @@ def _extra_root_python_files(root: Path) -> set[str]:
     return extra
 
 
-def compute_closure_counts(root: Path, trees: dict[str, ast.AST]) -> dict[str, int]:
+def _logical_owner(rel: str, anchor_owners: set[str]) -> str:
+    parent, name = rel.rsplit("/", 1) if "/" in rel else ("", rel)
+    if not (name.startswith("_") and name.endswith(".py")):
+        return rel
+    parts = name[1:-3].split("_")
+    for idx in range(len(parts) - 1, 0, -1):
+        prefix = "_".join(parts[:idx])
+        for cand in (
+            f"{parent}/{prefix}.py" if parent else f"{prefix}.py",
+            f"{parent}/_{prefix}.py" if parent else f"_{prefix}.py",
+        ):
+            if cand != rel and cand in anchor_owners:
+                return _logical_owner(cand, anchor_owners - {rel})
+    return rel
+
+
+def compute_closures(root: Path, trees: dict[str, ast.AST]) -> tuple[dict[str, int], dict[str, list[str]], list[str]]:
     known = set(trees) | _extra_root_python_files(root)
     edges: dict[str, list[str]] = {}
     counts: dict[str, int] = {}
+    closure_files: dict[str, list[str]] = {}
     union_files: set[str] = set()
     for key, seed_names in RUNNER_SEEDS.items():
         queue = [f"scripts/python/{n}" for n in seed_names if f"scripts/python/{n}" in known]
@@ -135,10 +152,12 @@ def compute_closure_counts(root: Path, trees: dict[str, ast.AST]) -> dict[str, i
                     trees[rel] = tree
                 edges[rel] = _import_targets(rel, tree, known)
             queue.extend(edges[rel])
+        closure_files[key] = sorted(seen)
         counts[key] = len(seen)
         union_files.update(seen)
     counts["union"] = len(union_files)
-    return counts
+    logical_owners = sorted({_logical_owner(rel, union_files) for rel in union_files})
+    return counts, closure_files, logical_owners
 
 
 def scan_repo(root: Path, *, skip_closure: bool = False) -> dict[str, Any]:
@@ -155,8 +174,11 @@ def scan_repo(root: Path, *, skip_closure: bool = False) -> dict[str, Any]:
             trees[rel] = tree
             for qual, span in _collect_functions(tree).items():
                 func_lines[f"{rel}::{qual}"] = span
-    closures = {} if skip_closure else compute_closure_counts(root, trees)
-    return {"file_lines": file_lines, "func_lines": func_lines, "closures": closures}
+    closures, closure_files, logical_owners = ({}, {}, []) if skip_closure else compute_closures(root, trees)
+    return {
+        "file_lines": file_lines, "func_lines": func_lines,
+        "closures": closures, "closure_files": closure_files, "logical_owners": logical_owners,
+    }
 
 
 def evaluate_ratchet(
@@ -186,6 +208,16 @@ def evaluate_ratchet(
         for key, count in sorted(scan["closures"].items()):
             if key in closure_max and count > int(closure_max[key]):
                 violations.append({"code": "tool_identity_closure_grew", "target": key, "actual": count, "allowed": int(closure_max[key])})
+        if "tool_identity_logical_owners" in baseline:
+            allowed_owners = set(baseline["tool_identity_logical_owners"])
+            for seed_key, members in sorted(scan.get("closure_files", {}).items()):
+                for rel in members:
+                    owner = _logical_owner(rel, allowed_owners)
+                    if owner not in allowed_owners:
+                        violations.append({
+                            "code": "tool_identity_unexpected_owner", "target": f"{seed_key}:{rel}",
+                            "actual": owner, "allowed": "registered_logical_owner",
+                        })
     return violations
 
 
@@ -197,6 +229,7 @@ def _build_baseline(scan: dict[str, Any]) -> dict[str, Any]:
         "oversized_files": {k: v for k, v in sorted(scan["file_lines"].items()) if v > DEFAULT_FILE_CAP},
         "oversized_functions": {k: v for k, v in sorted(scan["func_lines"].items()) if v > DEFAULT_FUNCTION_CAP},
         "tool_identity_closure_max": dict(sorted(scan["closures"].items())),
+        "tool_identity_logical_owners": list(scan.get("logical_owners", [])),
     }
 
 

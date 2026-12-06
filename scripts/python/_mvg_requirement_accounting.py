@@ -56,7 +56,7 @@ def runtime_record_errors(row, summary, manifest, read_source, expected_manifest
     import re
     import hashlib
     from _mvg_manifest import manifest_sha256
-    from _project_health_runtime_snapshot import snapshot_digest
+    from _mvg_snapshot_digest import snapshot_digest
     address = str(row.get('requirement_id')) + ':' + str(row.get('evidence_id'))
     try:
         if not isinstance(summary, dict) or read_source is None:

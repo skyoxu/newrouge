@@ -3,22 +3,22 @@
 - Title: Wave 0-4 Codebase Ratchet, Doc Slimming, Audit-Closure Decoupling, and Modular Split
 - Status: active
 - Branch: build/cloud-epic2-recovery-20261111
-- Git Head: e6e88cd9
+- Git Head: d5afc193
 - Goal: Establish a deterministic 3-level code-size and audit-closure ratchet gate in Wave 0, then execute contract-preserving documentation slimming, audit-closure leaf extraction, and modular splits across Waves 1-4 without breaking B-route authority, consumer alignment, or Windows CI gates.
 - Scope: Repository-level Python tooling under `scripts/python/` and `scripts/sc/`, gate wiring in `scripts/python/run_gate_bundle.py`, governance docs under `docs/workflows/` and `docs/agents/`, and Wave 3-4 planning/audit modules. Strictly excludes `workflow.md`, `sanguo.md`, `.claude/**`, `.agents/skills/bmad-*`, `_bmad/**`, Lock Set 1, and Story 25 AST-locked files.
-- Current step: Wave 3
-- Last completed step: Wave 2
+- Current step: Wave 4
+- Last completed step: Wave 3
 - Stop-loss: Stop immediately if any hard gate regresses, if `check_code_size_ratchet.py` enters `tool_identity` closure, if Lock Set 1 or Story 25 AST-locked files would need edits, or if any newly created Python file exceeds 400 lines or any newly created function exceeds 80 lines.
-- Next action: Commit Wave 2B (`scripts/sc/llm_review_needs_fix_fast.py` + 7 `_needs_fix_*.py` helpers and `scripts/sc/run_review_pipeline.py` + 8 `_review_pipeline_*.py` helpers; `oversized_files` 273 -> 271, `oversized_functions` 992 -> 979, `tool_identity_closure_max` 165) via parent orchestrator and launch Wave 3 audit-closure leaf decoupling and `ADR-0064`.
+- Next action: Commit Wave 3 (`ADR-0064`, 3 pure `_mvg_*.py` leaf modules severing cross-layer upward edges so `plan_capabilities.py` and `_capability_alignment.py` exit `tool_identity`, `rules_identity` / `policy_observations` sync, and `tool_identity_logical_owners` ratchet upgrade; `oversized_functions` 979 -> 977, `tool_identity_closure_max` 165 -> 166 at Lock Set 1 static floor, `tool_identity_logical_owners` = 151) via parent orchestrator and launch Wave 4 modular split of `plan_capabilities.py` and `plan_mvg.py`.
 - Recovery command: `py -3 -B scripts/python/check_code_size_ratchet.py` and `py -3 -B scripts/python/validate_recovery_docs.py`
-- Open questions: None for Wave 0-2; Wave 3 will finalize `ADR-0064` wording for `rules_identity` / `policy_observations` synchronization before tightening `tool_identity_closure_max`.
-- Exit criteria: Wave 0-4 gates green, 3-level ratchet active in `run_gate_bundle.py`, `tool_identity` closure tightened from 165-171 down to ~30-38 in Wave 3, and `plan_capabilities.py` / `plan_mvg.py` split into `<= 400`-line contract-preserving facades plus flat helpers in Wave 4.
-- Related ADRs: `docs/adr/ADR-0040-b-route-stages-authority-and-activation.md` (Wave 3 adds planned `ADR-0064`)
-- Related decision logs: n/a (no irreversible policy/authority change in Wave 0; Wave 3 closure policy change will record ADR and decision log if required)
+- Open questions: None for Wave 0-3; Wave 4 will split `plan_capabilities.py` and `plan_mvg.py` into `<= 400`-line contract-preserving facades plus flat `_plan_capabilities_*.py` / `_plan_mvg_*.py` helpers under `tool_identity_logical_owners` governance.
+- Exit criteria: Wave 0-4 gates green, 3-level ratchet + `tool_identity_logical_owners` active in `run_gate_bundle.py`, `plan_capabilities.py` decoupled from `tool_identity` closure in Wave 3 (`tool_identity_closure_max` locked at 166 Lock Set 1 floor with 151 logical owners), and `plan_capabilities.py` / `plan_mvg.py` split into `<= 400`-line contract-preserving facades plus flat helpers in Wave 4.
+- Related ADRs: `docs/adr/ADR-0040-b-route-stages-authority-and-activation.md`, `docs/adr/ADR-0064-b-route-audit-closure-leaf-decoupling.md`
+- Related decision logs: n/a (Wave 3 closure governance is formally recorded in `docs/adr/ADR-0064-b-route-audit-closure-leaf-decoupling.md`; no separate decision log required)
 - Related task id(s): n/a (repository-level engineering governance and refactoring program spanning multiple B-route tooling modules rather than a single Taskmaster gameplay task)
 - Related run id: n/a (deterministic offline governance and modularization work, not tied to a single Chapter 6 pipeline run id)
 - Related latest.json: n/a (no Chapter 6 task pipeline `latest.json` artifact applies to Wave 0-4 tooling governance)
-- Related pipeline artifacts: `logs/ci/2026-12-04/wave0-ratchet/verify.log`, `logs/ci/2026-12-04/code-size-ratchet/summary.json`, `logs/ci/2026-12-04/wave1-docs/verify.log`, `logs/ci/2026-12-05/wave2a-split/verify.log`, `logs/ci/2026-12-05/wave2a-split/sc-internal-imports.json`, `logs/ci/2026-12-06/wave2b-verify/verify.log`, `logs/ci/2026-12-06/wave2b-verify/sc-imports.json`
+- Related pipeline artifacts: `logs/ci/2026-12-04/wave0-ratchet/verify.log`, `logs/ci/2026-12-04/code-size-ratchet/summary.json`, `logs/ci/2026-12-04/wave1-docs/verify.log`, `logs/ci/2026-12-05/wave2a-split/verify.log`, `logs/ci/2026-12-05/wave2a-split/sc-internal-imports.json`, `logs/ci/2026-12-06/wave2b-verify/verify.log`, `logs/ci/2026-12-06/wave2b-verify/sc-imports.json`, `logs/ci/2026-12-06/wave3-closure/closure-blocker-analysis.json`, `logs/ci/2026-12-06/wave3-closure/verify.log`
 
 ## Why Rewritten From Original Draft
 
@@ -28,7 +28,7 @@ Ground-truth inspection against HEAD `5ed930a43aac68bb341856a6c709797fed3420f8` 
 2. **Contract-preserving facades (`<= 400` lines) instead of 60-line shells**: `_b_route_consumer_alignment.py` enforces single-hop AST/token checks and tests rely on direct `mock.patch` targets on owner module symbols. Facades must preserve exported symbols, CLI contracts, and patch seams while staying `<= 400` lines.
 3. **Gate-bundle wiring instead of harness step counts**: `scripts/python/check_code_size_ratchet.py` wires into `scripts/python/run_gate_bundle.py` (plus `obligations_unittest`) and `docs/workflows/gate-bundle.md`, avoiding brittle step-count assertions in `local_hard_checks_harness.py`.
 4. **Anchor-preserving doc slimming**: Slimming `AGENTS.md` and `docs/workflows/script-entrypoints-index.md` must preserve all 5 gate anchor sets (including all 22 `b-route-*` tokens in `AGENTS.md` and 27 tokens in `script-entrypoints-index.md`). `sanguo.md` and `workflow.md` remain untouched.
-5. **Wave 3 decoupled strictly before Wave 4**: Extracting pure leaf helpers from the audit closure, writing `ADR-0064`, syncing `rules_identity` / `policy_observations`, and immediately tightening `tool_identity_closure_max` from `165-171` down to `~30-38` must land in Wave 3 before touching `plan_capabilities.py` and `plan_mvg.py` in Wave 4 (with `.github/workflows` path trigger sync).
+5. **Wave 3 decoupled strictly before Wave 4**: Extracting pure leaf helpers (`_mvg_capability_validation.py`, `_mvg_snapshot_digest.py`, `_mvg_envelope_paths.py`) to sever cross-layer upward edges (`plan_capabilities.py` exiting `tool_identity`), writing `ADR-0064`, syncing `rules_identity` / `policy_observations`, and adding `tool_identity_logical_owners` alongside `tool_identity_closure_max` (locked at the 166-file Lock Set 1 static floor with 151 logical owners) must land in Wave 3 before touching `plan_capabilities.py` and `plan_mvg.py` in Wave 4.
 
 ## Wave Roadmap
 
@@ -48,9 +48,9 @@ Ground-truth inspection against HEAD `5ed930a43aac68bb341856a6c709797fed3420f8` 
 - **Verification**: Targeted unit suites, `check_code_size_ratchet.py`, `b-route-consumer-alignment`, `run_gate_bundle.py --mode hard`.
 
 ### Wave 3: Audit-Closure Leaf Decoupling and Closure Ratchet Tightening
-- **Scope**: Extract pure leaf helpers to sever accidental transitive imports from `_b_route_source_audit.py` / runners / `_b_route_planning_input.py`; add `ADR-0064`; synchronize `rules_identity` and `policy_observations`; immediately tighten `tool_identity_closure_max` in `docs/workflows/code-size-ratchet.json` from `165-171` down to `~30-38`.
+- **Scope**: Extract 3 pure leaf modules (`_mvg_capability_validation.py`, `_mvg_snapshot_digest.py`, `_mvg_envelope_paths.py`) to sever cross-layer upward imports so `plan_capabilities.py` and `_capability_alignment.py` exit `tool_identity`; add `ADR-0064`; synchronize `rules_identity` and `policy_observations`; upgrade `check_code_size_ratchet.py` with `tool_identity_logical_owners` (151 canonical owners) alongside `tool_identity_closure_max` (166-file Lock Set 1 static floor).
 - **Stop-loss**: Do not touch Lock Set 1 or Story 25 AST-locked files; preserve proof verification compatibility and deterministic digests.
-- **Verification**: Source-audit/recovery/epoch test suites, `check_code_size_ratchet.py`, `b-route-consumer-alignment`, `run_gate_bundle.py --mode b-route-runtime`.
+- **Verification**: Source-audit/recovery/epoch test suites, `check_code_size_ratchet.py`, `b-route-consumer-alignment`, Epic 5 verify CLIs (`b-route-reward-adoption-verify`, `b-route-default-switch-verify`, `b-route-migration-closeout --fast --verify-committed`).
 
 ### Wave 4: `plan_capabilities.py` and `plan_mvg.py` Modular Split + CI Path Sync
 - **Scope**: Split `scripts/python/plan_capabilities.py` and `scripts/python/plan_mvg.py` into `<= 400`-line contract-preserving facades backed by flat `scripts/python/_plan_capabilities_*.py` and `scripts/python/_plan_mvg_*.py` helpers; synchronize `.github/workflows/*.yml` path triggers for any new flat helpers; tighten `docs/workflows/code-size-ratchet.json`.

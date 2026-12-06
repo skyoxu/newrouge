@@ -7064,11 +7064,11 @@ def apply(root: Path, *, run_id: str, confirm: bool) -> dict[str, Any]:
         raise ValueError("MVG planning apply requires --confirm")
     _reject_if_legacy_a_write_revoked(root)
     _, state = _load_run(root, run_id)
+    _require_unblocked_selection(state)
     from _mvg_capability_recovery import operation_lock
     with operation_lock(root, state):
         from _b_route_operation_scope import scope_guard
-        owner = {"kind": "mvg", "run_id": run_id,
-            "journal_path": "logs/ci/mvg-planning/" + run_id + "/apply-journal.json"}
+        owner = {"kind": "mvg", "run_id": run_id, "journal_path": "logs/ci/mvg-planning/" + run_id + "/apply-journal.json"}
         with scope_guard(root, (), prepare_under_lease=lambda: None, legacy_owner=owner):
             return _apply_impl(root, run_id=run_id)
 

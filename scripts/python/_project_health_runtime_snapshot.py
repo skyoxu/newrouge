@@ -9,6 +9,7 @@ import time
 import zipfile
 from pathlib import Path, PurePosixPath
 
+from _mvg_snapshot_digest import snapshot_digest
 from project_health_knowledge import safe_file, write_json
 
 
@@ -26,11 +27,6 @@ def _is_workspace_ignored(path: str) -> bool:
     if 'bin' in parts and not path.startswith('Tests.Godot/addons/gdUnit4/bin/'):
         return True
     return False
-
-
-def snapshot_digest(hashes: dict) -> str:
-    """Keep receipt consumers on the producer's exact inventory identity."""
-    return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
 
 
 def prepare_snapshot(root: Path, destination: Path, revision: str, mode: str, deadline: float) -> dict:

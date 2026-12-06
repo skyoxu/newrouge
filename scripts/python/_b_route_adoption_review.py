@@ -242,7 +242,7 @@ def policy_observations():
         '_b_route_chapter5_readiness.py',
         '_b_route_chapter6_gate.py',
         '_b_route_segmented_runner.py',
-        '_b_route_segmented_runner_evidence.py',
+        '_b_route_segmented_runner_evidence.py', '_mvg_capability_validation.py', '_mvg_snapshot_digest.py', '_mvg_envelope_paths.py',
     )
     resolved_paths = {name: _script_file(name) for name in names}
     intent_path = _repo_root() / 'docs/planning/b-route/schemas/commit-intent.schema.json'
