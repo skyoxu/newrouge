@@ -39,6 +39,7 @@ on:
       - 'scripts/python/tests/test_b_route_*.py'
       - 'scripts/python/tests/_perf_opt_*.py'
       - 'scripts/python/tests/_a_exit_gate_fixture_snapshot.py'
+      - 'scripts/python/tests/_b_route_frozen_git_ref.py'
       - 'scripts/python/tests/test_chapter7_backlog_gap.py'
       - 'scripts/python/tests/test_plan_segmented.py'
       - 'scripts/python/tests/test_codex_app_server_stdio.py'
@@ -413,6 +414,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
           $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
+          $env:TEMP = $env:BR_TEST_TEMP
+          $env:TMP = $env:BR_TEST_TEMP
           & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-reward-adapter-verify --root . --report 'logs/ci/b-route-deterministic/reward-adapter-verify.json'
           exit $LASTEXITCODE
 
@@ -422,6 +425,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
           $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
+          $env:TEMP = $env:BR_TEST_TEMP
+          $env:TMP = $env:BR_TEST_TEMP
           & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-reward-continue-verify --root . --report 'logs/ci/b-route-deterministic/reward-continue-verify.json'
           exit $LASTEXITCODE
 
@@ -431,6 +436,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
           $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
+          $env:TEMP = $env:BR_TEST_TEMP
+          $env:TMP = $env:BR_TEST_TEMP
           & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-reward-dual-path-verify --root . --report 'logs/ci/b-route-deterministic/reward-dual-path-verify.json'
           exit $LASTEXITCODE
 
@@ -440,6 +447,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
           $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
+          $env:TEMP = $env:BR_TEST_TEMP
+          $env:TMP = $env:BR_TEST_TEMP
           & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-default-switch-verify --root . --report 'logs/ci/b-route-deterministic/default-switch-verify.json'
           exit $LASTEXITCODE
 
@@ -449,6 +458,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
           $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
+          $env:TEMP = $env:BR_TEST_TEMP
+          $env:TMP = $env:BR_TEST_TEMP
           & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-a-exit-gate --root . --report 'logs/ci/b-route-deterministic/a-exit-gate-check.json'
           exit $LASTEXITCODE
 
@@ -458,6 +469,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
           $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
+          $env:TEMP = $env:BR_TEST_TEMP
+          $env:TMP = $env:BR_TEST_TEMP
           & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-a-revocation --root . --verify-bounded-block --report 'logs/ci/b-route-deterministic/a-revocation-bounded-block.json'
           exit $LASTEXITCODE
 
@@ -467,6 +480,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
           $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
+          $env:TEMP = $env:BR_TEST_TEMP
+          $env:TMP = $env:BR_TEST_TEMP
           & $env:BR_PYTHON -X dev -B scripts/python/dev_cli.py b-route-migration-closeout --root . --fast --verify-committed --report 'logs/ci/b-route-deterministic/migration-closeout-verify.json'
           exit $LASTEXITCODE
 

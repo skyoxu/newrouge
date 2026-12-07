@@ -23,9 +23,9 @@ class CompactV2CoordinatorTests(unittest.TestCase):
         observed = []
         render = runtime.wire.render
 
-        def checked_render(instruction, materials, delivery=None, *, compact_schema=None):
+        def checked_render(instruction, materials, delivery=None, *, compact_schema=None, work=None):
             self.assertEqual(compact_schema, runtime.compact.CURRENT_SCHEMA)
-            prompt = render(instruction, materials, delivery, compact_schema=compact_schema)
+            prompt = render(instruction, materials, delivery, compact_schema=compact_schema, work=work)
             self.assertEqual(ast.literal_eval(prompt.split("\n", 1)[1])["schema_version"],
                 runtime.compact.CURRENT_SCHEMA)
             self.assertEqual(runtime.wire.text(runtime.wire.read_prompt(prompt, delivery)),

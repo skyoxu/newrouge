@@ -20,7 +20,8 @@ import unittest
 from unittest.mock import Mock, patch
 import uuid
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
+import _b_route_frozen_git_ref as frozen_git
 import _b_route_frozen_native_reader as reader
 import _b_route_adoption as adoption
 import _b_route_operation_scope as operation_scope
@@ -396,22 +397,20 @@ class FrozenNativeReaderR22Tests(unittest.TestCase):
 
     def owner(self):
         """Compile exact preserved owner; adapters have no native authority."""
-        raw = _PRODUCER.read_bytes()
+        resolved = frozen_git.resolve_r22_producer(_PRODUCER)
+        if resolved is None: self.skipTest("frozen r22 worktree and git ref e130209f unavailable")
+        raw, origin = resolved
         self.assertEqual(_PRODUCER_SHA256, hashlib.sha256(raw).hexdigest())
         codec = ModuleType("_b_route_codec")
         codec.canonical_digest = lambda value: reader.digest(reader.canonical(value))
         codec.raw_digest, codec.strict_json_loads = reader.digest, reader.strict_json
         def read(root, name):
-            path = reader._reference(Path(root), name)
-            self.audit._pin_file(path)
-            return path.read_bytes()
+            path = reader._reference(Path(root), name); self.audit._pin_file(path); return path.read_bytes()
         codec.read_reference_bytes = read
-        sources = ModuleType("_b_route_sources")
-        sources.checked_path = lambda root, name: reader._reference(Path(root), name)
-        owner = ModuleType("_synthetic_pinned_r22_selector")
-        owner.__file__ = str(_PRODUCER)
+        sources = ModuleType("_b_route_sources"); sources.checked_path = lambda root, name: reader._reference(Path(root), name)
+        owner = ModuleType("_synthetic_pinned_r22_selector"); owner.__file__ = origin
         with patch.dict(sys.modules, {"_b_route_codec": codec, "_b_route_sources": sources}):
-            exec(compile(raw, str(_PRODUCER), "exec"), owner.__dict__)
+            exec(compile(raw, origin, "exec"), owner.__dict__)
         return owner
 
     def projection(self, owner):

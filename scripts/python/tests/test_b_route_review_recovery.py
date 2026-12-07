@@ -13,7 +13,8 @@ from unittest.mock import Mock, patch
 import uuid
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
+import _b_route_frozen_git_ref as frozen_git
 import _b_route_review_recovery as recovery
 import _b_route_planning_runtime as runtime
 import _mvg_capability_selection as selection
@@ -32,7 +33,7 @@ class ReviewRecoveryTests(unittest.TestCase):
         self.append_path = self.workspace / "capability-append/append-ledger.json"
         desc = {"schema_version": runtime.PROFILE, "planner": "capabilities", "profile": "3b-capabilities-v1",
             "prepared_ref": "logs/fixture/prepared.json", "input_identity": canonical_sha("fixture-input"),
-            "frozen_sha256": canonical_sha("fixture-frozen"), "rules": {"offline_fixture_only": True},
+            "frozen_sha256": canonical_sha("fixture-frozen"), "rules": {"offline_fixture_only": True, "runtime": {}},
             "limits": runtime.profile_limits("3b-capabilities-v1"), "wire_delivery": runtime.wire.CURRENT_SCHEMA}
         calls = [{"number": n, "run_id": "test", "candidate": "candidate-1", "phase": phase,
                   "reservation_id": "test:dispatch:" + str(n), "reserved_at_utc": "fixture-" + str(n),
@@ -446,9 +447,9 @@ class ReviewRecoveryTests(unittest.TestCase):
         actual_verify = runtime.verify_reserved_call
         seen = []
 
-        def audit(run, row):
+        def audit(run, row, **kwargs):
             seen.append(row["number"])
-            return actual_verify(run, row) if row["number"] == 3 else deepcopy(self.bindings[row["number"] - 1])
+            return actual_verify(run, row, **kwargs) if row["number"] == 3 else deepcopy(self.bindings[row["number"] - 1])
 
         before = self.tree()
         with ExitStack() as stack:
@@ -648,19 +649,16 @@ class ReviewRecoveryTests(unittest.TestCase):
     def test_v2_transition_fence_is_rejected_by_frozen_r5_descriptor(self):
         state = self.installed_record()
         self.assertEqual(runtime.descriptor(state), state["planning_runtime"])
-        wrong = deepcopy(state)
-        wrong["schema_version"] = runtime.RUN
-        with self.assertRaisesRegex(ValueError, "descriptor_invalid"):
-            runtime.descriptor(wrong)
-        wrong = deepcopy(state)
-        wrong.pop("b_route_execution_transition")
-        with self.assertRaisesRegex(ValueError, "descriptor_invalid"):
-            runtime.descriptor(wrong)
-        r5 = Path(__file__).resolve().parents[4] / "r5/scripts/python"
-        code = "import json,sys;sys.path.insert(0,sys.argv[1]);import _b_route_planning_runtime as r\ns=json.loads(sys.argv[2])\ntry:r.descriptor(s)\nexcept ValueError:print('rejected')\nelse:raise AssertionError('R5 accepted v2')"
-        result = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", code, str(r5), json.dumps(state)],
-                                capture_output=True, text=True, timeout=30, check=True)
-        self.assertEqual(result.stdout.strip(), "rejected")
+        wrong = deepcopy(state); wrong["schema_version"] = runtime.RUN
+        with self.assertRaisesRegex(ValueError, "descriptor_invalid"): runtime.descriptor(wrong)
+        wrong = deepcopy(state); wrong.pop("b_route_execution_transition")
+        with self.assertRaisesRegex(ValueError, "descriptor_invalid"): runtime.descriptor(wrong)
+        with tempfile.TemporaryDirectory(prefix="r5-git-") as tmp:
+            r5 = frozen_git.materialize_r5_python_dir(Path(__file__).resolve().parents[4] / "r5/scripts/python", Path(tmp))
+            if r5 is None: self.skipTest("frozen r5 worktree and git ref 53d672ae unavailable")
+            code = "import json,sys;sys.path.insert(0,sys.argv[1]);import _b_route_planning_runtime as r\ns=json.loads(sys.argv[2])\ntry:r.descriptor(s)\nexcept ValueError:print('rejected')\nelse:raise AssertionError('R5 accepted v2')"
+            result = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", code, str(r5), json.dumps(state)], capture_output=True, text=True, timeout=30, check=True)
+            self.assertEqual(result.stdout.strip(), "rejected")
 
     def test_prepare_assembly_preserves_failure_and_original_bytes_under_real_os_lock(self):
         """Only orchestration is tested; all historical proof services are mocked."""

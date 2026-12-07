@@ -55,6 +55,7 @@ class PreparedOrderingTests(unittest.TestCase):
     def test_sorted_child_result_returns_exact_nested_raw_order(self):
         with ExitStack() as stack:
             self.freeze_fixture(stack, self.original)
+            stack.enter_context(patch.object(transition, '_host_fault_boundary', return_value={}))
             stack.enter_context(patch.object(transition, '_semantic_unchanged', return_value={}))
             stack.enter_context(patch.object(transition, '_run_original', return_value=self.witness()))
             body, restored = transition._collect(self.root, self.state, self.original, 'f' * 40)
@@ -68,6 +69,7 @@ class PreparedOrderingTests(unittest.TestCase):
         witness['frozen']['inputs']['z-original-first']['z'] = 99
         with ExitStack() as stack:
             self.freeze_fixture(stack, self.original)
+            stack.enter_context(patch.object(transition, '_host_fault_boundary', return_value={}))
             stack.enter_context(patch.object(transition, '_semantic_unchanged', return_value={}))
             stack.enter_context(patch.object(transition, '_run_original', return_value=witness))
             with self.assertRaisesRegex(transition.TransitionError, 'verified_prepared_content_changed'):

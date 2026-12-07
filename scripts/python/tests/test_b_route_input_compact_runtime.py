@@ -39,7 +39,8 @@ class InputCompactRuntimeTests(unittest.TestCase):
                     captured.append(prompt)
                     raise RuntimeError("stop before any native dispatch")
                 return invoke
-            with self.subTest(phase=phase), self.assertRaisesRegex(RuntimeError, "stop before any native dispatch"):
+            with self.subTest(phase=phase), patch.object(runtime, "issue_account_policy", return_value=None), \
+                    self.assertRaisesRegex(RuntimeError, "stop before any native dispatch"):
                 runtime.invoke_data(factory, {}, self.root, 5, payload, {}, "repair", lambda *_: None, state=state)
             self.assertEqual(payload["input_compact_policy"], compact.CURRENT_SCHEMA)
             self.assertEqual(ast.literal_eval(captured[0].split("\n", 1)[1])["schema_version"], compact.CURRENT_SCHEMA)
@@ -99,6 +100,7 @@ class InputCompactRuntimeTests(unittest.TestCase):
         stack.enter_context(patch.object(runtime, "generation_target", return_value={}))
         stack.enter_context(patch.object(runtime, "check_generation_schema"))
         stack.enter_context(patch.object(runtime, "check_review_producer_schema"))
+        stack.enter_context(patch.object(runtime, "issue_account_policy", return_value=None))
         return stack
 
     def test_bound_policy_and_actual_packet_must_both_match(self):
@@ -193,6 +195,8 @@ class InputCompactRuntimeTests(unittest.TestCase):
                 patch.object(runtime, "load_json", return_value={"total_invocations": 4}), \
                 patch.object(runtime, "validate_input"), patch.object(runtime, "wire_delivery", return_value=None), \
                 patch.object(runtime, "request_payload", side_effect=request), \
+                patch.object(runtime, "issue_account_policy", return_value=None), \
+                patch.object(runtime, "repair_scope_metadata", return_value={}), \
                 patch.object(runtime, "generation_schemas", return_value={}), \
                 patch.object(runtime, "generation_schema", return_value={}), \
                 patch.object(runtime.planning, "validate_draft_chain") as validate, \
@@ -247,7 +251,7 @@ class InputCompactRuntimeTests(unittest.TestCase):
                 frames.append(context)
                 events.append(label)
                 if context["request"] is None:
-                    context.update(request=(self.root, self.root, {"fixture": True}), expected=expected,
+                    context.update(request=(self.root, self.root, {"fixture": True, "planning_runtime": {"prepared_ref": prepared_file.relative_to(self.root).as_posix()}}), expected=expected,
                                    prepared=(prepared_file, raw), key="same-bound-fixture")
                 transition._remember_source(context, self.root, "fixture-commit", {"sources": "same"})
             return frozen

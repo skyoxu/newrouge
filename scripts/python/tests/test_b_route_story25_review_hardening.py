@@ -479,11 +479,9 @@ class FailureEvidenceTests(unittest.TestCase):
             partial = b'original partial output\xff\r\n'
             failure = RuntimeError('capture constructor failed')
             class FakeProcess:
-                args = ['synthetic-runner']
-                pid = 12345
-                returncode = None
-                def poll(self):
-                    return self.returncode
+                args, pid, returncode = ['synthetic-runner'], 12345, None
+                def poll(self): return self.returncode
+                def wait(self, timeout=None): return self.returncode
                 def kill(self):
                     events.append('kill')
                     self.returncode = -9

@@ -37,7 +37,7 @@ class ReviewSourcePolicyTests(unittest.TestCase):
         self.frozen = {"input_identity": "sha256:" + "2" * 64}
         descriptor = {"schema_version": runtime.PROFILE, "profile": "3b-capabilities-v1", "planner": "capabilities",
                       "prepared_ref": "synthetic/prepared.json", "input_identity": self.frozen["input_identity"],
-                      "frozen_sha256": "sha256:" + "3" * 64, "rules": {},
+                      "frozen_sha256": "sha256:" + "3" * 64, "rules": {"runtime": {}},
                       "limits": runtime.profile_limits("3b-capabilities-v1"), "wire_delivery": runtime.wire.SCHEMA}
         self.state = {"schema_version": runtime.RUN, "input_stage": "3b", "run_id": "source-policy-fixture",
                       "planning_runtime": descriptor, "runtime_identity": runtime.canonical_sha(descriptor),

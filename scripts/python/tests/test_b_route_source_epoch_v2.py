@@ -67,7 +67,7 @@ class SourceEpochV2Tests(unittest.TestCase):
         self.stale = False
         self.stack = []
         for target, value in (("_source_manifest", self.source_manifest), ("_allowed_delta", lambda *a: ["fixture"]),
-                              ("_semantic_unchanged", lambda *a: {"fixture": "unchanged"})):
+                              ("_host_fault_boundary", lambda *a: {}), ("_semantic_unchanged", lambda *a: {"fixture": "unchanged"})):
             item = patch.object(transition, target, side_effect=value)
             item.start()
             self.addCleanup(item.stop)

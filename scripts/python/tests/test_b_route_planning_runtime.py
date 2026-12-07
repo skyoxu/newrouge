@@ -1088,8 +1088,8 @@ class ReviewFixTests(unittest.TestCase):
         workspace.mkdir()
         schema, prompt = workspace / "schema.json", workspace / "prompt.txt"
         for actual, accepted in ((wire, True), (canonical, False)):
-            materials = {"phase": "independent_admission", "proposal": self.value, "actual_output_schema": actual,
-                "root_input_identity": self.frozen["input_identity"], "runtime_identity": state["runtime_identity"], "run_id": state["run_id"]}
+            materials = {"phase": "independent_admission", "proposal": self.value, "actual_output_schema": actual, "run_id": state["run_id"],
+                "root_input_identity": self.frozen["input_identity"], "runtime_identity": state["runtime_identity"], "issue_account_policy": runtime.issue_account_policy(state)}
             materials["materials_identity"] = common.canonical_sha(materials)
             common.atomic_json(schema, actual)
             prompt.write_text("Use complete governed originals\n" + json.dumps(materials), encoding="utf-8")
@@ -1385,7 +1385,7 @@ class ReviewFixTests(unittest.TestCase):
         self.addCleanup(fixture_environment.stop)
         os.environ.pop("NEWROGUE_CODEX_REASONING_EFFORT", None)
         run, state = self.create()
-        binding, _ = self.bound_call(run, state)
+        with patch.object(runtime, "require_live_high"): binding, _ = self.bound_call(run, state)
         binding["runner_info"]["requested_reasoning_effort"] = "high"
         binding["binding_sha256"] = common.canonical_sha({k: v for k, v in binding.items() if k != "binding_sha256"})
         with self.assertRaises(codec.CodecError) as failed:
@@ -1396,8 +1396,8 @@ class ReviewFixTests(unittest.TestCase):
         run, state = self.create()
         base = runtime.seed(state, run / "analysis-input")
         materials = runtime.request_payload(self.frozen, phase="generation", seed_value=base, batch=1)
-        materials.update(runtime_identity=state["runtime_identity"], run_id=state["run_id"], slot="candidate-1",
-            generation=1, execution=1, lineage_identity=runtime.lineage_identity(state, base, "candidate-1", 1))
+        materials.update(runtime_identity=state["runtime_identity"], run_id=state["run_id"], slot="candidate-1", generation=1, execution=1,
+            lineage_identity=runtime.lineage_identity(state, base, "candidate-1", 1), issue_account_policy=runtime.issue_account_policy(state))
         binding, row = self.bound_call(run, state, materials=materials)
         raw = runtime.verify_call(binding)
         self.assertIn("content_json", raw)
@@ -1436,7 +1436,7 @@ class ReviewFixTests(unittest.TestCase):
             identity = runtime.lineage_identity(state, base, slot, 1)
             material = {"phase": "generation", "runtime_identity": state["runtime_identity"], "run_id": state["run_id"],
                 "root_input_identity": self.frozen["input_identity"], "slot": slot, "generation": 1, "execution": 1,
-                "lineage_identity": identity, "lineage_context": 1, "repair_issue": None,
+                "lineage_identity": identity, "lineage_context": 1, "repair_issue": None, "issue_account_policy": runtime.issue_account_policy(state),
                 "root_request": runtime.request_payload(self.frozen, phase="generation", seed_value=base, batch=1)["root_request"]}
             generated, grow = self.bound_call(run, state, slot, 1, materials=material)
             material["phase"] = "independent_admission"
@@ -1659,7 +1659,7 @@ class CompleteWireTests(unittest.TestCase):
         self.run, state = self.create(complete_wire=True)
         draft = {"schema_version": planning.DRAFT, "input_identity": self.frozen["input_identity"], "stage": "batch", "ordinal": 1,
             "parent_draft_identities": [], "content": {"unknown": [{"text": "Preserve \u4e2d\u6587 reward order. " * 2000,
-                "typed": [False, 0, 0.0, None], "$mvg_ref": "literal source key"}] * 35}}
+                "typed": [False, 0, 0.0, None], "$mvg_ref": "literal source key"}] * 8}}
         with self.assertRaises(planning.CapacityBlocked): planning.build_request(self.frozen, previous_drafts=[draft])
         payload, schema = self.wire_generation(state, draft)
         self.assertEqual(runtime.wire.text(payload["root_request"]["input"]["prior_drafts"][0]["value"]), runtime.wire.text(draft))
