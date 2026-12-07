@@ -832,11 +832,11 @@ class Chapter6GateTests(unittest.TestCase):
 
         # 6. scripts/sc/_llm_review_engine.py
         import _llm_review_engine as llm_eng
-
         buf = io.StringIO()
         with (
             patch.object(llm_eng, "repo_root", return_value=blocked_root),
             patch.object(llm_eng, "run_codex_exec", side_effect=AssertionError("must block before LLM")),
+            patch("shutil.which", return_value="codex"),
             patch.object(sys, "argv", ["llm_review.py", "--task-id", "101", "--uncommitted"]),
             patch("sys.stdout", buf),
         ):

@@ -112,6 +112,11 @@ jobs:
       - name: Hard gates bundle (Python)
         shell: pwsh
         run: |
+          $basePython = (& $env:BR_PYTHON -B -c "import pathlib, sys; print(pathlib.Path(sys._base_executable).resolve())").Trim()
+          & $basePython -B -c "import os, pathlib, sysconfig; venv_sp = str((pathlib.Path(os.environ['BR_PYTHON']).resolve().parents[1] / 'Lib/site-packages').resolve()); pth = pathlib.Path(sysconfig.get_path('purelib')) / 'br_private_venv.pth'; pth.write_text(venv_sp + '\n', encoding='utf-8')"
+          & $basePython -B -c "import jsonschema, tiktoken"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:BR_BASE_PYTHON = $basePython
           $env:BR_RUNTIME_WORKERS = '4'
           py -3 scripts/python/run_gate_bundle.py --mode hard --delivery-profile "$env:DELIVERY_PROFILE" --task-files .taskmaster/tasks/tasks_back.json .taskmaster/tasks/tasks_gameplay.json
 

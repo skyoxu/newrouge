@@ -53,6 +53,8 @@ jobs:
       SC_COPILOT_MODEL: ${{ vars.SC_COPILOT_MODEL }}
       PYTHONUTF8: '1'
       PYTHONIOENCODING: 'utf-8'
+      NEWROGUE_CODEX_REASONING_EFFORT: high
+      NEWROGUE_B_ROUTE_FIXTURE_REASONING_EFFORT: high
     steps:
       - uses: actions/checkout@v4
         with:

@@ -238,7 +238,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event_name == 'pull_request' && '["1/2","2/2"]' || '["1/1"]') }}
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '["1/4","2/4","3/4","4/4"]' || '["1/1"]') }}
     env:
       PYTHONUTF8: '1'
       PYTHONIOENCODING: 'utf-8'
@@ -270,6 +270,11 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
+          $basePython = (& $env:BR_PYTHON -B -c "import pathlib, sys; print(pathlib.Path(sys._base_executable).resolve())").Trim()
+          & $basePython -B -c "import os, pathlib, sysconfig; venv_sp = str((pathlib.Path(os.environ['BR_PYTHON']).resolve().parents[1] / 'Lib/site-packages').resolve()); pth = pathlib.Path(sysconfig.get_path('purelib')) / 'br_private_venv.pth'; pth.write_text(venv_sp + '\n', encoding='utf-8')"
+          & $basePython -B -c "import jsonschema, tiktoken"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:BR_BASE_PYTHON = $basePython
           $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
           $env:BR_RUNTIME_WORKERS = '4'
           $env:BR_RUNTIME_SHARD = '${{ matrix.shard }}'

@@ -5,7 +5,10 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import suppress
+import os
 from pathlib import Path
+from queue import Queue
 import shutil
 import subprocess
 import tempfile
@@ -80,10 +83,31 @@ def select_shard_selectors(selectors: list[str], shard: str) -> list[str]:
     return [sel for pos, sel in enumerate(ordered) if pos % total == index - 1]
 
 
+def resolve_child_python(cmd_python: str, environment: dict[str, str]) -> str:
+    base_python = (environment.get("BR_BASE_PYTHON") or "").strip()
+    if base_python and Path(base_python).is_file():
+        return base_python
+    return cmd_python
+
+
+def resolve_short_temp_root(environment: dict[str, str]) -> tuple[Path, bool]:
+    if os.name == "nt" and Path("C:/").exists():
+        short_root = Path("C:/t")
+        try:
+            short_root.mkdir(parents=True, exist_ok=True)
+            return short_root, True
+        except OSError:
+            pass
+    fallback = Path(environment.get("BR_TEST_TEMP") or environment.get("TEMP") or tempfile.gettempdir())
+    fallback.mkdir(parents=True, exist_ok=True)
+    return fallback, False
+
+
 def _run_one_selector(
-    python_exe: str, selector: str, idx: int, base_temp: Path, environment: dict[str, str],
+    python_exe: str, selector: str, idx: int, slots: Queue[int], base_temp: Path, environment: dict[str, str],
 ) -> tuple[int, str, int, float, str]:
-    worker_temp = base_temp / f"br-w{idx}"
+    slot = slots.get()
+    worker_temp = base_temp / f"{os.getpid() % 997:03d}w{slot}"
     shutil.rmtree(worker_temp, ignore_errors=True)
     worker_temp.mkdir(parents=True, exist_ok=True)
     child_env = dict(environment)
@@ -102,47 +126,52 @@ def _run_one_selector(
         return idx, selector, proc.returncode, time.monotonic() - started, proc.stdout or ""
     finally:
         shutil.rmtree(worker_temp, ignore_errors=True)
+        slots.put(slot)
 
 
 def run_b_route_parallel(
     cmd: list[str], log_path: Path, environment: dict[str, str], workers: int, shard: str,
 ) -> tuple[int, str]:
-    python_exe, raw_selectors = extract_unittest_selectors(cmd)
+    cmd_python, raw_selectors = extract_unittest_selectors(cmd)
+    python_exe = resolve_child_python(cmd_python, environment)
     selected = select_shard_selectors(raw_selectors, shard)
     total = len(selected)
     max_workers = max(1, min(int(workers), 8, max(1, total)))
-    base_temp = Path(environment.get("TEMP") or tempfile.gettempdir())
-    base_temp.mkdir(parents=True, exist_ok=True)
+    base_temp, using_short_root = resolve_short_temp_root(environment)
+    slots: Queue[int] = Queue()
+    for slot in range(max_workers):
+        slots.put(slot)
 
     results: list[tuple[int, str, int, float, str]] = []
     done = 0
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        futures = [
-            executor.submit(_run_one_selector, python_exe, selector, idx, base_temp, environment)
-            for idx, selector in enumerate(selected)
-        ]
-        for future in as_completed(futures):
-            result = future.result()
-            results.append(result)
-            done += 1
-            _, selector, rc, elapsed, _ = result
-            status = "PASS" if rc == 0 else f"FAIL(rc={rc})"
-            print(f"[b-route-parallel] {done}/{total} {status} ({elapsed:.1f}s) {selector}", flush=True)
+    try:
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = [
+                executor.submit(_run_one_selector, python_exe, selector, idx, slots, base_temp, environment)
+                for idx, selector in enumerate(selected)
+            ]
+            for future in as_completed(futures):
+                result = future.result()
+                results.append(result)
+                done += 1
+                _, selector, rc, elapsed, _ = result
+                status = "PASS" if rc == 0 else f"FAIL(rc={rc})"
+                print(f"[b-route-parallel] {done}/{total} {status} ({elapsed:.1f}s) {selector}", flush=True)
+    finally:
+        if using_short_root:
+            with suppress(OSError):
+                base_temp.rmdir()
 
     results.sort(key=lambda item: item[0])
     failed_items = [item for item in results if item[2] != 0]
-    passed = total - len(failed_items)
     header = (
         f"[b-route-parallel] summary shard={shard or 'all'} workers={max_workers} "
-        f"total={total} passed={passed} failed={len(failed_items)}\n"
+        f"total={total} passed={total - len(failed_items)} failed={len(failed_items)}\n"
     )
-    log_chunks = [header]
-    for _, selector, rc, elapsed, out in results:
-        log_chunks.append(f"=== {selector} rc={rc} elapsed={elapsed:.2f}s ===\n{out}\n")
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    log_path.write_text("".join(log_chunks), encoding="utf-8")
-
-    summary_parts = [header]
-    for _, selector, rc, elapsed, out in failed_items:
-        summary_parts.append(f"--- FAILED {selector} (rc={rc}, {elapsed:.1f}s) ---\n{out}\n")
+    log_path.write_text(
+        "".join([header, *(f"=== {sel} rc={rc} elapsed={el:.2f}s ===\n{out}\n" for _, sel, rc, el, out in results)]),
+        encoding="utf-8",
+    )
+    summary_parts = [header, *(f"--- FAILED {sel} (rc={rc}, {el:.1f}s) ---\n{out}\n" for _, sel, rc, el, out in failed_items)]
     return (0 if not failed_items else 1), "".join(summary_parts)

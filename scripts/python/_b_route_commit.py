@@ -1195,7 +1195,7 @@ def _inflight_governance_before(root, envelope, current, *, graph=None):
     if graph is not None:
         has_inflight = any(
             other['operation_id'] != envelope['operation_id']
-            and other['state'] == 'reserved'
+            and other['state'] == 'reserved' and other['schema_version'] != journal.COMPENSATION_SCHEMA
             and (oi := graph['intents'].get(other['operation_id'])) is not None
             and oi['phase'] in ('intent', 'applied', 'verified', 'publishing')
             for other in inventory
@@ -1213,7 +1213,7 @@ def _inflight_governance_before(root, envelope, current, *, graph=None):
             other_id = other['operation_id']
             if other_id == envelope['operation_id']:
                 continue
-            if other['state'] != 'reserved':
+            if other['state'] != 'reserved' or other['schema_version'] == journal.COMPENSATION_SCHEMA:
                 continue
             other_intent = validate_local(root, other) if graph is None else graph['intents'].get(other_id)
             if other_intent is None or other_intent['phase'] not in ('intent', 'applied', 'verified', 'publishing'):
