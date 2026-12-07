@@ -31,6 +31,7 @@ on:
       - 'scripts/python/_dev_cli_*.py'
       - 'scripts/python/dev_cli_builders.py'
       - 'scripts/python/run_gate_bundle.py'
+      - 'scripts/python/_run_gate_bundle_parallel.py'
       - 'scripts/python/gate_bundle_retention.py'
       - 'scripts/ci/prepare_b_route_runtime.ps1'
       - 'scripts/ci/run_b_route_windows_recovery_checks.py'
@@ -234,6 +235,10 @@ jobs:
   deterministic-runtime:
     runs-on: windows-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '["1/2","2/2"]' || '["1/1"]') }}
     env:
       PYTHONUTF8: '1'
       PYTHONIOENCODING: 'utf-8'
@@ -266,6 +271,8 @@ jobs:
           $ErrorActionPreference = 'Continue'
           New-Item -ItemType Directory -Force 'logs/ci/b-route-deterministic' | Out-Null
           $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
+          $env:BR_RUNTIME_WORKERS = '4'
+          $env:BR_RUNTIME_SHARD = '${{ matrix.shard }}'
           & $env:BR_PYTHON -X dev -B scripts/python/run_gate_bundle.py --mode b-route-runtime --out-dir 'logs/ci/b-route-deterministic' --skip-prune-runs 2>&1 | Tee-Object -FilePath 'logs/ci/b-route-deterministic/unit-tests.log'
           exit $LASTEXITCODE
 
@@ -489,7 +496,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: b-route-deterministic-${{ github.run_id }}-${{ github.run_attempt }}
+          name: b-route-deterministic-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
           path: |
             logs/ci/b-route-deterministic/**
             logs/ci/b-route-runtime-environment/**

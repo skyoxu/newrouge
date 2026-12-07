@@ -112,6 +112,7 @@ jobs:
       - name: Hard gates bundle (Python)
         shell: pwsh
         run: |
+          $env:BR_RUNTIME_WORKERS = '4'
           py -3 scripts/python/run_gate_bundle.py --mode hard --delivery-profile "$env:DELIVERY_PROFILE" --task-files .taskmaster/tasks/tasks_back.json .taskmaster/tasks/tasks_gameplay.json
 
       - name: Ensure GdUnit4 plugin

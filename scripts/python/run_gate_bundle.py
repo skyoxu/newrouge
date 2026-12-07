@@ -701,16 +701,10 @@ def _run_group(
             skip_text = f"[gate-bundle] SKIP mode={mode} gate={name} reason={skip_reason}\n"
             log_path.write_text(skip_text, encoding="utf-8")
             _safe_print(skip_text, end="")
-            gate_results.append(
-                {
-                    "name": name,
-                    "rc": 0,
-                    "command": cmd,
-                    "log": str(log_path).replace("\\", "/"),
-                    "skipped": True,
-                    "skip_reason": skip_reason,
-                }
-            )
+            gate_results.append({
+                "name": name, "rc": 0, "command": cmd, "log": str(log_path).replace("\\", "/"),
+                "skipped": True, "skip_reason": skip_reason,
+            })
             continue
 
         _safe_print(f"[gate-bundle] START mode={mode} gate={name}")
@@ -728,11 +722,18 @@ def _run_group(
             if environment.get("BR_TIKTOKEN_CACHE_DIR"):
                 environment["TIKTOKEN_CACHE_DIR"] = environment["BR_TIKTOKEN_CACHE_DIR"]
             if environment.get("BR_TEST_TEMP"):
-                environment["TEMP"] = environment["BR_TEST_TEMP"]
-                environment["TMP"] = environment["BR_TEST_TEMP"]
-                environment["ADOPTION_TEST_TEMP"] = environment["BR_TEST_TEMP"]
-                environment["FROZEN_READER_TEST_TEMP"] = environment["BR_TEST_TEMP"]
-            rc, output = _run_command(cmd, log_path, environment=environment)
+                tmp = environment["BR_TEST_TEMP"]
+                environment.update({"TEMP": tmp, "TMP": tmp, "ADOPTION_TEST_TEMP": tmp, "FROZEN_READER_TEST_TEMP": tmp})
+            workers = int((environment.get("BR_RUNTIME_WORKERS") or "1").strip() or "1")
+            shard = (environment.get("BR_RUNTIME_SHARD") or "").strip()
+            if workers > 1 or shard:
+                try:
+                    from _run_gate_bundle_parallel import run_b_route_parallel
+                except ImportError:
+                    from scripts.python._run_gate_bundle_parallel import run_b_route_parallel
+                rc, output = run_b_route_parallel(cmd, log_path, environment, workers=workers, shard=shard)
+            else:
+                rc, output = _run_command(cmd, log_path, environment=environment)
         else:
             rc, output = _run_command(cmd, log_path)
         if output:
@@ -753,12 +754,7 @@ def _run_group(
             result["execution_scope"] = "offline_synthetic_protocols_only"
         gate_results.append(result)
 
-    if mode == "hard":
-        exit_code = 0 if failed == 0 else 1
-    elif mode == "soft":
-        exit_code = 0 if (failed == 0 or not strict_soft) else 1
-    else:
-        exit_code = 0 if failed == 0 else 1
+    exit_code = 0 if (failed == 0 or (mode == "soft" and not strict_soft)) else 1
 
     summary = {
         "ts": dt.datetime.now(dt.timezone.utc).isoformat(),
