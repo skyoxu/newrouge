@@ -64,9 +64,15 @@ class RunReviewPipelineDeliveryProfileTests(unittest.TestCase):
     def setUp(self) -> None:
         import _b_route_chapter6_gate as _ch6_gate
         import _b_route_chapter6_recovery as _ch6_recovery
+        import _b_route_task_resolver as _task_resolver
         passthrough = {"ok": True, "legacy_a_passthrough": True}
-        for mod, attr in ((_ch6_gate, "enforce_internal_script_gate"), (_ch6_recovery, "evaluate_chapter6_recovery")):
-            patcher = mock.patch.object(mod, attr, return_value=passthrough)
+        legacy_origin = {"ok": True, "stable": True, "route": "A"}
+        for mod, attr, ret in (
+            (_ch6_gate, "enforce_internal_script_gate", passthrough),
+            (_ch6_recovery, "evaluate_chapter6_recovery", passthrough),
+            (_task_resolver, "resolve_task_origin", legacy_origin),
+        ):
+            patcher = mock.patch.object(mod, attr, return_value=ret)
             patcher.start()
             self.addCleanup(patcher.stop)
         self._review_preflight_patcher = mock.patch.object(

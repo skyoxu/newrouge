@@ -197,6 +197,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path 'C:\t\qg' | Out-Null
           $env:TEMP = 'C:\t\qg'
           $env:TMP = 'C:\t\qg'
+          git cat-file -e 985f095e4975e7cf1c4477993447c2cfd4f2ed5c 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            git fetch --no-tags origin feat/kcp-impact-analysis-prd
+          }
           py -3 scripts/python/run_gate_bundle.py --mode hard --delivery-profile "$env:DELIVERY_PROFILE" --task-files .taskmaster/tasks/tasks_back.json .taskmaster/tasks/tasks_gameplay.json
 
       - name: Ensure GdUnit4 plugin
