@@ -14,14 +14,18 @@ def inherited_holder():
         'inherited_pipe_holder', str(log)], stdout=sys.stdout, stderr=sys.stderr,
         stdin=subprocess.DEVNULL, close_fds=False,
         creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
-    log.with_suffix('.holder-pid.json').write_text(json.dumps({'pid': child.pid}), encoding='utf-8')
+    pid_tmp = log.with_suffix('.holder-pid.json.tmp')
+    pid_tmp.write_text(json.dumps({'pid': child.pid}), encoding='utf-8')
+    pid_tmp.replace(log.with_suffix('.holder-pid.json'))
 
 if mode == 'inherited_pipe_holder':
     # The supervisor owns the signal; an absolute short lifetime also bounds failure cleanup.
     limit = time.monotonic() + 8
     while not log.with_suffix('.holder-exit').exists() and time.monotonic() < limit:
         time.sleep(0.02)
-    log.with_suffix('.holder-done').write_text(str(os.getpid()), encoding='ascii')
+    done_tmp = log.with_suffix('.holder-done.tmp')
+    done_tmp.write_text(str(os.getpid()), encoding='ascii')
+    done_tmp.replace(log.with_suffix('.holder-done'))
     raise SystemExit(0)
 
 if mode == 'outer_inherited_exit':

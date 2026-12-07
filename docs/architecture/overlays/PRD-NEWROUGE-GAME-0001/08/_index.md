@@ -53,25 +53,25 @@ Test-Refs:
 <!-- TASK_BASELINE_START -->
 ```json
 {
-  "generated_at": "2026-09-29T04:15:18.964641+00:00",
+  "generated_at": "2026-12-07T17:47:04.760950+00:00",
   "files": [
     {
       "path": ".taskmaster/tasks/tasks.json",
       "exists": true,
-      "sha256": "9f4580a6e923091771d3a3844ec5999fe438eb2347ea420133273f5971db0f01",
-      "bytes": 265044
+      "sha256": "e9f745d24bb58edbf5f80b17d569bbaaf4ef12a0890c8d66086fb4c75d0df6c7",
+      "bytes": 285551
     },
     {
       "path": ".taskmaster/tasks/tasks_back.json",
       "exists": true,
-      "sha256": "44d057312e3e3ba4550d2eb336a649e9dfac57c702dc56f15fd34aefdaaf21c1",
-      "bytes": 438111
+      "sha256": "fadfb7d6650baf5b598ffb1bb568a7d70ff5b14989ee67505473a8c6235f82b8",
+      "bytes": 434961
     },
     {
       "path": ".taskmaster/tasks/tasks_gameplay.json",
       "exists": true,
-      "sha256": "ed312b66002fbe709c8796b09444bf6dcb8a7919fdbdc4c61dd5325d10806331",
-      "bytes": 595418
+      "sha256": "d4722716fcb199547070d9e0e6e61fdc328a8f58e8d6339bda78301b54b9aa74",
+      "bytes": 615437
     }
   ]
 }

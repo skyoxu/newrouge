@@ -160,10 +160,28 @@ jobs:
           py -3 scripts/python/publish_knowledge_catalog.py --publish
           py -3 scripts/python/publish_knowledge_catalog.py --check
 
+      - name: Install Python gate dependencies and warm tiktoken cache
+        shell: pwsh
+        run: |
+          py -3 -m pip install --disable-pip-version-check 'jsonschema==4.26.0' 'tiktoken==0.14.0'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $tiktokenCache = 'C:\t\qg-tiktoken-cache'
+          New-Item -ItemType Directory -Force -Path $tiktokenCache | Out-Null
+          $env:TIKTOKEN_CACHE_DIR = $tiktokenCache
+          py -3 -B -c "import tiktoken; [tiktoken.get_encoding(name) for name in ('cl100k_base', 'o200k_base')]"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "TIKTOKEN_CACHE_DIR=$tiktokenCache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Hard gates bundle (Python)
         shell: pwsh
         run: |
           $env:BR_SKIP_B_ROUTE_IN_HARD = '1'
+          $env:NEWROGUE_CODEX_REASONING_EFFORT = 'high'
+          $env:NEWROGUE_B_ROUTE_FIXTURE_REASONING_EFFORT = 'high'
+          $env:PYTHONPATH = @((Join-Path $env:GITHUB_WORKSPACE 'scripts/python'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/python/tests'), (Join-Path $env:GITHUB_WORKSPACE 'scripts/sc'), $env:GITHUB_WORKSPACE) -join [IO.Path]::PathSeparator
+          New-Item -ItemType Directory -Force -Path 'C:\t\qg' | Out-Null
+          $env:TEMP = 'C:\t\qg'
+          $env:TMP = 'C:\t\qg'
           py -3 scripts/python/run_gate_bundle.py --mode hard --delivery-profile "$env:DELIVERY_PROFILE" --task-files .taskmaster/tasks/tasks_back.json .taskmaster/tasks/tasks_gameplay.json
 
       - name: Ensure GdUnit4 plugin

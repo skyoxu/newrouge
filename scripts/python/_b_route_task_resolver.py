@@ -131,10 +131,10 @@ OP_STORE = op_scope.STORE
 BUSINESS_SCOPE_PREFIXES = ("task:", "plan:", "flow:", "requirement:", "command:", "state:")
 A_READ_ONLY_OPERATIONS = frozenset({"inspect", "read", "resume", "resume-task", "route", "chapter6-route"})
 A_OPERATION_ALIASES: dict[str, tuple[str, ...]] = {
-    "resume": ("resume", "resume-task"),
-    "resume-task": ("resume-task", "resume"),
-    "route": ("route", "chapter6-route"),
-    "chapter6-route": ("chapter6-route", "route"),
+    "resume": ("resume", "resume-task"), "resume-task": ("resume-task", "resume"),
+    "route": ("route", "chapter6-route"), "chapter6-route": ("chapter6-route", "route"),
+    "implement": ("implement", "run-single-task-chapter6"), "fork": ("fork", "run-single-task-chapter6"),
+    "run-single-task-chapter6": ("run-single-task-chapter6", "implement"),
 }
 
 AUTHORIZATION_FLAGS = {

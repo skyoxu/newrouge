@@ -2,12 +2,15 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TESTS_DIR = Path(__file__).resolve().parent
 if str(TESTS_DIR) not in sys.path:
@@ -15,9 +18,13 @@ if str(TESTS_DIR) not in sys.path:
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SC_DIR = REPO_ROOT / "scripts" / "sc"
-if str(SC_DIR) not in sys.path:
-    sys.path.insert(0, str(SC_DIR))
+PY_DIR = REPO_ROOT / "scripts" / "python"
+for _p in (SC_DIR, PY_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
+import _b_route_chapter6_gate as _ch6_gate
+import acceptance_check as acceptance_check_module
 from _taskmaster_fixture import staged_taskmaster_triplet
 
 SCRIPT = REPO_ROOT / "scripts" / "sc" / "acceptance_check.py"
@@ -88,21 +95,23 @@ class AcceptanceCheckCliGuardTests(unittest.TestCase):
         self.assertIn("conflict: --require-headless-e2e", proc.stdout or "")
         self.assertIn("SC_ACCEPTANCE_SELF_CHECK status=fail", proc.stdout or "")
 
+    def _run_acceptance_in_process(self, cli_args: list[str]) -> tuple[int, str]:
+        buf = io.StringIO()
+        gate_ok = {"ok": True, "legacy_a_passthrough": True}
+        with mock.patch.object(sys, "argv", [str(SCRIPT), *cli_args]), \
+            mock.patch.object(_ch6_gate, "enforce_internal_script_gate", return_value=gate_ok), \
+            mock.patch.object(acceptance_check_module, "_restore_task_triplet_from_head_if_needed", return_value=None), \
+            contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            rc = acceptance_check_module.main()
+        return rc, buf.getvalue()
+
     def test_dry_run_plan_should_emit_step_plan_summary(self) -> None:
         with staged_taskmaster_triplet(include_task1=True):
             task_id = self._pick_task_id()
-            proc = subprocess.run(
-                [sys.executable, str(SCRIPT), "--task-id", task_id, "--dry-run-plan", "--only", "links,tests,perf"],
-                cwd=str(REPO_ROOT),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="ignore",
-            )
-        self.assertEqual(0, proc.returncode)
-        self.assertIn("SC_ACCEPTANCE_DRY_RUN_PLAN status=ok", proc.stdout or "")
-        out_dir = Path(self._extract_out_dir(proc.stdout or ""))
+            rc, out = self._run_acceptance_in_process(["--task-id", task_id, "--dry-run-plan", "--only", "links,tests,perf"])
+        self.assertEqual(0, rc, out)
+        self.assertIn("SC_ACCEPTANCE_DRY_RUN_PLAN status=ok", out)
+        out_dir = Path(self._extract_out_dir(out))
         summary_path = out_dir / "summary.json"
         self.assertTrue(summary_path.exists())
         summary = json.loads(summary_path.read_text(encoding="utf-8"))
@@ -113,18 +122,10 @@ class AcceptanceCheckCliGuardTests(unittest.TestCase):
     def test_normal_min_path_should_write_summary(self) -> None:
         with staged_taskmaster_triplet(include_task1=True):
             task_id = self._pick_task_id()
-            proc = subprocess.run(
-                [sys.executable, str(SCRIPT), "--task-id", task_id, "--only", "links"],
-                cwd=str(REPO_ROOT),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="ignore",
-            )
-        self.assertIn(proc.returncode, (0, 1))
-        self.assertIn("SC_ACCEPTANCE status=", proc.stdout or "")
-        out_dir = Path(self._extract_out_dir(proc.stdout or ""))
+            rc, out = self._run_acceptance_in_process(["--task-id", task_id, "--only", "links"])
+        self.assertIn(rc, (0, 1), out)
+        self.assertIn("SC_ACCEPTANCE status=", out)
+        out_dir = Path(self._extract_out_dir(out))
         summary_path = out_dir / "summary.json"
         self.assertTrue(summary_path.exists())
         summary = json.loads(summary_path.read_text(encoding="utf-8"))
@@ -133,27 +134,12 @@ class AcceptanceCheckCliGuardTests(unittest.TestCase):
 
     def test_task1_require_headless_should_force_tests_all_and_post_gate(self) -> None:
         with staged_taskmaster_triplet(include_task1=True):
-            proc = subprocess.run(
-                [
-                    sys.executable,
-                    str(SCRIPT),
-                    "--task-id",
-                    "1",
-                    "--dry-run-plan",
-                    "--only",
-                    "tests",
-                    "--require-headless-e2e",
-                ],
-                cwd=str(REPO_ROOT),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="ignore",
-            )
-        self.assertEqual(0, proc.returncode)
-        self.assertIn("SC_ACCEPTANCE_DRY_RUN_PLAN status=ok", proc.stdout or "")
-        out_dir = Path(self._extract_out_dir(proc.stdout or ""))
+            rc, out = self._run_acceptance_in_process([
+                "--task-id", "1", "--dry-run-plan", "--only", "tests", "--require-headless-e2e",
+            ])
+        self.assertEqual(0, rc, out)
+        self.assertIn("SC_ACCEPTANCE_DRY_RUN_PLAN status=ok", out)
+        out_dir = Path(self._extract_out_dir(out))
         summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
         plan = summary.get("step_plan") or []
 

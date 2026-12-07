@@ -241,7 +241,7 @@ def _detect_task_na_labels(root: Path, tid: int | None) -> list[str]:
     if tid is not None:
         return list(per_task.get(tid, ([], []))[1])
     found: list[str] = []
-    for _t, (_b, na) in sorted(per_task.items()):
+    for _t, (_b, na) in sorted(per_task.items(), key=lambda kv: str(kv[0])):
         found.extend(na)
     return sorted(set(found))
 

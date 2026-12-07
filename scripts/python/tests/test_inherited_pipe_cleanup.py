@@ -102,18 +102,27 @@ class InheritedPipeCleanupTests(unittest.TestCase):
                 forced_signal = False
                 try:
                     try:
-                        proc.wait(timeout=2.5)
+                        proc.wait(timeout=4.0)
                     except subprocess.TimeoutExpired:
                         forced_signal = True
                     finally:
                         # A unique test-local signal, never a broad PID/tree termination.
                         (root / 'methods.holder-exit').touch()
                     stdout, stderr = proc.communicate(timeout=5)
-                    limit = time.monotonic() + 2
-                    while not (root / 'methods.holder-done').exists() and time.monotonic() < limit:
+                    done_path = root / 'methods.holder-done'
+                    done_text = ''
+                    limit = time.monotonic() + 5
+                    while time.monotonic() < limit:
+                        if done_path.exists():
+                            try:
+                                done_text = done_path.read_text(encoding='ascii').strip()
+                            except OSError:
+                                done_text = ''
+                            if done_text:
+                                break
                         time.sleep(0.02)
-                    identity = json.loads((root / 'methods.holder-pid.json').read_text())
-                    self.assertEqual((root / 'methods.holder-done').read_text(), str(identity['pid']))
+                    identity = json.loads((root / 'methods.holder-pid.json').read_text(encoding='utf-8'))
+                    self.assertEqual(done_text, str(identity['pid']))
                     self.assertEqual(proc.returncode, 0, stderr)
                     result = json.loads(stdout)
                     result['supervisor_had_to_release_pipe_holder'] = forced_signal

@@ -67,8 +67,9 @@ class RunGateBundleParallelTests(unittest.TestCase):
         heavy_counts = [sum(1 for item in group if item.rsplit(".", 1)[-1] in heavy) for group in shards]
         self.assertEqual(sum(heavy_counts), len(heavy))
         self.assertLessEqual(max(heavy_counts) - min(heavy_counts), 1)
-        mega_shards = [idx for idx, group in enumerate(shards) if any(item in parallel._EXPAND_TO_TESTS for item in group)]
-        self.assertEqual(len(mega_shards), len(parallel._EXPAND_TO_TESTS))
+        mega_counts = [sum(1 for item in group if item in parallel._EXPAND_TO_TESTS) for group in shards]
+        self.assertEqual(sum(mega_counts), len(parallel._EXPAND_TO_TESTS))
+        self.assertLessEqual(max(mega_counts) - min(mega_counts), 1)
 
     def test_expand_selectors_matches_unittest_loader_for_all_mega_modules(self) -> None:
         def iter_ids(suite: unittest.TestSuite) -> list[str]:
@@ -80,14 +81,111 @@ class RunGateBundleParallelTests(unittest.TestCase):
                     found.append(item.id())
             return found
 
-        for module_selector in sorted(parallel._EXPAND_TO_TESTS):
-            with self.subTest(module=module_selector):
-                expanded = parallel.expand_selectors([module_selector], repo_root=ROOT)
-                loaded = iter_ids(unittest.defaultTestLoader.loadTestsFromName(module_selector))
-                self.assertEqual(sorted(expanded), sorted(loaded))
+        for selector in sorted(parallel._EXPAND_TO_TESTS):
+            with self.subTest(selector=selector):
+                expanded = parallel.expand_selectors([selector], repo_root=ROOT)
                 self.assertEqual(len(expanded), len(set(expanded)))
+                self.assertGreater(len(expanded), 1)
+                loaded_direct = sorted(iter_ids(unittest.defaultTestLoader.loadTestsFromName(selector)))
+                loaded_expanded = sorted(
+                    tid for item in expanded for tid in iter_ids(unittest.defaultTestLoader.loadTestsFromName(item))
+                )
+                self.assertEqual(loaded_expanded, loaded_direct)
+        compact = parallel.expand_selectors(
+            ["scripts.python.tests.test_b_route_planning_runtime.CompactWireTests"], repo_root=ROOT
+        )
+        self.assertIn(
+            "scripts.python.tests.test_b_route_planning_runtime.CompactWireTests."
+            "test_compact_selector_virtual_files_and_original_file_tampering",
+            compact,
+        )
         untouched = ["scripts.python.tests.test_b_route_codec"]
         self.assertEqual(parallel.expand_selectors(untouched, repo_root=ROOT), untouched)
+
+    def test_expand_selectors_preserves_same_file_inherited_tests_only_on_testcase_subclasses(self) -> None:
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temporary:
+            temp_root = Path(temporary)
+            mod_file = temp_root / "pkg" / "sample_inherit.py"
+            mod_file.parent.mkdir(parents=True, exist_ok=True)
+            mod_file.write_text(
+                "import unittest\n"
+                "class Mixin:\n"
+                "    def test_from_mixin(self):\n"
+                "        pass\n"
+                "class ChildTests(Mixin, unittest.TestCase):\n"
+                "    def test_own(self):\n"
+                "        pass\n",
+                encoding="utf-8",
+            )
+            with patch.object(parallel, "_EXPAND_TO_TESTS", frozenset({"pkg.sample_inherit", "pkg.sample_inherit.ChildTests"})):
+                mod_exp = parallel.expand_selectors(["pkg.sample_inherit"], repo_root=temp_root)
+                cls_exp = parallel.expand_selectors(["pkg.sample_inherit.ChildTests"], repo_root=temp_root)
+        expected = ["pkg.sample_inherit.ChildTests.test_from_mixin", "pkg.sample_inherit.ChildTests.test_own"]
+        self.assertEqual(sorted(mod_exp), expected)
+        self.assertEqual(sorted(cls_exp), expected)
+
+    def test_plan_shard_work_expands_before_sharding_and_balances_heavy_tests_across_six_shards(self) -> None:
+        selectors = list(gates.B_ROUTE_RUNTIME_DETERMINISTIC_TESTS)
+        raw_parallel, raw_serial = parallel.partition_serial_tail(selectors)
+        expected_parallel = set(parallel.expand_selectors(raw_parallel, repo_root=ROOT))
+        expected_serial = set(raw_serial)
+
+        all_parallel: list[str] = []
+        all_serial: list[str] = []
+        shard_totals: list[int] = []
+        reuse_counts: list[int] = []
+        complete_wire_counts: list[int] = []
+        source_audit_counts: list[int] = []
+        for idx in range(1, 7):
+            par, ser = parallel.plan_shard_work(selectors, workers=4, shard=f"{idx}/6", repo_root=ROOT)
+            self.assertEqual(set(par) & set(ser), set())
+            self.assertTrue(set(ser) <= parallel._SERIAL_TAIL_SELECTORS)
+            self.assertEqual(set(par) & parallel._SERIAL_TAIL_SELECTORS, set())
+            all_parallel.extend(par)
+            all_serial.extend(ser)
+            shard_totals.append(len(par) + len(ser))
+            reuse_counts.append(sum(1 for item in par if ".test_b_route_completed_reuse." in item))
+            complete_wire_counts.append(sum(1 for item in par if ".CompleteWireTests." in item))
+            source_audit_counts.append(sum(1 for item in par if ".test_b_route_source_audit." in item))
+
+        self.assertEqual(len(all_parallel), len(set(all_parallel)))
+        self.assertEqual(set(all_parallel), expected_parallel)
+        self.assertEqual(len(all_serial), len(set(all_serial)))
+        self.assertEqual(set(all_serial), expected_serial)
+        self.assertLessEqual(max(shard_totals) - min(shard_totals), 2)
+        self.assertTrue(all(count >= 5 for count in reuse_counts), reuse_counts)
+        self.assertTrue(all(count >= 1 for count in complete_wire_counts), complete_wire_counts)
+        self.assertTrue(all(count >= 10 for count in source_audit_counts), source_audit_counts)
+
+    def test_snake_assignment_and_start_banner_invariants(self) -> None:
+        from contextlib import redirect_stdout
+        import io
+        from unittest.mock import patch
+
+        items = [f"s{i:02d}" for i in range(12)]
+        shards = [parallel.select_shard_selectors(items, f"{idx}/3") for idx in range(1, 4)]
+        self.assertEqual(shards[0], ["s00", "s05", "s06", "s11"])
+        self.assertEqual(shards[1], ["s01", "s04", "s07", "s10"])
+        self.assertEqual(shards[2], ["s02", "s03", "s08", "s09"])
+
+        def fake_run(py_exe, selector, idx, slots, base_temp, environment):
+            return idx, selector, 0, 0.01, "ok\n"
+
+        cmd = [
+            sys.executable, "-B", "-m", "unittest",
+            "scripts.python.tests.test_b_route_codec",
+            "scripts.python.tests.test_codex_app_server_stdio",
+            "-v",
+        ]
+        buf = io.StringIO()
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch.object(parallel, "_run_one_selector", side_effect=fake_run), \
+                redirect_stdout(buf):
+            rc, _ = parallel.run_b_route_parallel(cmd, Path(temporary) / "b.log", _base_env(Path(temporary)), workers=2, shard="1/2")
+        self.assertEqual(rc, 0)
+        self.assertIn("[b-route-parallel] start shard=1/2 workers=1 total=2 parallel=1 serial_tail=1", buf.getvalue())
 
     def test_serial_tail_runs_sequentially_after_all_parallel_workers_finish(self) -> None:
         from unittest.mock import patch

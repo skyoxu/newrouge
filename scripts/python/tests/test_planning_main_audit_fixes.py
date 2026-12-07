@@ -166,7 +166,7 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
             record = state["candidate_attempts"]["candidate-1"]["attempts"][-1]
             self.assertEqual("running", record["status"])
             self.assertGreater(state["budget"]["activity_reserved_sec"], 0)
-            observed.append(record["attempt"])
+            observed.append(record["attempt"]); time.sleep(0.02)
             raise KeyboardInterrupt("operator interrupt")
         with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture", "supports_batched_session": True}), \
              patch.object(cap, "run_isolated_model", side_effect=invoke):

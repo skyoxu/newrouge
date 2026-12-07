@@ -1,5 +1,25 @@
 # Epic 2 cloud recovery
 
+- Title: cloud-epic2-recovery
+- Status: paused
+- Branch: build/cloud-epic2-recovery-20261111
+- Git Head: 50e7e58f
+- Goal: recover and verify B-route Epic 2 Stories 2.1-2.10 state, published compensation adoption, and Windows/native evidence boundaries
+- Scope: Stories 2.1-2.10 recovery snapshots, compensation review/publication proof.v2, Windows recovery controls, and handoff checkpoint 25
+- Current step: paused at transfer checkpoint 25 awaiting user resumption and native Windows Story 2.8/2.9/2.10 acceptance
+- Last completed step: preserved source/evidence checkpoint a4cced18, published NativeV15Origin03Compensation01, and ran 4 native Windows synthetic-upstream controls
+- Stop-loss: no Fast, billed API, main merge, Aliyun/S2, historical unknown replay/release, or weakening of 70k/96k/Windows boundaries
+- Next action: await explicit user resumption per `logs/ci/2026-11-12/cloud-epic2-recovery-25/REPORT.md`
+- Recovery command: n/a (paused handoff checkpoint; no further execution authorized until user resumes)
+- Open questions: real Story 2.8 AC5 / 2.9 AC1-5 / 2.10 AC1-6 Windows and native-host acceptance remain pending
+- Exit criteria: preserved Epic 2 evidence reconciled and remaining Story 2.8/2.9/2.10 acceptance verified on target Windows host
+- Related ADRs: ADR-0053, ADR-0056, ADR-0057, ADR-0058, ADR-0059, ADR-0060
+- Related decision logs: n/a (architectural decisions recorded in ADR-0053 and ADR-0056..ADR-0060)
+- Related task id(s): n/a (B-route Epic 2 Stories 2.1-2.10 cloud recovery; not tied to a single Taskmaster task)
+- Related run id: n/a (spans cloud-epic2-recovery-01 through cloud-epic2-recovery-25; no single Chapter 6 run id)
+- Related latest.json: n/a (multi-continuation recovery series tracked via continuation REPORT.md files rather than latest.json)
+- Related pipeline artifacts: `logs/ci/2026-11-12/cloud-epic2-recovery-25/REPORT.md`, `logs/ci/2026-11-12/cloud-epic2-recovery-22/REPORT.md`
+
 Scope: Stories 2.1–2.10 only. No Fast, main merge, remote write, unknown release, budget increase, historical proof replacement or archive script execution.
 
 1. [x] Fetch the migration snapshots; match all five supplied commits and trees; restore five local migration branches and create `build/cloud-epic2-recovery-20261111` from r62. Read README, manifest, work items and repository workflow routes.

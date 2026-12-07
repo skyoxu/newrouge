@@ -91,6 +91,7 @@ def _load_allowlist(repo_root: Path, allowlist_path: Path) -> dict[str, Any]:
 
     allowed_direct = payload.get("allowed_direct_scripts")
     required_workflows = payload.get("required_bundle_workflows")
+    exempt_workflows = payload.get("exempt_workflows", [])
 
     if not isinstance(allowed_direct, list) or not all(isinstance(x, str) for x in allowed_direct):
         raise ValueError(
@@ -100,12 +101,91 @@ def _load_allowlist(repo_root: Path, allowlist_path: Path) -> dict[str, Any]:
         raise ValueError(
             f"allowlist.required_bundle_workflows must be an array of strings: {allowlist_path.as_posix()}"
         )
+    if not isinstance(exempt_workflows, list) or not all(isinstance(x, str) for x in exempt_workflows):
+        raise ValueError(
+            f"allowlist.exempt_workflows must be an array of strings: {allowlist_path.as_posix()}"
+        )
+
+    normalized_required = sorted({x.replace("\\", "/") for x in required_workflows})
+    normalized_exempt = sorted({x.replace("\\", "/") for x in exempt_workflows})
+    overlap = sorted(set(normalized_required) & set(normalized_exempt))
+    if overlap:
+        raise ValueError(
+            f"allowlist.exempt_workflows must not overlap required_bundle_workflows: {overlap}"
+        )
 
     return {
         "path": allowlist_path.as_posix(),
         "allowed_direct_scripts": sorted({x.replace("\\", "/") for x in allowed_direct}),
-        "required_bundle_workflows": sorted({x.replace("\\", "/") for x in required_workflows}),
+        "required_bundle_workflows": normalized_required,
+        "exempt_workflows": normalized_exempt,
     }
+
+
+def _inspect_workflow(
+    wf: Path,
+    repo_root: Path,
+    bundle_gate_scripts: set[str],
+    allowed_direct_scripts: set[str],
+    required_bundle_workflows: set[str],
+    exempt_workflows: set[str],
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    rel = wf.relative_to(repo_root).as_posix()
+    text = wf.read_text(encoding="utf-8")
+    scripts = sorted(_extract_workflow_scripts(text))
+    run_gate_bundle_present = "scripts/python/run_gate_bundle.py" in scripts
+
+    if rel in exempt_workflows:
+        entry = {
+            "workflow": rel,
+            "exempt": True,
+            "scripts": scripts,
+            "run_gate_bundle_present": run_gate_bundle_present,
+            "direct_gate_calls": [],
+            "unknown_direct": [],
+            "violations": [],
+        }
+        return entry, []
+
+    direct_gate_calls = sorted([s for s in scripts if s in bundle_gate_scripts and s != "scripts/python/run_gate_bundle.py"])
+    unknown_direct = sorted([s for s in scripts if s not in allowed_direct_scripts and s not in bundle_gate_scripts])
+    file_violations: list[dict[str, Any]] = []
+
+    if direct_gate_calls:
+        file_violations.append(
+            {
+                "rule": "direct_gate_call_not_allowed",
+                "message": "gate scripts in bundle must not be called directly in workflow",
+                "scripts": direct_gate_calls,
+            }
+        )
+    if unknown_direct:
+        file_violations.append(
+            {
+                "rule": "unknown_direct_python_script",
+                "message": "workflow references python scripts not covered by bundle/allowlist",
+                "scripts": unknown_direct,
+            }
+        )
+    if rel in required_bundle_workflows and not run_gate_bundle_present:
+        file_violations.append(
+            {
+                "rule": "missing_run_gate_bundle",
+                "message": "workflow must invoke scripts/python/run_gate_bundle.py",
+                "scripts": [],
+            }
+        )
+
+    entry = {
+        "workflow": rel,
+        "exempt": False,
+        "scripts": scripts,
+        "run_gate_bundle_present": run_gate_bundle_present,
+        "direct_gate_calls": direct_gate_calls,
+        "unknown_direct": unknown_direct,
+        "violations": file_violations,
+    }
+    return entry, [{"workflow": rel, **v} for v in file_violations]
 
 
 def main() -> int:
@@ -120,7 +200,6 @@ def main() -> int:
 
     repo_root = Path.cwd().resolve()
     workflows = sorted(repo_root.glob(WORKFLOW_GLOB))
-
     if not workflows:
         print(f"WORKFLOW_GATE_ENFORCEMENT status=fail reason=no-workflows pattern={WORKFLOW_GLOB}")
         return 1
@@ -133,6 +212,7 @@ def main() -> int:
 
     allowed_direct_scripts = set(allowlist["allowed_direct_scripts"])
     required_bundle_workflows = set(allowlist["required_bundle_workflows"])
+    exempt_workflows = set(allowlist["exempt_workflows"])
 
     module = _load_bundle_module(repo_root)
     task_files = [".taskmaster/tasks/tasks_back.json", ".taskmaster/tasks/tasks_gameplay.json"]
@@ -140,69 +220,20 @@ def main() -> int:
         hard_commands = module._hard_gate_commands_with_options(task_files, False)
     else:
         hard_commands = module._hard_gate_commands(task_files)
-
     try:
         soft_commands = module._soft_gate_commands(task_files, False)
     except TypeError:
         soft_commands = module._soft_gate_commands(task_files)
-
     bundle_gate_scripts = _extract_gate_scripts(hard_commands) | _extract_gate_scripts(soft_commands)
 
     violations: list[dict[str, Any]] = []
     per_file: list[dict[str, Any]] = []
-
     for wf in workflows:
-        rel = wf.relative_to(repo_root).as_posix()
-        text = wf.read_text(encoding="utf-8")
-        scripts = sorted(_extract_workflow_scripts(text))
-
-        run_gate_bundle_present = "scripts/python/run_gate_bundle.py" in scripts
-        direct_gate_calls = sorted([s for s in scripts if s in bundle_gate_scripts and s != "scripts/python/run_gate_bundle.py"])
-        unknown_direct = sorted([s for s in scripts if s not in allowed_direct_scripts and s not in bundle_gate_scripts])
-
-        file_violations: list[dict[str, Any]] = []
-
-        if direct_gate_calls:
-            file_violations.append(
-                {
-                    "rule": "direct_gate_call_not_allowed",
-                    "message": "gate scripts in bundle must not be called directly in workflow",
-                    "scripts": direct_gate_calls,
-                }
-            )
-
-        if unknown_direct:
-            file_violations.append(
-                {
-                    "rule": "unknown_direct_python_script",
-                    "message": "workflow references python scripts not covered by bundle/allowlist",
-                    "scripts": unknown_direct,
-                }
-            )
-
-        # enforce for primary windows gate workflows
-        if rel in required_bundle_workflows and not run_gate_bundle_present:
-            file_violations.append(
-                {
-                    "rule": "missing_run_gate_bundle",
-                    "message": "workflow must invoke scripts/python/run_gate_bundle.py",
-                    "scripts": [],
-                }
-            )
-
-        for v in file_violations:
-            violations.append({"workflow": rel, **v})
-
-        per_file.append(
-            {
-                "workflow": rel,
-                "scripts": scripts,
-                "run_gate_bundle_present": run_gate_bundle_present,
-                "direct_gate_calls": direct_gate_calls,
-                "unknown_direct": unknown_direct,
-                "violations": file_violations,
-            }
+        entry, wf_violations = _inspect_workflow(
+            wf, repo_root, bundle_gate_scripts, allowed_direct_scripts, required_bundle_workflows, exempt_workflows
         )
+        per_file.append(entry)
+        violations.extend(wf_violations)
 
     ok = len(violations) == 0
     summary = {
@@ -215,15 +246,13 @@ def main() -> int:
         "bundle_gate_scripts": sorted(bundle_gate_scripts),
         "allowed_direct_scripts": sorted(allowed_direct_scripts),
         "required_bundle_workflows": sorted(required_bundle_workflows),
+        "exempt_workflows": sorted(exempt_workflows),
         "violations_count": len(violations),
         "violations": violations,
         "files": per_file,
     }
 
-    if args.out:
-        out_path = Path(args.out)
-    else:
-        out_path = Path("logs") / "ci" / _today() / "workflow-gate-enforcement" / "summary.json"
+    out_path = Path(args.out) if args.out else Path("logs") / "ci" / _today() / "workflow-gate-enforcement" / "summary.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -234,7 +263,6 @@ def main() -> int:
     if not ok:
         for v in violations[:30]:
             print(f" - workflow={v['workflow']} rule={v['rule']} scripts={v.get('scripts', [])}")
-
     return 0 if ok else 1
 
 

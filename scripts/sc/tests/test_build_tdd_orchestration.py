@@ -192,9 +192,13 @@ class GreenPrerequisiteSurfaceTests(unittest.TestCase):
             self.assertEqual(["ACC:T14.1"], result["integration_obligations"])
             red_summary.assert_not_called()
 
-
-
 class BuildTddOrchestrationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        gate_ok = {"ok": True, "legacy_a_passthrough": True, "input_set_digest": None}
+        patcher = mock.patch.object(tdd_script, "_check_b_route_tdd_gate", return_value=gate_ok)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_direct_red_does_not_consume_a_report_from_an_earlier_invocation(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             out_dir = Path(td)
@@ -292,14 +296,7 @@ class BuildTddOrchestrationTests(unittest.TestCase):
             summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
             self.assertEqual("fail", summary["status"])
             self.assertEqual(
-                [
-                    "validate_green_red_prerequisite",
-                    "task_preflight",
-                    "sc-analyze",
-                    "validate_task_context_required_fields",
-                    "run_dotnet",
-                    "coverage_hotspots",
-                ],
+                ["validate_green_red_prerequisite", "task_preflight", "sc-analyze", "validate_task_context_required_fields", "run_dotnet", "coverage_hotspots"],
                 [item["name"] for item in summary["steps"]],
             )
 

@@ -1,5 +1,25 @@
 # R23 segmented to R58 opt-in migration
 
+- Title: r23-segmented-to-r58-opt-in-migration
+- Status: paused
+- Branch: build/b-route-segmented-fiscal-foundation-2026-11-10
+- Git Head: e568f1ff
+- Goal: migrate R23 opt-in segmented planning modules, tests, docs, and R59 financial-prefix foundation into R58/R59 without weakening shared validation
+- Scope: 21 mapped opt-in segmented files, ADR-0042/ADR-0054, R59 financial DATA prefix validator, CI test selectors
+- Current step: paused after R59 pure financial-prefix validation pending real fiscal/native admission and segmented-proof consumer work
+- Last completed step: validated R58 10-method seam suite, CI selector checks, and R59 8-method pure financial-prefix suite
+- Stop-loss: preserve 83 paid-or-unknown / 181 guard / 290 cap / released 0 and 70k/96k limits; no model/native/funding execution without explicit admission
+- Next action: resume only from real Root receipts and exact source pins when real fiscal/native admission is authorized
+- Recovery command: n/a (historical migration checkpoint; resume requires explicit Root receipts rather than a single CLI rerun)
+- Open questions: actual graph/lease/CAS/grant/born/proof/callback integration and paid segmented qualification remain pending
+- Exit criteria: genuine segmented producer/consumer qualification and real fiscal/native admission verified without weakening shared validation
+- Related ADRs: ADR-0042, ADR-0054
+- Related decision logs: n/a (migration decisions recorded in ADR-0042 and ADR-0054 rather than a separate decision log)
+- Related task id(s): n/a (B-route segmented planning migration spanning R23/R58/R59; not tied to one Taskmaster task)
+- Related run id: n/a (multiple Root validation units recorded below; no single Chapter 6 pipeline run id)
+- Related latest.json: n/a (offline Root validation units write result.json artifacts rather than a task-scoped latest.json)
+- Related pipeline artifacts: `logs/ci/2026-11-10/story23-r58-current-seams10-Root-close-01/result.json`, `logs/ci/2026-11-10/story23-r59-financial-prefix8-Root-01/result.json`
+
 Status: planned, not installed or validated by this author; not formally enabled.
 Intended repository path: `execution-plans/2026-11-10-r23-segmented-to-r58-opt-in-migration.md`.
 Root created isolated R58, branch `build/b-route-shared-segmented-2026-11-10`, from committed R57 `49c4abfb79c5b249de3e7c44387893a3c0bcef91`; this author did not inspect Git or R58.
