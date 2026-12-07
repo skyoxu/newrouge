@@ -82,7 +82,10 @@ jobs:
           if [ -n "$OPENAI_API_KEY" ]; then
             python scripts/python/run_planning_production_acceptance.py --backend openai-api --timeout-sec 900
           else
-            python scripts/python/run_planning_production_acceptance.py --backend copilot-cli --timeout-sec 900
+            echo "SKIP_REAL_MODEL_ACCEPTANCE: OPENAI_API_KEY is not configured and copilot-cli does not support multi-batch Capability sessions (supports_batched_session=false); deterministic suites passed."
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              echo "Real Capability to MVG production acceptance skipped: OPENAI_API_KEY is not configured and copilot-cli does not support multi-batch Capability sessions (supports_batched_session=false)." >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
 
       - name: Upload planning acceptance evidence

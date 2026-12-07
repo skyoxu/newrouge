@@ -91,6 +91,9 @@ jobs:
       GODOT_VERSION: '4.5.1'
       PYTHONIOENCODING: 'utf-8'
       PYTHONUTF8: '1'
+      PY_PYTHON: '3.12'
+      PY_PYTHON3: '3.12'
+      PYTHONDONTWRITEBYTECODE: '1'
       DELIVERY_PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.delivery_profile || 'fast-ship' }}
       WHITELIST_WARN_DAYS: '90'
       CI_DOTNET_STAGE_TIMEOUT_MS: '4200000'
@@ -163,6 +166,18 @@ jobs:
       - name: Install Python gate dependencies and warm tiktoken cache
         shell: pwsh
         run: |
+          $pyExe = (Join-Path $env:pythonLocation 'python.exe')
+          $py3Info = (& py -3 -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor} {sys.executable}')" 2>$null | Out-String).Trim()
+          if (-not $py3Info.StartsWith('3.12 ')) {
+            $regBase = 'HKCU:\Software\Python\PythonCore\3.12'
+            New-Item -Path "$regBase\InstallPath" -Force | Out-Null
+            Set-ItemProperty -Path "$regBase\InstallPath" -Name '(default)' -Value $env:pythonLocation
+            Set-ItemProperty -Path "$regBase\InstallPath" -Name 'ExecutablePath' -Value $pyExe
+            Set-ItemProperty -Path $regBase -Name 'SysVersion' -Value '3.12'
+            $py3Info = (& py -3 -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor} {sys.executable}')" 2>$null | Out-String).Trim()
+          }
+          Write-Host "Resolved py -3 => $py3Info"
+          if (-not $py3Info.StartsWith('3.12 ')) { Write-Error "Expected py -3 to resolve to Python 3.12, got: $py3Info"; exit 1 }
           py -3 -m pip install --disable-pip-version-check 'jsonschema==4.26.0' 'tiktoken==0.14.0'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $tiktokenCache = 'C:\t\qg-tiktoken-cache'
