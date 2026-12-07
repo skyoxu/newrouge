@@ -327,9 +327,9 @@ class Loop4BusinessTests(unittest.TestCase):
                 self.assertFalse(runtime.duplicate_proposed_owner_issue(changed, issue))
 
     def test_real_selected_only_collisions_remain_frozen_for_all_definition_kinds(self):
-        candidate_fixture = self.fixture
-        candidate_fixture.selected_plan()
-        originals = deepcopy(candidate_fixture.dependency_models)
+        candidate_fixture = self.fixture; candidate_fixture.selected_plan()
+        first = record_fixtures.plan_path(); base = candidate_fixture.dependency_models[first]
+        originals = {first: deepcopy(base), record_fixtures.plan_path("q", 2): {**deepcopy(base), "plan_id": "q"}}
         candidate_fixture.dependency_paths = list(originals)
         for kind, plural in runtime.candidate.PLURALS.items():
             with self.subTest(kind=kind):
@@ -388,8 +388,8 @@ class Loop4PublicationTests(unittest.TestCase):
 
     def test_actual_competing_publishers_have_one_complete_winner_and_keep_loser_stage(self):
         run = runtime.run_location(self.root, "mvg", "race")
-        barrier = threading.Barrier(2)
-        actual = os.rename
+        run.parent.mkdir(parents=True, exist_ok=True)
+        barrier, actual = threading.Barrier(2), os.rename
         def simultaneous(source, target):
             barrier.wait(timeout=20)
             return actual(source, target)

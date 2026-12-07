@@ -57,6 +57,100 @@ class RunGateBundleParallelTests(unittest.TestCase):
         self.assertEqual(sum(heavy_counts), len(heavy))
         self.assertLessEqual(max(heavy_counts) - min(heavy_counts), 1)
 
+    def test_six_shard_partitioning_covers_all_selectors_once_and_balances_heavy_selectors(self) -> None:
+        selectors = list(gates.B_ROUTE_RUNTIME_DETERMINISTIC_TESTS)
+        shards = [parallel.select_shard_selectors(selectors, f"{idx}/6") for idx in range(1, 7)]
+        flat = [item for group in shards for item in group]
+        self.assertEqual(len(flat), len(selectors))
+        self.assertEqual(set(flat), set(selectors))
+        heavy = set(parallel.HEAVY_SELECTOR_KEYS)
+        heavy_counts = [sum(1 for item in group if item.rsplit(".", 1)[-1] in heavy) for group in shards]
+        self.assertEqual(sum(heavy_counts), len(heavy))
+        self.assertLessEqual(max(heavy_counts) - min(heavy_counts), 1)
+        mega_shards = [idx for idx, group in enumerate(shards) if any(item in parallel._EXPAND_TO_TESTS for item in group)]
+        self.assertEqual(len(mega_shards), len(parallel._EXPAND_TO_TESTS))
+
+    def test_expand_selectors_matches_unittest_loader_for_all_mega_modules(self) -> None:
+        def iter_ids(suite: unittest.TestSuite) -> list[str]:
+            found: list[str] = []
+            for item in suite:
+                if isinstance(item, unittest.TestSuite):
+                    found.extend(iter_ids(item))
+                else:
+                    found.append(item.id())
+            return found
+
+        for module_selector in sorted(parallel._EXPAND_TO_TESTS):
+            with self.subTest(module=module_selector):
+                expanded = parallel.expand_selectors([module_selector], repo_root=ROOT)
+                loaded = iter_ids(unittest.defaultTestLoader.loadTestsFromName(module_selector))
+                self.assertEqual(sorted(expanded), sorted(loaded))
+                self.assertEqual(len(expanded), len(set(expanded)))
+        untouched = ["scripts.python.tests.test_b_route_codec"]
+        self.assertEqual(parallel.expand_selectors(untouched, repo_root=ROOT), untouched)
+
+    def test_serial_tail_runs_sequentially_after_all_parallel_workers_finish(self) -> None:
+        from unittest.mock import patch
+        import threading
+        import time
+
+        events: list[tuple[str, str]] = []
+        active_serial = [0]
+        max_serial = [0]
+        lock = threading.Lock()
+
+        def fake_run(py_exe, selector, idx, slots, base_temp, environment):
+            is_serial = selector in parallel._SERIAL_TAIL_SELECTORS
+            with lock:
+                events.append(("start", selector))
+                if is_serial:
+                    active_serial[0] += 1
+                    max_serial[0] = max(max_serial[0], active_serial[0])
+            time.sleep(0.03)
+            with lock:
+                if is_serial:
+                    active_serial[0] -= 1
+                events.append(("end", selector))
+            return idx, selector, 0, 0.03, "ok\n"
+
+        selectors = [
+            "scripts.python.tests.test_b_route_codec",
+            "scripts.python.tests.test_codex_app_server_stdio",
+            "scripts.python.tests.test_b_route_runtime_ci",
+            "scripts.python.tests.test_inherited_pipe_cleanup",
+        ]
+        cmd = [sys.executable, "-B", "-m", "unittest", *selectors, "-v"]
+        with tempfile.TemporaryDirectory() as temporary, patch.object(parallel, "_run_one_selector", side_effect=fake_run):
+            log_path = Path(temporary) / "tail.log"
+            rc, summary = parallel.run_b_route_parallel(cmd, log_path, _base_env(Path(temporary)), workers=4, shard="")
+        self.assertEqual(rc, 0, summary)
+        self.assertIn("serial_tail=2 total=4 passed=4 failed=0", summary)
+        self.assertEqual(max_serial[0], 1)
+        parallel_ends = [pos for pos, (ev, sel) in enumerate(events) if ev == "end" and sel not in parallel._SERIAL_TAIL_SELECTORS]
+        serial_starts = [pos for pos, (ev, sel) in enumerate(events) if ev == "start" and sel in parallel._SERIAL_TAIL_SELECTORS]
+        self.assertTrue(parallel_ends and serial_starts)
+        self.assertLess(max(parallel_ends), min(serial_starts))
+
+    def test_skip_b_route_in_hard_env_skips_only_b_route_in_hard_mode(self) -> None:
+        from unittest.mock import patch
+        with patch.dict(os.environ, {"BR_SKIP_B_ROUTE_IN_HARD": "1"}):
+            self.assertEqual(
+                gates._skip_reason_for_gate(
+                    "b_route_runtime_deterministic", repo_root=ROOT, task_files=[], mode="hard"
+                ),
+                "delegated_to_b_route_hard_gate_matrix",
+            )
+            self.assertIsNone(
+                gates._skip_reason_for_gate(
+                    "b_route_runtime_deterministic", repo_root=ROOT, task_files=[], mode="b-route-runtime"
+                )
+            )
+            self.assertIsNone(
+                gates._skip_reason_for_gate(
+                    "unrelated_hard_gate", repo_root=ROOT, task_files=[], mode="hard"
+                )
+            )
+
     def test_resolve_child_python_and_short_temp_root(self) -> None:
         self.assertEqual(parallel.resolve_child_python("venv-py", {}), "venv-py")
         self.assertEqual(

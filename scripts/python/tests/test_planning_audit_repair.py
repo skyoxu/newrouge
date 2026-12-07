@@ -261,7 +261,7 @@ def apply_ready_mvg(root):
         return {"model": "fixture-reviewer", "model_tools": [],
                 "output_sha256": file_sha(output_path), "workspace": workspace.as_posix()}
 
-    with patch.object(mvg, "inspect_isolated_runner", return_value=description), \
+    with patch.object(mvg, "inspect_isolated_runner", return_value=description), patch("codex_isolated_model_runner._codex_executable", return_value="fixture-codex"), \
          patch("_mvg_capability_worker.run_candidate", side_effect=lambda *args, **kwargs: kwargs["inline"]()), \
          patch.object(mvg, "run_isolated_model", side_effect=runner):
         mvg.generate(root, run_id="repair", timeout_sec=1, llm_backend="codex-cli")

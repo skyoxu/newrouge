@@ -56,8 +56,9 @@ class PartialExtractionProofTests(unittest.TestCase):
             # native input/protocol/budget and phase identity digests are live.
             return {'synthetic_transition_seam':True,
                 'old':codec.canonical_digest(old),'new':codec.canonical_digest(new),'runner':runner_ref}
-        env={'CODEX_HOME':str(fx.root/'offline-metadata'),'NEWROGUE_CODEX_REASONING_EFFORT':'high',
-            'NEWROGUE_B_ROUTE_FIXTURE_REASONING_EFFORT':'high'}
+        fx.put('offline-codex/pkg/root/bin/codex.js',b'// synthetic codex\n')
+        env={'CODEX_HOME':str(fx.root/'offline-metadata'),'CODEX_MANAGED_PACKAGE_ROOT':str(fx.root/'offline-codex/pkg/root'),
+            'NEWROGUE_CODEX_REASONING_EFFORT':'high','NEWROGUE_B_ROUTE_FIXTURE_REASONING_EFFORT':'high'}
         with patch.dict(os.environ,env), patch.object(recovery,'coordinator_transition',side_effect=transition):
             current=audit.tool_identity(fx.root,fx.root/runner,'fixture/fixture-model','full-block',expected_reasoning_effort='high')
             value=audit.verify_step(sources.Observations(fx.root),prefix,{'name':'extract-000001'},

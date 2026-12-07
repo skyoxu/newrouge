@@ -258,7 +258,9 @@ def _existing_task_files(task_files: list[str], repo_root: Path) -> list[str]:
     return existing
 
 
-def _skip_reason_for_gate(name: str, *, repo_root: Path, task_files: list[str]) -> str | None:
+def _skip_reason_for_gate(name: str, *, repo_root: Path, task_files: list[str], mode: str = "") -> str | None:
+    if name == "b_route_runtime_deterministic" and mode == "hard" and os.environ.get("BR_SKIP_B_ROUTE_IN_HARD", "").strip() == "1":
+        return "delegated_to_b_route_hard_gate_matrix"
     existing_task_files = _existing_task_files(task_files, repo_root)
     if name in TASK_FILE_DEPENDENT_GATES and not existing_task_files:
         return "missing_task_files"
@@ -695,7 +697,7 @@ def _run_group(
         cmd = _resolve_gate_command(name, [str(x) for x in item["cmd"]], out_dir)
         log_path = out_dir / f"{name}.log"
 
-        skip_reason = _skip_reason_for_gate(name, repo_root=repo_root, task_files=task_files)
+        skip_reason = _skip_reason_for_gate(name, repo_root=repo_root, task_files=task_files, mode=mode)
         if skip_reason:
             log_path.parent.mkdir(parents=True, exist_ok=True)
             skip_text = f"[gate-bundle] SKIP mode={mode} gate={name} reason={skip_reason}\n"
