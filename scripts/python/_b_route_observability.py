@@ -258,7 +258,7 @@ _KNOWN_SCHEMA_VERSIONS: frozenset[str] = frozenset({
     "newrouge.b-route-execution-receipt.v1",
     "newrouge.b-route-execution-transition.v1",
     "newrouge.b-route-frozen-native-capture.v1",
-    "newrouge.b-route-host-fault-source-boundaries.v3",
+    "newrouge.b-route-host-fault-source-boundaries.v3", "newrouge.b-route-host-fault-source-boundaries.v4",
     "newrouge.b-route-impact-closure.v1",
     "newrouge.b-route-impact-graph.v1",
     "newrouge.b-route-independent-admission.v1",

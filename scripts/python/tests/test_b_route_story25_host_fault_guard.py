@@ -72,9 +72,9 @@ class HostFaultSourceGuardTests(unittest.TestCase):
 
     def test_frozen_real_host_delta_has_only_reviewed_fault_slots(self):
         result = self.check()
-        self.assertEqual(result, {"policy": "newrouge.b-route-host-fault-source-boundaries.v3", "profile": "reviewed-loop3"})
+        self.assertEqual(result, {"policy": "newrouge.b-route-host-fault-source-boundaries.v4", "profile": "reviewed-loop3"})
         self.assertEqual(hashlib.sha256((PYTHON / "_planning_skill_common.py").read_bytes()).hexdigest(),
-                         "0190d35946e087c34c71301a8a771670087d8ef7808786263b5d5bac1755a9e2")
+                         "4c95be65c4948bafbde70fee9a941c28fc42a7765210486303d49257676ae808")
         self.assertEqual(hashlib.sha256((PYTHON / "_codex_app_server.py").read_bytes()).hexdigest(),
                          "598eb7d9e4e2dccec5a1a0ba31cf3b8e9fa0cd1df1d9d5b9263564cef1bdc022")
         # Projections are not publication data: actual full current source still differs.
@@ -102,6 +102,27 @@ class HostFaultSourceGuardTests(unittest.TestCase):
             edits.append((name, edit))
         for name, edit in edits:
             with self.subTest(owner=name), self.assertRaisesRegex(ValueError, "unreviewed_fault_owner"):
+                self.check(common=changed(self.current[COMMON], edit))
+
+    def test_reviewed_common_atomic_json_and_import_slots_are_not_free_masks(self):
+        edits = []
+        for name in ("atomic_json", "atomic_json_temp_path", "atomic_json_win32_paths_fit"):
+            def edit(tree, name=name):
+                owner(tree, name).body = [ast.Return(value=ast.Constant(value=None))]
+            edits.append((name, edit, "unreviewed_fault_owner"))
+        def units_tamper(tree):
+            node = next(n for n in tree.body if isinstance(n, ast.Assign)
+                        and any(isinstance(t, ast.Name) and t.id == "_ATOMIC_JSON_WIN32_UNITS" for t in n.targets))
+            node.value = ast.Constant(value=999)
+        edits.append(("_ATOMIC_JSON_WIN32_UNITS", units_tamper, "unreviewed_fault_owner"))
+        for mod in ("errno", "stat"):
+            def alias(tree, mod=mod):
+                node = next(n for n in tree.body if isinstance(n, ast.Import)
+                            and any(a.name == mod for a in n.names))
+                node.names[0].asname = "other_" + mod
+            edits.append((mod + "_alias", alias, mod + "_import"))
+        for name, edit, reason in edits:
+            with self.subTest(owner=name), self.assertRaisesRegex(ValueError, reason):
                 self.check(common=changed(self.current[COMMON], edit))
 
     def test_unmasked_common_communicate_primitives_and_pure_helpers_remain_bound(self):

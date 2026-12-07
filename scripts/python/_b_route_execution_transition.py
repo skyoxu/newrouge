@@ -8,21 +8,11 @@ binds this transition digest into each new execution.
 """
 from __future__ import annotations
 
-from copy import deepcopy
 from contextlib import contextmanager
 from contextvars import ContextVar
-import ast
-import base64
-import math
-import hashlib
-import json
-import os
+from copy import deepcopy
+import ast, base64, hashlib, json, math, os, re, shutil, stat, subprocess, sys
 from pathlib import Path, PurePosixPath
-import re
-import shutil
-import stat
-import subprocess
-import sys
 
 import _b_route_codec as codec
 
@@ -39,68 +29,50 @@ ORIGINAL_COMMIT = "988022094381c2b190b30c7702ed77aadda3805a"
 ORIGINAL_RUN_SCHEMA = "newrouge.b-route-planning-run.v1"
 CURRENT_RUN_SCHEMA = "newrouge.b-route-planning-run.v2"
 _SOURCE_ROOT = Path(__file__).absolute().parents[2]
-_ALLOWED = frozenset({"scripts/python/_b_route_planning_runtime.py",
-                      "scripts/python/_mvg_capability_selection.py",
-                      "scripts/python/_mvg_capability_worker.py",
-                      "scripts/python/_b_route_execution_transition.py",
-                      "scripts/python/_b_route_review_recovery.py",
-                      "scripts/python/_b_route_synthesis_recovery.py",
-                      "scripts/python/_b_route_partial_generation_recovery.py",
-                      "scripts/python/_b_route_input_path_recovery.py",
-                      "scripts/python/_b_route_mvg_synthesis_recovery.py",
-                      "scripts/python/_b_route_selector_recovery.py",
-                      "scripts/python/_b_route_planning_wire.py",
-                      "scripts/python/_b_route_compact_literal.py",
-                      "scripts/python/_mvg_capability_append.py"})
+_ALLOWED = frozenset({
+    "scripts/python/_b_route_planning_runtime.py", "scripts/python/_mvg_capability_selection.py",
+    "scripts/python/_mvg_capability_worker.py", "scripts/python/_b_route_execution_transition.py",
+    "scripts/python/_b_route_review_recovery.py", "scripts/python/_b_route_synthesis_recovery.py",
+    "scripts/python/_b_route_partial_generation_recovery.py", "scripts/python/_b_route_input_path_recovery.py",
+    "scripts/python/_b_route_mvg_synthesis_recovery.py", "scripts/python/_b_route_selector_recovery.py",
+    "scripts/python/_b_route_planning_wire.py", "scripts/python/_b_route_compact_literal.py",
+    "scripts/python/_mvg_capability_append.py"})
 _HOST_FAULT_MODULE = "scripts/python/_planning_skill_common.py"
 _APP_SERVER_HOST_MODULE = "scripts/python/_codex_app_server.py"
 _WORKER_LIFETIME_MODULE = "scripts/python/_mvg_worker_lifetime.py"
 _HOST_FAULT_MODULES = frozenset({_HOST_FAULT_MODULE, _APP_SERVER_HOST_MODULE, _WORKER_LIFETIME_MODULE})
-_HOST_FAULT_POLICY = "newrouge.b-route-host-fault-source-boundaries.v3"
+_HOST_FAULT_POLICY = "newrouge.b-route-host-fault-source-boundaries.v4"
 _INPUT_RESOURCE_MODULE = "scripts/python/_b_route_planning_input.py"
 _INPUT_RESOURCE_BASE_RAW = "e66f9dfd17815f3038570678354d1e0f2735131bfb6e454b73a6a1fe415d4340"
 _INPUT_RESOURCE_REVIEWED_AST = {
-    "serialize_request": "fa90c786f2315f97162b557adf1dbbe10bb1f803eb344a28cc925b736a6df157",
-    "validate_frozen": "9fd1436f823c8b2def630c3507f6518069445e09252dc668f5a7b11c1e727ab4",
-    "_verify_current_capacity": "0c4d3a844718336a27b803d2781c8f7b881935297dc36ab0b2cfe37ffa08d55e",
-    "_canonical_request": "cc1c21dbf2065b641509d1b29358f53f151c05f784379dccd8e45e08c33adce0",
-    "build_wire_request": "2fa5b54ce2fc64128cad14bef1e9140f0f64b4e7cf605f43b573cfa1192d7988",
-    "build_request": "f8811a6692eff7c7cc10aeec4980e488453ac739cb441820c11fdffc4b88da56",
+    "serialize_request": "fa90c786f2315f97162b557adf1dbbe10bb1f803eb344a28cc925b736a6df157", "validate_frozen": "9fd1436f823c8b2def630c3507f6518069445e09252dc668f5a7b11c1e727ab4",
+    "_verify_current_capacity": "0c4d3a844718336a27b803d2781c8f7b881935297dc36ab0b2cfe37ffa08d55e", "_canonical_request": "cc1c21dbf2065b641509d1b29358f53f151c05f784379dccd8e45e08c33adce0",
+    "build_wire_request": "2fa5b54ce2fc64128cad14bef1e9140f0f64b4e7cf605f43b573cfa1192d7988", "build_request": "f8811a6692eff7c7cc10aeec4980e488453ac739cb441820c11fdffc4b88da56",
 }
 _ISSUE_ACCOUNT_MODULE = "scripts/python/_b_route_issue_accounts.py"
 _ISSUE_ACCOUNT_REVIEWED_RAW = "4222b297477304df2ea3a7f10876ae7eda2a017522d20c9f486c9d63ed39d6c3"
-# AST digests identify the reviewed fault owners, not whole mutable modules.
-# All remaining AST and the real committed raw manifests are still compared.
+# AST digests pin reviewed fault owners; remaining AST and committed raw manifests are still compared.
 _HOST_REVIEWED_AST = {
-    "common.stop": "42e5d5bdb250505cda83e0f40ec09ba6b0596943622e2d1e85913b18f92152af",
-    "common.__init__": "b14dcb6ebc1372f193fc48ce0d3f55ceecff713c01f20fc4c8061feee44fe7c6",
-    "common._read": "5a4ceb5b51e7f930c08539f326faa5224519d442c1d2b35b4eafff3f7bd0d9f0",
-    "common.cancel": "1bfff77842b30efee3c3b112c6d44f4bc7e2ca786eeedaebca02e931fe13c646",
-    "common.runner": "63166dce7b502bf8a2a3d546da40df1151f91fcb321b21082f99ed67b93d963e",
-    "server.cleanup": "896d19af21f50911a5d8dba95d0e17646e05dd6dda00fd7d41d3dedac48abfd3",
-    "server.stderr": "e999fb203155b175e0347cdecd65a79b0ddd318999f5887b66f0b5f96aa5e7ad",
-    "server.finally": "f09d089b4e0c9c1b3e609cee59cc0000ee1579d5f412f64c613a93d7fbbac68b",
-    "worker.cleanup": "71dd05314841fcb4111e22eee622ce31c6e355857f7f6d2ae707bb42827a40fa",
-    "worker.finally": "e53203b9bf9dbada412af5fd2a9417e42ee6bab9267cd7ea1a4ed5dadd556de7",
-    "lifetime.close": "8cf344a6381b27d3454ce7e526681e9505f020655904c55c37eae5ab8bbe68aa",
-    "lifetime.manager": "a62c380ebeb2f816d8dc47b0a33906a7827a75e9527fa601c5ba5312722113f7",
-    "lifetime.setup": "43142531a6369458e05081e14a1820fe37770b145ee72b3a9f14320a1c2866ca"
+    "common.stop": "42e5d5bdb250505cda83e0f40ec09ba6b0596943622e2d1e85913b18f92152af", "common.__init__": "b14dcb6ebc1372f193fc48ce0d3f55ceecff713c01f20fc4c8061feee44fe7c6",
+    "common._read": "5a4ceb5b51e7f930c08539f326faa5224519d442c1d2b35b4eafff3f7bd0d9f0", "common.cancel": "1bfff77842b30efee3c3b112c6d44f4bc7e2ca786eeedaebca02e931fe13c646",
+    "common.runner": "aeaf23002e7f8de9e7d2e988e656d8a5468aef76a4bc9ba9ffe1b1a87b1a274d", "common.atomic_units": "b0d33a7be989a44c94646f2ac9c045e3784c62038e077a4794d9954afb54d93d",
+    "common.atomic_temp": "394428556a7f99410bb9ccdfe1fe3c99f754a4f20c40bec71e836f57ebbdad05", "common.atomic_fit": "a3496e617af9bbbaeaa1b208fd7db703f45c62011c240cb1ae2a688587dde585",
+    "common.atomic_json": "5bd87bb34a783819b8bf94131fa4cadc2124efde3122059e67a80c5e32bf6033", "server.cleanup": "896d19af21f50911a5d8dba95d0e17646e05dd6dda00fd7d41d3dedac48abfd3",
+    "server.stderr": "e999fb203155b175e0347cdecd65a79b0ddd318999f5887b66f0b5f96aa5e7ad", "server.finally": "f09d089b4e0c9c1b3e609cee59cc0000ee1579d5f412f64c613a93d7fbbac68b",
+    "worker.cleanup": "71dd05314841fcb4111e22eee622ce31c6e355857f7f6d2ae707bb42827a40fa", "worker.finally": "e53203b9bf9dbada412af5fd2a9417e42ee6bab9267cd7ea1a4ed5dadd556de7",
+    "lifetime.close": "8cf344a6381b27d3454ce7e526681e9505f020655904c55c37eae5ab8bbe68aa", "lifetime.manager": "a62c380ebeb2f816d8dc47b0a33906a7827a75e9527fa601c5ba5312722113f7",
+    "lifetime.setup": "43142531a6369458e05081e14a1820fe37770b145ee72b3a9f14320a1c2866ca",
 }
 _HOST_BASE_AST = {
-    "common.__init__": "b3d740a9ef3cb26f82bc301650a45e71a012c0bd85d37f402725d7fd0b0d551c",
-    "common._read": "2ff9a3fd1417eb7c711f94cfd4293c0c6c71d343fe7881e28b1e44c1bd2eab23",
-    "common.cancel": "005534ba165ce7f878941c9ee4f92f9d7c3a85e274448d9af36e5bbdf7eaaa7d",
-    "server.stderr": "1b370c0ae64c65087ab29a94e0d43197683166c7d4efa08c2e05deb811e2c494",
-    "server.finally": "1bbd5ef93ec9c1c7fba309b975afbca70e6f464f0c3e7a11c82d337702d4089f",
-    "lifetime.close": "248a5da09320012dd8ef6b7e10175f87a78c27232fcdc40c58d75d563aaf26aa",
-    "lifetime.manager": "d1ca472a6b7a161283f6ec4f9d1412d6d883cfac9b38f692e41c18233b21a8aa",
-    "lifetime.setup": "bb0602872c39249da879429b4db9a8096ac90e44d09962fb2625e879de06b442"
+    "common.__init__": "b3d740a9ef3cb26f82bc301650a45e71a012c0bd85d37f402725d7fd0b0d551c", "common._read": "2ff9a3fd1417eb7c711f94cfd4293c0c6c71d343fe7881e28b1e44c1bd2eab23",
+    "common.cancel": "005534ba165ce7f878941c9ee4f92f9d7c3a85e274448d9af36e5bbdf7eaaa7d", "common.atomic_json": "8a5dcde97610259bce1b8b20dafa81e8becef4456044d23fd31a3a19b1e0cf1e",
+    "server.stderr": "1b370c0ae64c65087ab29a94e0d43197683166c7d4efa08c2e05deb811e2c494", "server.finally": "1bbd5ef93ec9c1c7fba309b975afbca70e6f464f0c3e7a11c82d337702d4089f",
+    "lifetime.close": "248a5da09320012dd8ef6b7e10175f87a78c27232fcdc40c58d75d563aaf26aa", "lifetime.manager": "d1ca472a6b7a161283f6ec4f9d1412d6d883cfac9b38f692e41c18233b21a8aa",
+    "lifetime.setup": "bb0602872c39249da879429b4db9a8096ac90e44d09962fb2625e879de06b442",
 }
-_FIELDS = frozenset({"schema_version", "original_source_root", "original_commit",
-                     "current_source_root", "current_commit", "artifact_root", "original_run_schema",
-                     "prepared_ref", "prepared_raw_digest", "frozen_sha256",
-                     "original_runtime_identity", "original_runtime_rules",
-                     "original_tracked_sources", "current_tracked_sources", "transition_digest"})
+_FIELDS = frozenset({"schema_version", "original_source_root", "original_commit", "current_source_root", "current_commit",
+                     "artifact_root", "original_run_schema", "prepared_ref", "prepared_raw_digest", "frozen_sha256",
+                     "original_runtime_identity", "original_runtime_rules", "original_tracked_sources", "current_tracked_sources", "transition_digest"})
 _COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 
 
@@ -300,30 +272,56 @@ def _host_marker(name):
     return ast.Expr(value=ast.Constant(value="reviewed host fault slot:" + name))
 
 
+def _host_common_atomic_projection(tree, *, current):
+    for mod in ("errno", "stat"):
+        imports = [item for item in tree.body if isinstance(item, ast.Import)
+                   and any(alias.name == mod for alias in item.names)]
+        if current:
+            _require(len(imports) == 1 and len(imports[0].names) == 1
+                     and imports[0].names[0].asname is None, "execution_transition_host_" + mod + "_import")
+            tree.body.remove(imports[0])
+        else:
+            _require(not imports, "execution_transition_host_original_" + mod + "_import")
+    units = [item for item in tree.body if isinstance(item, ast.Assign)
+             and any(isinstance(t, ast.Name) and t.id == "_ATOMIC_JSON_WIN32_UNITS" for t in item.targets)]
+    if current:
+        _require(len(units) == 1, "execution_transition_host_fault_owner_missing:_ATOMIC_JSON_WIN32_UNITS")
+        _host_pin(units[0], "common.atomic_units", current=True)
+        tree.body.remove(units[0])
+    else:
+        _require(not units, "execution_transition_host_original_atomic_units")
+    for fn_name, slot, orig_err in (
+        ("_stop_owned_pipe_workers", "common.stop", "execution_transition_host_original_stop_helper"),
+        ("atomic_json_temp_path", "common.atomic_temp", "execution_transition_host_original_atomic_json_temp_path"),
+        ("atomic_json_win32_paths_fit", "common.atomic_fit", "execution_transition_host_original_atomic_json_win32_paths_fit"),
+    ):
+        if current:
+            helper = _host_owner(tree, fn_name)
+            _host_pin(helper, slot, current=True)
+            tree.body.remove(helper)
+        else:
+            _require(not any(getattr(item, "name", None) == fn_name for item in tree.body), orig_err)
+    atomic = _host_owner(tree, "atomic_json")
+    _host_pin(atomic, "common.atomic_json", current=current)
+    tree.body[tree.body.index(atomic)] = _host_marker("common.atomic_json")
+
+
 def _host_common_projection(tree, *, loop2, current):
     tree = deepcopy(tree)
     runner = _host_owner(tree, "run_isolated_model")
-    # Preserve the old R25 runner-only exception for old source/tests. Loop2
-    # adds no further runner changes: its approved base function is pinned.
+    # Preserve R25 runner-only exception for historical tests; loop2+ pins the reviewed runner AST.
     if loop2 and current:
         _host_pin(runner, "common.runner", current=True)
     tree.body.remove(runner)
     if not loop2:
         return tree
-    if current:
-        helper = _host_owner(tree, "_stop_owned_pipe_workers")
-        _host_pin(helper, "common.stop", current=True)
-        tree.body.remove(helper)
-    else:
-        _require(not any(getattr(item, "name", None) == "_stop_owned_pipe_workers" for item in tree.body),
-                 "execution_transition_host_original_stop_helper")
+    _host_common_atomic_projection(tree, current=current)
     reader = _host_owner(tree, "_WindowsRunnerOutput", ast.ClassDef)
     for name in ("__init__", "_read", "cancel"):
         method = _host_owner(reader, name)
         _host_pin(method, "common." + name, current=current)
         method.body = [_host_marker("common." + name)]
-    # communicate, class headers, every other method and all other module
-    # statements remain in the comparison. This is never a whole-class mask.
+    # communicate, class headers, and all other module statements remain in comparison (never whole-class mask).
     return tree
 
 
