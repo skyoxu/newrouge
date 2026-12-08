@@ -47,8 +47,6 @@
     "scripts/python/_b_route_segmented_candidates.py": 650,
     "scripts/python/_b_route_segmented_journal.py": 850,
     "scripts/python/_b_route_segmented_requests.py": 814,
-    "scripts/python/_b_route_segmented_workflow.py": 1199,
-    "scripts/python/_b_route_selector_recovery.py": 1065,
     "scripts/python/_b_route_source_audit.py": 1472,
     "scripts/python/_b_route_sources.py": 711,
     "scripts/python/_capability_task_evidence.py": 498,
@@ -358,9 +356,6 @@
     "scripts/python/_b_route_segmented_journal.py::inspect_native_history": 94,
     "scripts/python/_b_route_segmented_requests.py::_archive_observation": 95,
     "scripts/python/_b_route_segmented_requests.py::_envelope": 90,
-    "scripts/python/_b_route_segmented_workflow.py::_execute_verified": 129,
-    "scripts/python/_b_route_segmented_workflow.py::validate_plan": 99,
-    "scripts/python/_b_route_segmented_workflow.py::verify_response": 131,
     "scripts/python/_b_route_source_audit.py::audit": 100,
     "scripts/python/_b_route_source_audit.py::execute": 90,
     "scripts/python/_b_route_source_audit.py::tool_identity": 206,
@@ -854,11 +849,11 @@
   },
   "schema_version": 1,
   "tool_identity_closure_max": {
-    "codex_runner": 946,
-    "gemini_runner": 946,
-    "openai_runner": 946,
-    "planning_input": 946,
-    "union": 946
+    "codex_runner": 981,
+    "gemini_runner": 981,
+    "openai_runner": 981,
+    "planning_input": 981,
+    "union": 981
   },
   "tool_identity_logical_owners": [
     "scripts/python/_b_route_3b_segmented_input.py",

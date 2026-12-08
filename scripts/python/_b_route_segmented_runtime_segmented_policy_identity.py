@@ -8,6 +8,24 @@ from _b_route_adoption_review_policy_host_files import POLICY_HOST_FILES
 from _b_route_adoption_review_policy_workflow_files import POLICY_WORKFLOW_FILES
 
 
+_SELECTOR_POLICY_FILES = (
+    "_b_route_selector_recovery_metadata_apply.py",
+    "_b_route_selector_recovery_metadata_transactions.py",
+    "_b_route_selector_recovery_original_artifact_shape.py",
+    "_b_route_selector_recovery_publication_artifacts.py",
+    "_b_route_selector_recovery_retained_authority.py",
+    "_b_route_selector_recovery_retained_candidate_materials.py",
+    "_b_route_selector_recovery_retained_current_pins.py",
+    "_b_route_selector_recovery_retained_manifest_projection.py",
+    "_b_route_selector_recovery_selector_admission.py",
+    "_b_route_selector_recovery_selector_config.py",
+    "_b_route_selector_recovery_selector_primitives.py",
+    "_b_route_selector_recovery_selector_reconciliation.py",
+    "_b_route_selector_recovery_transaction_journal.py",
+    "_b_route_selector_recovery_transaction_outputs.py",
+)
+
+
 def include_split_policy_sources(names):
     """Add explicitly registered leaves for the policy sources the caller owns."""
     source_prefixes = tuple(
@@ -40,7 +58,7 @@ def policy_identity(_owner):
         source_names = _owner._MODEL_SOURCE_NAMES
     else:
         source_names = _owner._DESCRIBE_NAMES
-    names = include_split_policy_sources(names)
+    names = (*include_split_policy_sources(names), *_SELECTOR_POLICY_FILES)
     model_files = {
         (name if '/' in name else 'scripts/python/' + name): _owner.codec.raw_digest(
             (directory.parents[1] / (name if '/' in name else 'scripts/python/' + name)).read_bytes()
