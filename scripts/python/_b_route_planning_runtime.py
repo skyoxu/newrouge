@@ -81,8 +81,8 @@ def rules_identity():
         "_mvg_capability_worker.py", "_mvg_worker_lifetime.py", "_mvg_capability_selection.py",
         "_mvg_capability_checkpoint.py", "_mvg_capability_generation.py", "_planning_skill_common.py",
         "_mvg_capability_recovery.py", "_b_route_completed_reuse.py", "_mvg_envelope_paths.py",
-        "_codex_app_server.py", "openai_isolated_model_runner.py", "codex_isolated_model_runner.py",
-        "_isolated_runner_registry.py", "_gemini_cli_protocol.py", "gemini_isolated_model_runner.py",
+        "_codex_app_server.py", "openai_isolated_model_runner.py", "codex_isolated_model_runner.py", "_codex_isolated_model_runner_batched.py", "_codex_isolated_model_runner_batches.py", "_codex_isolated_model_runner_synthesis.py", "_codex_isolated_model_runner_exec.py",
+        "_isolated_runner_registry.py", "_gemini_cli_protocol.py", "gemini_isolated_model_runner.py", "_gemini_isolated_model_runner_batched.py", "_gemini_isolated_model_runner_batches.py", "_gemini_isolated_model_runner_synthesis.py", "_gemini_isolated_model_runner_exec.py",
         "_b_route_3b_segmented_input.py", "_b_route_3b_segmented_runtime.py")
     local_dir = Path(__file__).resolve().parent
     base_dir = Path(planning.__file__).resolve().parent
