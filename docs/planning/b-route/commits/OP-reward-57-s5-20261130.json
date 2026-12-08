@@ -1,0 +1,383 @@
+{
+  "schema_version": "newrouge.b-route-commit.v1",
+  "operation_id": "OP-reward-57-s5-20261130",
+  "revision": 1,
+  "operation_digest": "sha256:047fb37e28589bc48cef66a483fb8ef696970dbcd38d6dd5422b4fdbf545ce90",
+  "scopes": [
+    "combat-reward-return",
+    "command:40596d65c7841069ff0c1f81ae594dee13a681b654315ed7451dfecad27af866",
+    "command:5422db8daad373a8243a58aa61f4a9bff9b7673a2e2a74b0804c173fa33e246a",
+    "command:5c30e49da6e4592103b8e132de65be236fad7046eca651b09acf187bcd304dad",
+    "command:84cd005c4e8ff4c94debafc0f1cfa0a3223a45508fe1c1c45d87241ef1fdbc05",
+    "command:91b7365d4c6c97c4d4468247967b8e6900e43ae884dd8c67ec5924797d36946d",
+    "file:25e2729c68b54bec6db9786b047cff3c99055537b52ec1c7db5337e263e56f83",
+    "file:331baa4489b42219243125ef41cd08d9f4ee0b0efb7bb52a5185caff7bbc4878",
+    "file:338e8471e2025cede0c371ede01a0e54111bb3d6460c78d1b6a27c6aa68cd834",
+    "file:81ee9cec6053a878f9222948abcc73c0c5a1e330bf6c81ac38bec2f28c4ef4ad",
+    "file:d1cb38b7e84627a61b7beaf56eb1ba383ca7416e43fba8ac24df4dc3ead19230",
+    "file:d4ecd5b48a343114614d4b211cf16081a6d6b7917ff77087d20cc04b5100944b",
+    "file:fc88b7ebf8c9fed923ea38f2c146b9cc91461384464f411e79e3b03f2bcd54bc",
+    "flow:a5a054407b1f5e8d9d5c48e3a0538ecada77ee06c0987e8869d1d959a5edf269",
+    "plan:2b80500ba29e51b81bc48049d485af71d4cb65bc298e10304d60a08a0e5fc1b0",
+    "requirement:0ec87e2a1c7e00eb9d87fd122efaa407a2a5dc3cea1361a6d9103b8ecbac76ed",
+    "requirement:15216a352a922fa1b291427bbd35795724e1db91e48b04ab32ae76a78bb3a771",
+    "requirement:16a4a06a50e7655fb2f434a63b0f413fef6d1c2c99014b9a8da34e0c2fd0b941",
+    "requirement:2f5456ae78ccaa1eedcb7b25b87b6440a69303e1ac67a2e06e4ac133afd6ee18",
+    "requirement:3f85d6fc5d6a953620934e397e247f6872ed038dce166035178e8e1f37f2856c",
+    "requirement:5fb5ea791efac08a9e14613a2afef9106c097d18139234d5de1eee6e937c4f14",
+    "requirement:6410e531c5dd1c75d2411576d8b0640caddfba8359f1a76c7f0bb3a21805f1c1",
+    "requirement:97574b895404442ff2a9e33056f1baa0910ffb56fb6759fd304339293682b165",
+    "requirement:9c58a6533e820fb1c7dd0b737da7fc08363922625150dd8b93677b4c009a44dd",
+    "requirement:a9fca7aa9405abf3dbf41ed7bfbdc66611eadd5c259d54486b1408e7f7f422f0",
+    "requirement:c2da0ab80215efebbfd18aa1b5f1e718989955b1bafc98ac29da295225003f86",
+    "requirement:c3d2235af214538a78d6a737120a34022b86916525b43007de4dc4c8b4f77cff",
+    "requirement:cf8b551071bb74c6cf50e9b5e40a185ebf9386232c7204e94cdd7e5149740e86",
+    "requirement:cfdb3fc8d07732f57d1f62973904dba76d8657fd0786eb510d7949703ecafee3",
+    "requirement:d580a09d8d378cb9ef1fe476c16645b20c8e4604c4e9e52c2bd681e9798ca523",
+    "requirement:e80868756b96cb4a1692857564f61ec61968bab37986d8e7e3cf9124fa1ba317",
+    "requirement:f75bed7f7ac48ff5d3316e1441569a3ff91121dd36fe1e5063bed5cc2f650ba0",
+    "requirement:feeaca9d58cc3eeef6edf965615c484d9bb83aebe3b13ad3994596e92c4d35cc",
+    "state:b3ef0442049962e0a4b442cc9f656edf327b53eda00ad6e69a909720359d15ba",
+    "state:c44017da6e2597825fff7b31098547194b191f085840019910c6add0b13fcfe8",
+    "state:d06649a8ca342355b948d3d0f92a747bb51f4810b80c3b6a9aa8f48a6e87cf86",
+    "task:134",
+    "task:135"
+  ],
+  "authority": [
+    {
+      "path": "Game.Core/Contracts/Events/CombatEndedEvent.cs",
+      "before_digest": "sha256:6297a3413a7e1902d59178521c0f259beb43bc233dfa698403ca79e13151fc49",
+      "after_digest": "sha256:6297a3413a7e1902d59178521c0f259beb43bc233dfa698403ca79e13151fc49"
+    },
+    {
+      "path": "Game.Core/Contracts/Events/RewardOfferPresentedEvent.cs",
+      "before_digest": "sha256:42fc1b4a57c4987477d55a076e168619c6b08b79c3e8020e069a8f0f61487b56",
+      "after_digest": "sha256:42fc1b4a57c4987477d55a076e168619c6b08b79c3e8020e069a8f0f61487b56"
+    },
+    {
+      "path": "Game.Core/Contracts/Events/RewardOfferSelectedEvent.cs",
+      "before_digest": "sha256:9c0edb85d32d1ffe6319437cb8310c5dbf5e0a20129d7b3c0a59c1d22a881d17",
+      "after_digest": "sha256:9c0edb85d32d1ffe6319437cb8310c5dbf5e0a20129d7b3c0a59c1d22a881d17"
+    },
+    {
+      "path": "Game.Core/Contracts/Offers/OfferLockSnapshot.cs",
+      "before_digest": "sha256:64fba974c434630051ecbdb2611d58c9c0d3977b8b54b0a9fa6a27c44f69b7cd",
+      "after_digest": "sha256:64fba974c434630051ecbdb2611d58c9c0d3977b8b54b0a9fa6a27c44f69b7cd"
+    },
+    {
+      "path": "Game.Core/Contracts/Save/AutosaveSnapshot.cs",
+      "before_digest": "sha256:30d73ddc8738a41d1e48a23432f51aca10d6cbdc4adc6a43a3ef68b55ed7f0bf",
+      "after_digest": "sha256:30d73ddc8738a41d1e48a23432f51aca10d6cbdc4adc6a43a3ef68b55ed7f0bf"
+    },
+    {
+      "path": "Game.Core/Contracts/Save/ContinueLoadValidationResult.cs",
+      "before_digest": "sha256:f66a92a757cdb195c0ae1a1e0cd8972418935aad498348272d46759a7e3d5be4",
+      "after_digest": "sha256:f66a92a757cdb195c0ae1a1e0cd8972418935aad498348272d46759a7e3d5be4"
+    },
+    {
+      "path": "Game.Core/Contracts/Save/ContinueMetadata.cs",
+      "before_digest": "sha256:4e6672f7683d5b7a529c65ec6a2a804c191a6d19fc181140bc55ab753b1f0f1b",
+      "after_digest": "sha256:4e6672f7683d5b7a529c65ec6a2a804c191a6d19fc181140bc55ab753b1f0f1b"
+    },
+    {
+      "path": "Game.Core/Services/Reward/RewardPresentationSnapshot.cs",
+      "before_digest": "sha256:3742fef809208d24eae0481fdde8d05b9e1b9b6be9180d4b653e5b1f77e44d29",
+      "after_digest": "sha256:3742fef809208d24eae0481fdde8d05b9e1b9b6be9180d4b653e5b1f77e44d29"
+    },
+    {
+      "path": "Game.Core/Services/Reward/RewardProductionCommandService.cs",
+      "before_digest": "sha256:028c7d601de29363c6b25ae1021c96c2f45ed768a73a789a580198b7654ab40a",
+      "after_digest": "sha256:028c7d601de29363c6b25ae1021c96c2f45ed768a73a789a580198b7654ab40a"
+    },
+    {
+      "path": "Game.Godot/Scenes/Reward.tscn",
+      "before_digest": "sha256:182d5fd751460f448a120286d2ebba72c187fd00bbdceb03844d1c5cf549f6c0",
+      "after_digest": "sha256:182d5fd751460f448a120286d2ebba72c187fd00bbdceb03844d1c5cf549f6c0"
+    },
+    {
+      "path": "Game.Godot/Scripts/Reward/RewardSceneThinAdapter.cs",
+      "before_digest": "sha256:4c615f70777e56eab8fddb139f4540478d58a59e3a96d838e0ef74d100198dfe",
+      "after_digest": "sha256:4c615f70777e56eab8fddb139f4540478d58a59e3a96d838e0ef74d100198dfe"
+    },
+    {
+      "path": "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md",
+      "before_digest": "sha256:360c4cbc703a3f339f0de156bb9cf507990d958a0f13f63a5996ff207cb21a18",
+      "after_digest": "sha256:360c4cbc703a3f339f0de156bb9cf507990d958a0f13f63a5996ff207cb21a18"
+    },
+    {
+      "path": "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Feature-Slice-M1-Warrior.md",
+      "before_digest": "sha256:e6a70a84b25a223f0573992ce72f15972a58bea1c57419d96f72b0ec8e4f0d88",
+      "after_digest": "sha256:e6a70a84b25a223f0573992ce72f15972a58bea1c57419d96f72b0ec8e4f0d88"
+    },
+    {
+      "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+      "before_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece",
+      "after_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+    },
+    {
+      "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/4.json",
+      "before_digest": "sha256:b2845e7cd15bb8a3711715a15d3acdd2ffc3ecec766d1155997034f8d5eccb6a",
+      "after_digest": "sha256:b2845e7cd15bb8a3711715a15d3acdd2ffc3ecec766d1155997034f8d5eccb6a"
+    },
+    {
+      "path": "docs/planning/b-route/catalog.v1.json",
+      "before_digest": "sha256:81f439ec6f456e185a33dcd63dae9ae1b41beeb5c8b71829ab3dcf0427590f4f",
+      "after_digest": null
+    },
+    {
+      "path": "docs/planning/b-route/commits/OP-reward-57-ch4-20261130.json",
+      "before_digest": "sha256:c0611227cac9d9bdcf29ece1d04f875342c5f810ec76cbe3d2a0c7040f72165a",
+      "after_digest": "sha256:c0611227cac9d9bdcf29ece1d04f875342c5f810ec76cbe3d2a0c7040f72165a"
+    },
+    {
+      "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+      "before_digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+      "after_digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7"
+    },
+    {
+      "path": "docs/planning/b-route/policy.v1.json",
+      "before_digest": "sha256:c4281f6e04f1f9ea1853762119fe8fd9ca93a633047d88d951a680e9ffbb149e",
+      "after_digest": "sha256:c4281f6e04f1f9ea1853762119fe8fd9ca93a633047d88d951a680e9ffbb149e"
+    },
+    {
+      "path": "docs/testing/mvg/m1-critical.json",
+      "before_digest": "sha256:9cdf22eb5a57381af037471252602c7cabf512137925d9c3fc1d6f7154e7de7a",
+      "after_digest": "sha256:9cdf22eb5a57381af037471252602c7cabf512137925d9c3fc1d6f7154e7de7a"
+    },
+    {
+      "path": "docs/testing/mvg/m1-full.json",
+      "before_digest": "sha256:c4c76893daed9cc1d3283d3e70ff0a82b87b1440f73049339142e75f69f524ef",
+      "after_digest": "sha256:c4c76893daed9cc1d3283d3e70ff0a82b87b1440f73049339142e75f69f524ef"
+    },
+    {
+      "path": "docs/testing/mvg/reward-pilot.json",
+      "before_digest": "sha256:1b16b9e3a4cbfc43097be8aeabcdc026a8867f238f4be42978deeb09b23700c4",
+      "after_digest": "sha256:1b16b9e3a4cbfc43097be8aeabcdc026a8867f238f4be42978deeb09b23700c4"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-protection/reward-52-prot/snapshot.json",
+      "before_digest": "sha256:ded83f2cfeb0ca721d2c454b1b959008a83060a79865efdb893f14abe2142ffa",
+      "after_digest": "sha256:ded83f2cfeb0ca721d2c454b1b959008a83060a79865efdb893f14abe2142ffa"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-blocks.json",
+      "before_digest": "sha256:2daf768fe0e5bfcd0b5103ad5d0ec6194320a6ff22a8df61fe69b5e289f385ca",
+      "after_digest": "sha256:2daf768fe0e5bfcd0b5103ad5d0ec6194320a6ff22a8df61fe69b5e289f385ca"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-manifest.json",
+      "before_digest": "sha256:b88a9623cffe777721411d54f93cad84370bb5711c95769a820c425ead7f24ee",
+      "after_digest": "sha256:b88a9623cffe777721411d54f93cad84370bb5711c95769a820c425ead7f24ee"
+    },
+    {
+      "path": "scripts/python/inventory_b_route_reward_scope.py",
+      "before_digest": "sha256:992944a8083a480dd1dec4f1a741c0de0a2be94812a12acaaea1698df004a63e",
+      "after_digest": "sha256:992944a8083a480dd1dec4f1a741c0de0a2be94812a12acaaea1698df004a63e"
+    }
+  ],
+  "targets": [
+    {
+      "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json",
+      "before_digest": null,
+      "after_digest": "sha256:27bb230702dc431e34c5b750f0015627be9e2087e0acdf27a4ca389d61bc9865",
+      "verification_mode": "immutable_bytes",
+      "codec_version": null,
+      "projection_digest": "sha256:27bb230702dc431e34c5b750f0015627be9e2087e0acdf27a4ca389d61bc9865"
+    },
+    {
+      "path": "docs/planning/b-route/task-origins.v1.json",
+      "before_digest": "sha256:644c9c586402255c212f8a8630b344f8ed17c005335aac1b97af355ca6c9a644",
+      "after_digest": "sha256:df737b237e0ca6bc63faeb4226111fd1a36900898b0f69c8b809e33ce51a5984",
+      "verification_mode": "immutable_bytes",
+      "codec_version": null,
+      "projection_digest": "sha256:df737b237e0ca6bc63faeb4226111fd1a36900898b0f69c8b809e33ce51a5984"
+    }
+  ],
+  "plan_refs": [
+    {
+      "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+      "schema_version": "newrouge.b-route-plan.v1",
+      "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+      "revision": 1,
+      "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+      "verification_mode": "raw",
+      "codec_version": null
+    }
+  ],
+  "binding_refs": [
+    {
+      "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json",
+      "schema_version": "newrouge.b-route-binding.v1",
+      "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+      "revision": 5,
+      "digest": "sha256:27bb230702dc431e34c5b750f0015627be9e2087e0acdf27a4ca389d61bc9865",
+      "verification_mode": "raw",
+      "codec_version": null
+    }
+  ],
+  "resolved_definitions": [
+    {
+      "kind": "command",
+      "definition_id": "reward-confirm-command",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "command",
+      "definition_id": "reward-continue-load-validation-command",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "command",
+      "definition_id": "reward-enter-and-lock-offers",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "command",
+      "definition_id": "reward-route-return-command",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "command",
+      "definition_id": "reward-skip-command",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "flow",
+      "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "state",
+      "definition_id": "reward-offer-lock-state",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "state",
+      "definition_id": "reward-persistence-and-route-state",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "state",
+      "definition_id": "reward-presentation-snapshot-state",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    }
+  ],
+  "result": {
+    "target_paths": [
+      "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json",
+      "docs/planning/b-route/task-origins.v1.json"
+    ],
+    "scope_ids": [
+      "combat-reward-return",
+      "command:40596d65c7841069ff0c1f81ae594dee13a681b654315ed7451dfecad27af866",
+      "command:5422db8daad373a8243a58aa61f4a9bff9b7673a2e2a74b0804c173fa33e246a",
+      "command:5c30e49da6e4592103b8e132de65be236fad7046eca651b09acf187bcd304dad",
+      "command:84cd005c4e8ff4c94debafc0f1cfa0a3223a45508fe1c1c45d87241ef1fdbc05",
+      "command:91b7365d4c6c97c4d4468247967b8e6900e43ae884dd8c67ec5924797d36946d",
+      "file:25e2729c68b54bec6db9786b047cff3c99055537b52ec1c7db5337e263e56f83",
+      "file:331baa4489b42219243125ef41cd08d9f4ee0b0efb7bb52a5185caff7bbc4878",
+      "file:338e8471e2025cede0c371ede01a0e54111bb3d6460c78d1b6a27c6aa68cd834",
+      "file:81ee9cec6053a878f9222948abcc73c0c5a1e330bf6c81ac38bec2f28c4ef4ad",
+      "file:d1cb38b7e84627a61b7beaf56eb1ba383ca7416e43fba8ac24df4dc3ead19230",
+      "file:d4ecd5b48a343114614d4b211cf16081a6d6b7917ff77087d20cc04b5100944b",
+      "file:fc88b7ebf8c9fed923ea38f2c146b9cc91461384464f411e79e3b03f2bcd54bc",
+      "flow:a5a054407b1f5e8d9d5c48e3a0538ecada77ee06c0987e8869d1d959a5edf269",
+      "plan:2b80500ba29e51b81bc48049d485af71d4cb65bc298e10304d60a08a0e5fc1b0",
+      "requirement:0ec87e2a1c7e00eb9d87fd122efaa407a2a5dc3cea1361a6d9103b8ecbac76ed",
+      "requirement:15216a352a922fa1b291427bbd35795724e1db91e48b04ab32ae76a78bb3a771",
+      "requirement:16a4a06a50e7655fb2f434a63b0f413fef6d1c2c99014b9a8da34e0c2fd0b941",
+      "requirement:2f5456ae78ccaa1eedcb7b25b87b6440a69303e1ac67a2e06e4ac133afd6ee18",
+      "requirement:3f85d6fc5d6a953620934e397e247f6872ed038dce166035178e8e1f37f2856c",
+      "requirement:5fb5ea791efac08a9e14613a2afef9106c097d18139234d5de1eee6e937c4f14",
+      "requirement:6410e531c5dd1c75d2411576d8b0640caddfba8359f1a76c7f0bb3a21805f1c1",
+      "requirement:97574b895404442ff2a9e33056f1baa0910ffb56fb6759fd304339293682b165",
+      "requirement:9c58a6533e820fb1c7dd0b737da7fc08363922625150dd8b93677b4c009a44dd",
+      "requirement:a9fca7aa9405abf3dbf41ed7bfbdc66611eadd5c259d54486b1408e7f7f422f0",
+      "requirement:c2da0ab80215efebbfd18aa1b5f1e718989955b1bafc98ac29da295225003f86",
+      "requirement:c3d2235af214538a78d6a737120a34022b86916525b43007de4dc4c8b4f77cff",
+      "requirement:cf8b551071bb74c6cf50e9b5e40a185ebf9386232c7204e94cdd7e5149740e86",
+      "requirement:cfdb3fc8d07732f57d1f62973904dba76d8657fd0786eb510d7949703ecafee3",
+      "requirement:d580a09d8d378cb9ef1fe476c16645b20c8e4604c4e9e52c2bd681e9798ca523",
+      "requirement:e80868756b96cb4a1692857564f61ec61968bab37986d8e7e3cf9124fa1ba317",
+      "requirement:f75bed7f7ac48ff5d3316e1441569a3ff91121dd36fe1e5063bed5cc2f650ba0",
+      "requirement:feeaca9d58cc3eeef6edf965615c484d9bb83aebe3b13ad3994596e92c4d35cc",
+      "state:b3ef0442049962e0a4b442cc9f656edf327b53eda00ad6e69a909720359d15ba",
+      "state:c44017da6e2597825fff7b31098547194b191f085840019910c6add0b13fcfe8",
+      "state:d06649a8ca342355b948d3d0f92a747bb51f4810b80c3b6a9aa8f48a6e87cf86",
+      "task:134",
+      "task:135"
+    ]
+  }
+}

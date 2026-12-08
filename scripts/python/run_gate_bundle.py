@@ -7,6 +7,7 @@ Modes:
 - hard: fail on any gate failure
 - soft: do not fail by default (unless --strict-soft)
 - all : run hard then soft
+- b-route-runtime: run only offline B-route execution and recovery controls
 
 Outputs:
 - logs/ci/<YYYY-MM-DD>/gate-bundle/runs/<run-id>/<mode>/summary.json
@@ -53,6 +54,176 @@ CONTRACT_INTERFACES_DIR = Path("Game.Core/Contracts/Interfaces")
 PRD_GDD_CONSISTENCY_CONFIG = Path("scripts/python/config/prd-gdd-consistency-rules.json")
 DELIVERY_PROFILE_CHOICES = tuple(sorted(known_delivery_profiles()))
 
+# One maintained selector set for the hard bundle and the dedicated Windows PR job.
+# These tests use local synthetic protocols and never invoke a provider.
+B_ROUTE_RUNTIME_DETERMINISTIC_TESTS = (
+    "scripts.python.tests.test_b_route_planning_runtime.RuntimeTests",
+    "scripts.python.tests.test_b_route_planning_runtime.ProtocolBindingTests",
+    "scripts.python.tests.test_b_route_planning_runtime.CheckpointProtocolReplayTests",
+    "scripts.python.tests.test_b_route_planning_runtime.ReviewFixTests",
+    "scripts.python.tests.test_b_route_planning_runtime.CompleteWireTests",
+    "scripts.python.tests.test_b_route_planning_runtime.CompactWireTests",
+    "scripts.python.tests.test_b_route_planning_runtime.TimeAndDeadlineFixTests",
+    "scripts.python.tests.test_b_route_compact_v2_coordinator",
+    "scripts.python.tests.test_b_route_compact_literal",
+    "scripts.python.tests.test_b_route_compact_literal_v3",
+    "scripts.python.tests.test_b_route_tuplecompact_v2",
+    "scripts.python.tests.test_b_route_input_compact_runtime",
+    "scripts.python.tests.test_b_route_source_audit",
+    "scripts.python.tests.test_b_route_audit_partial_reuse",
+    "scripts.python.tests.test_b_route_audit_recovery",
+    "scripts.python.tests.test_b_route_review_source_policy",
+    "scripts.python.tests.test_b_route_story25_review_hardening",
+    "scripts.python.tests.test_b_route_selector_recovery",
+    "scripts.python.tests.test_b_route_execution_transition",
+    "scripts.python.tests.test_b_route_story25_resource_pipeline",
+    "scripts.python.tests.test_b_route_story25_metadata_publication",
+    "scripts.python.tests.test_b_route_story25_host_cleanup",
+    "scripts.python.tests.test_b_route_story25_host_fault_guard",
+    "scripts.python.tests.test_b_route_story25_compatibility",
+    "scripts.python.tests.test_b_route_loop3_resources",
+    "scripts.python.tests.test_b_route_loop3_host_cleanup",
+    "scripts.python.tests.test_b_route_issue_accounts",
+    "scripts.python.tests.test_b_route_loop3_runtime",
+    "scripts.python.tests.test_b_route_loop4_runtime",
+    "scripts.python.tests.test_b_route_loop5_runtime",
+    "scripts.python.tests.test_b_route_provider_schema",
+    "scripts.python.tests.test_b_route_indexed_review",
+    "scripts.python.tests.test_b_route_review_schema_delivery",
+    "scripts.python.tests.test_b_route_review_recovery",
+    "scripts.python.tests.test_b_route_partial_generation_recovery",
+    "scripts.python.tests.test_b_route_input_path_recovery",
+    "scripts.python.tests.test_b_route_input_path_runtime",
+    "scripts.python.tests.test_b_route_synthesis_recovery",
+    "scripts.python.tests.test_b_route_mvg_recovery_prepare",
+    "scripts.python.tests.test_b_route_mvg_synthesis_recovery",
+    "scripts.python.tests.test_b_route_mvg_recovery_wiring",
+    "scripts.python.tests.test_b_route_worker_recovery",
+    "scripts.python.tests.test_b_route_recovery_funding",
+    "scripts.python.tests.test_mvg_capability_worker",
+    "scripts.python.tests.test_mvg_capability_recovery",
+    "scripts.python.tests.test_mvg_recovery_fixthrough",
+    "scripts.python.tests.test_mvg_global_audit.GlobalAuditTests.test_public_cli_and_builder_preserve_exact_run_artifact_and_hash",
+    "scripts.python.tests.test_mvg_global_audit.GlobalAuditTests.test_unresolved_resolution_cannot_become_admitted",
+    "scripts.python.tests.test_mvg_global_audit.GlobalAuditTests.test_audit_recomputes_completion_and_source_gap_verdict",
+    "scripts.python.tests.test_mvg_global_audit_boundaries",
+    "scripts.python.tests.test_b_route_source_epoch",
+    "scripts.python.tests.test_b_route_source_epoch_v2",
+    "scripts.python.tests.test_b_route_source_epoch_scope",
+    "scripts.python.tests.test_b_route_mvg_source_epoch",
+    "scripts.python.tests.test_b_route_selector_source_epoch",
+    "scripts.python.tests.test_b_route_execution_transition_ordering",
+    "scripts.python.tests.test_codex_isolated_model_runner",
+    "scripts.python.tests.test_capability_input_integrity",
+    "scripts.python.tests.test_b_route_inventory",
+    "scripts.python.tests.test_b_route_codec",
+    "scripts.python.tests.test_b_route_records",
+    "scripts.python.tests.test_b_route_protection",
+    "scripts.python.tests.test_b_route_preflight",
+    "scripts.python.tests.test_b_route_runtime_ci",
+    "scripts.python.tests.test_b_route_completed_reuse",
+    "scripts.python.tests.test_b_route_commit",
+    "scripts.python.tests.test_b_route_commit_e1",
+    "scripts.python.tests.test_b_route_commit_projection",
+    "scripts.python.tests.test_b_route_commit_images",
+    "scripts.python.tests.test_b_route_initial_legacy",
+    "scripts.python.tests.test_b_route_qualified_historical_v3",
+    "scripts.python.tests.test_b_route_published_history",
+    "scripts.python.tests.test_b_route_qualified_render_retention_v2",
+    "scripts.python.tests.test_b_route_commit_recovery",
+    "scripts.python.tests.test_b_route_compensation",
+    "scripts.python.tests.test_b_route_compensation_partition",
+    "scripts.python.tests.test_b_route_compensation_segments",
+    "scripts.python.tests.test_b_route_compensation_segmented_execution",
+    "scripts.python.tests.test_b_route_compensation_review_repair",
+    "scripts.python.tests.test_b_route_compensation_multiview_owner",
+    "scripts.python.tests.test_b_route_compensation_multiview_transport_v2",
+    "scripts.python.tests.test_b_route_segmented_candidates",
+    "scripts.python.tests.test_b_route_segmented_journal",
+    "scripts.python.tests.test_b_route_segmented_fiscal_prefix",
+    "scripts.python.tests.test_b_route_segmented_plan",
+    "scripts.python.tests.test_b_route_segmented_requests",
+    "scripts.python.tests.test_b_route_segmented_response_wire",
+    "scripts.python.tests.test_b_route_segmented_runtime",
+    "scripts.python.tests.test_b_route_segmented_workflow",
+    "scripts.python.tests.test_plan_segmented",
+    "scripts.python.tests.test_codex_app_server_stdio",
+    "scripts.python.tests.test_b_route_gemini_isolated_runner",
+    "scripts.python.tests.test_b_route_3b_70k_segmented",
+    "scripts.python.tests.test_b_route_planning_input",
+    "scripts.python.tests.test_b_route_candidate",
+    "scripts.python.tests.test_b_route_adoption",
+    "scripts.python.tests.test_b_route_adoption_cli",
+    "scripts.python.tests.test_b_route_adoption_concurrency",
+    "scripts.python.tests.test_b_route_adoption_journal",
+    "scripts.python.tests.test_b_route_adoption_projection",
+    "scripts.python.tests.test_b_route_adoption_r10_capture",
+    "scripts.python.tests.test_b_route_adoption_r10_reader",
+    "scripts.python.tests.test_b_route_adoption_r19_reader",
+    "scripts.python.tests.test_b_route_adoption_review",
+    "scripts.python.tests.test_b_route_operation_leases",
+    "scripts.python.tests.test_b_route_operation_scope",
+    "scripts.python.tests.test_b_route_public_context",
+    "scripts.python.tests.test_b_route_qualified_public_context",
+    "scripts.python.tests.test_b_route_task_preview",
+    "scripts.python.tests.test_b_route_task_compilation",
+    "scripts.python.tests.test_b_route_task_resolver",
+    "scripts.python.tests.test_b_route_chapter4_binding",
+    "scripts.python.tests.test_b_route_input_set",
+    "scripts.python.tests.test_b_route_stage5_obligations",
+    "scripts.python.tests.test_b_route_chapter5_readiness",
+    "scripts.python.tests.test_b_route_chapter6_gate",
+    "scripts.python.tests.test_b_route_chapter6_recovery",
+    "scripts.python.tests.test_b_route_defect_routing",
+    "scripts.python.tests.test_b_route_chapter7_slice",
+    "scripts.python.tests.test_b_route_entrypoint_parity",
+    "scripts.python.tests.test_b_route_impact_closure",
+    "scripts.python.tests.test_b_route_verification_scope",
+    "scripts.python.tests.test_b_route_scope_runner",
+    "scripts.python.tests.test_b_route_evidence_reuse",
+    "scripts.python.tests.test_b_route_completion_verdict",
+    "scripts.python.tests.test_b_route_knowledge_projection",
+    "scripts.python.tests.test_b_route_planning_page",
+    "scripts.python.tests.test_b_route_observability",
+    "scripts.python.tests.test_b_route_consumer_alignment",
+    "scripts.python.tests.test_b_route_e2e_fault_matrix",
+    "scripts.python.tests.test_b_route_reward_scope_inventory",
+    "scripts.python.tests.test_b_route_reward_no_task_adoption",
+    "scripts.python.tests.test_b_route_reward_incremental_binding",
+    "scripts.python.tests.test_b_route_reward_core_commands",
+    "scripts.python.tests.test_b_route_reward_thin_adapter",
+    "scripts.python.tests.test_b_route_reward_continue_recovery",
+    "scripts.python.tests.test_b_route_reward_dual_path_evidence",
+    "scripts.python.tests.test_b_route_default_switch",
+    "scripts.python.tests.test_b_route_a_exit_gate",
+    "scripts.python.tests.test_b_route_a_revocation",
+    "scripts.python.tests.test_b_route_migration_closeout",
+    "scripts.python.tests.test_b_route_performance_optimizations",
+    "scripts.python.tests.test_b_route_perf_selection",
+    "scripts.python.tests.test_b_route_perf_stage5",
+    "scripts.python.tests.test_b_route_perf_stage6b",
+    "scripts.python.tests.test_topology_frontend",
+    "scripts.python.tests.test_milestone_incremental_workflow",
+    "scripts.python.tests.test_milestone_authority_regression",
+    "scripts.python.tests.test_milestone_incremental_hotfixes",
+    "scripts.python.tests.test_milestone_two_stage_integration",
+    "scripts.python.tests.test_mvg_acceptance",
+    "scripts.python.tests.test_chapter7_backlog_gap",
+    "scripts.python.tests.test_inherited_pipe_cleanup",
+    "scripts.python.tests.test_planning_main_audit_fixes.PlanningMainAuditFixesTests.test_interrupted_runner_terminates_and_reaps_real_child",
+)
+
+
+def _b_route_runtime_gate() -> dict[str, Any]:
+    # CI supplies a job-private interpreter; other hard commands keep their
+    # original launcher. Local invocations retain the current interpreter.
+    python = os.environ.get("BR_PYTHON") or sys.executable
+    return {
+        "name": "b_route_runtime_deterministic",
+        "cmd": [python, "-B", "-m", "unittest",
+                *B_ROUTE_RUNTIME_DETERMINISTIC_TESTS, "-v"],
+    }
+
 
 def _configure_console_streams() -> None:
     for stream_name in ("stdout", "stderr"):
@@ -87,7 +258,9 @@ def _existing_task_files(task_files: list[str], repo_root: Path) -> list[str]:
     return existing
 
 
-def _skip_reason_for_gate(name: str, *, repo_root: Path, task_files: list[str]) -> str | None:
+def _skip_reason_for_gate(name: str, *, repo_root: Path, task_files: list[str], mode: str = "") -> str | None:
+    if name == "b_route_runtime_deterministic" and mode == "hard" and os.environ.get("BR_SKIP_B_ROUTE_IN_HARD", "").strip() == "1":
+        return "delegated_to_b_route_hard_gate_matrix"
     existing_task_files = _existing_task_files(task_files, repo_root)
     if name in TASK_FILE_DEPENDENT_GATES and not existing_task_files:
         return "missing_task_files"
@@ -158,7 +331,7 @@ def _resolve_gate_command(name: str, cmd: list[str], out_dir: Path) -> list[str]
     return resolved
 
 
-def _run_command(cmd: list[str], log_path: Path) -> tuple[int, str]:
+def _run_command(cmd: list[str], log_path: Path, *, environment: dict[str, str] | None = None) -> tuple[int, str]:
     proc = subprocess.run(
         cmd,
         stdout=subprocess.PIPE,
@@ -167,6 +340,7 @@ def _run_command(cmd: list[str], log_path: Path) -> tuple[int, str]:
         encoding="utf-8",
         errors="ignore",
         check=False,
+        env=environment,
     )
     output = proc.stdout or ""
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -372,6 +546,11 @@ def _hard_gate_commands(task_files: list[str], task_links_max_warnings: int = -1
                 "scripts.python.tests.test_copilot_isolated_model_runner",
                 "scripts.python.tests.test_openai_isolated_model_runner",
                 "scripts.python.tests.test_mvg_planning_contract",
+                "scripts.python.tests.test_mvg_capability_recovery",
+                "scripts.python.tests.test_mvg_recovery_fixthrough",
+                "scripts.python.tests.test_mvg_global_audit",
+                "scripts.python.tests.test_mvg_global_audit_boundaries",
+                "scripts.python.tests.test_mvg_recovery_review_integration",
                 "scripts.python.tests.test_planning_audit_repair",
                 "scripts.python.tests.test_planning_main_audit_fixes",
                 "scripts.python.tests.test_planning_review_recovery",
@@ -379,6 +558,7 @@ def _hard_gate_commands(task_files: list[str], task_links_max_warnings: int = -1
                 "scripts.python.tests.test_planning_dev_cli",
                 "scripts.python.tests.test_chapter6_route",
                 "scripts.python.tests.test_chapter7_ui_wiring",
+                "scripts.python.tests.test_code_size_ratchet",
                 "scripts.sc.tests.test_generate_knowledge_links",
                 "scripts.sc.tests.test_godot_scene_graph",
                 "scripts.sc.tests.test_project_health_navigation",
@@ -405,10 +585,15 @@ def _hard_gate_commands(task_files: list[str], task_links_max_warnings: int = -1
             "cmd": ["py", "-3", "scripts/python/check_workflow_gate_enforcement.py"],
         },
         {
+            "name": "code_size_ratchet",
+            "cmd": ["py", "-3", "scripts/python/check_code_size_ratchet.py"],
+        },
+        {
             "name": "chapter7_ui_wiring_gate",
             "cmd": ["py", "-3", "scripts/python/validate_chapter7_ui_wiring.py"],
         },
     ]
+    commands.append(_b_route_runtime_gate())
     if task_links_max_warnings >= 0:
         commands.append(
             {
@@ -512,26 +697,47 @@ def _run_group(
         cmd = _resolve_gate_command(name, [str(x) for x in item["cmd"]], out_dir)
         log_path = out_dir / f"{name}.log"
 
-        skip_reason = _skip_reason_for_gate(name, repo_root=repo_root, task_files=task_files)
+        skip_reason = _skip_reason_for_gate(name, repo_root=repo_root, task_files=task_files, mode=mode)
         if skip_reason:
             log_path.parent.mkdir(parents=True, exist_ok=True)
             skip_text = f"[gate-bundle] SKIP mode={mode} gate={name} reason={skip_reason}\n"
             log_path.write_text(skip_text, encoding="utf-8")
             _safe_print(skip_text, end="")
-            gate_results.append(
-                {
-                    "name": name,
-                    "rc": 0,
-                    "command": cmd,
-                    "log": str(log_path).replace("\\", "/"),
-                    "skipped": True,
-                    "skip_reason": skip_reason,
-                }
-            )
+            gate_results.append({
+                "name": name, "rc": 0, "command": cmd, "log": str(log_path).replace("\\", "/"),
+                "skipped": True, "skip_reason": skip_reason,
+            })
             continue
 
         _safe_print(f"[gate-bundle] START mode={mode} gate={name}")
-        rc, output = _run_command(cmd, log_path)
+        if name == "b_route_runtime_deterministic":
+            environment = os.environ.copy()
+            paths = [repo_root / "scripts/python", repo_root / "scripts/python/tests",
+                     repo_root / "scripts/sc", repo_root]
+            environment.update({
+                "PYTHONPATH": os.pathsep.join(str(path) for path in paths),
+                "PYTHONNOUSERSITE": "1",
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "NEWROGUE_CODEX_REASONING_EFFORT": "high",
+                "NEWROGUE_B_ROUTE_FIXTURE_REASONING_EFFORT": "high",
+            })
+            if environment.get("BR_TIKTOKEN_CACHE_DIR"):
+                environment["TIKTOKEN_CACHE_DIR"] = environment["BR_TIKTOKEN_CACHE_DIR"]
+            if environment.get("BR_TEST_TEMP"):
+                tmp = environment["BR_TEST_TEMP"]
+                environment.update({"TEMP": tmp, "TMP": tmp, "ADOPTION_TEST_TEMP": tmp, "FROZEN_READER_TEST_TEMP": tmp})
+            workers = int((environment.get("BR_RUNTIME_WORKERS") or "1").strip() or "1")
+            shard = (environment.get("BR_RUNTIME_SHARD") or "").strip()
+            if workers > 1 or shard:
+                try:
+                    from _run_gate_bundle_parallel import run_b_route_parallel
+                except ImportError:
+                    from scripts.python._run_gate_bundle_parallel import run_b_route_parallel
+                rc, output = run_b_route_parallel(cmd, log_path, environment, workers=workers, shard=shard)
+            else:
+                rc, output = _run_command(cmd, log_path, environment=environment)
+        else:
+            rc, output = _run_command(cmd, log_path)
         if output:
             _safe_print(output, end="" if output.endswith("\n") else "\n")
         _safe_print(f"[gate-bundle] END mode={mode} gate={name} rc={rc}")
@@ -539,21 +745,18 @@ def _run_group(
         if rc != 0:
             failed += 1
 
-        gate_results.append(
-            {
-                "name": name,
-                "rc": rc,
-                "command": cmd,
-                "log": str(log_path).replace("\\", "/"),
-            }
-        )
+        result = {
+            "name": name,
+            "rc": rc,
+            "command": cmd,
+            "log": str(log_path).replace("\\", "/"),
+        }
+        if name == "b_route_runtime_deterministic":
+            result["test_selectors"] = list(B_ROUTE_RUNTIME_DETERMINISTIC_TESTS)
+            result["execution_scope"] = "offline_synthetic_protocols_only"
+        gate_results.append(result)
 
-    if mode == "hard":
-        exit_code = 0 if failed == 0 else 1
-    elif mode == "soft":
-        exit_code = 0 if (failed == 0 or not strict_soft) else 1
-    else:
-        exit_code = 0 if failed == 0 else 1
+    exit_code = 0 if (failed == 0 or (mode == "soft" and not strict_soft)) else 1
 
     summary = {
         "ts": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -621,9 +824,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run grouped hard/soft gates.")
     parser.add_argument(
         "--mode",
-        choices=["hard", "soft", "all"],
+        choices=["hard", "soft", "all", "b-route-runtime"],
         default="all",
-        help="Bundle mode: hard | soft | all",
+        help="Bundle mode: hard | soft | all | b-route-runtime (offline controls only)",
     )
     parser.add_argument(
         "--strict-soft",
@@ -725,7 +928,10 @@ def main() -> int:
     soft_commands = _soft_gate_commands(args.task_files, bool(runtime["stability_template_hard"]))
 
     rc: int
-    if args.mode == "hard":
+    if args.mode == "b-route-runtime":
+        rc, _ = _run_group("b-route-runtime", [_b_route_runtime_gate()], args.strict_soft,
+                           out_root, run_id, Path.cwd().resolve(), [])
+    elif args.mode == "hard":
         rc, _ = _run_group("hard", hard_commands, args.strict_soft, out_root / "hard", run_id, Path.cwd().resolve(), list(args.task_files))
     elif args.mode == "soft":
         rc, _ = _run_group("soft", soft_commands, args.strict_soft, out_root / "soft", run_id, Path.cwd().resolve(), list(args.task_files))

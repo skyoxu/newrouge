@@ -1,0 +1,8 @@
+# Independent Epic2 work and bounded Windows evidence
+
+1. [x] Existing Windows workflow, exact4 selector, commit92c55325; one run43211116759 succeeds with4 executed/4 passed/0 skips/0 models. Broad step skipped. Preserve decoded job output, summary and remote artifact metadata; local ZIP transfer failed and is not claimed verified.
+2. [x; current audit/native execution outstanding] Declare a new complete single-Capability context over the genuine unchanged controlled source. Actual prepare/account succeed with1 file/8 blocks/7 proposals. Retain account01's caller reference error; account02 corrects only its typed prepared_ref. Current audit identity differs; old proof is not relabeled. Exact extraction/lower-comparison preflight fits, zero reviews reserved/dispatched.
+3. [x] Genuine9-file published clone reads from an unrelated cwd with no historical logs/seams; a separate changed-plan derivative is precisely rejected. Actual original publication/records remain unchanged. No business replay/model call.
+4. [x; formal Story acceptance remains pending] Record original AC numbering and narrow Windows coverage, true current source/input readiness and exact next audited native path. Preserve failures/budgets/unknowns and update handoff on the existing branch. No whole-Epic success asserted.
+
+Original boundaries: Story2.8 hasAC1–5 (Windows fault injection isAC5); Story2.10's target-Windows whole-Epic contract isAC6. The requested WindowsRecoveryTests plus WindowsCompensationTests total4 synthetic-upstream controls, not real-model whole-chain qualification. No API key/Fast/main merge/Aliyun or unknown replay. Existing compensation remains terminal and its original2+additional1 occupancy stays immutable.

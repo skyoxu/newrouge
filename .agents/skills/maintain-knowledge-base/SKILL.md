@@ -1,3 +1,8 @@
+---
+name: maintain-knowledge-base
+description: Inspect, validate, rebuild, publish, or recover derived repository knowledge artifacts without altering repository source authority.
+---
+
 # Maintain Knowledge Base
 
 Use this skill only to inspect, validate, rebuild, publish, or recover **derived repository knowledge artifacts**.
@@ -110,3 +115,9 @@ The generated-state form requires a valid current publication, current generated
 ## Rollback
 
 The migration has no game runtime dependency. If the knowledge system is unavailable, use the repository's existing direct authority routing from `AGENTS.md`, `docs/PROJECT_DOCUMENTATION_INDEX.md`, and `docs/agents/13-rag-sources-and-session-ssot.md`.
+
+## B 路线派生投影、规划页面与过程观测边界（Epic 5 Story 5.8 已切新增需求默认走 B，冻结存量 A 有界保留）
+
+- 只读派生 B 路线 Knowledge 投影：`py -3 -B scripts/python/dev_cli.py b-route-knowledge-projection`（`docs/workflows/b-route-knowledge-projection.md`、`GET /api/knowledge/b-route-projection`）分离 `planning_state`、`implementation_state`、`runtime_state` 与六类 `evidence_level`，严格区分 Task readiness、Flow 完成与累计 `full-MVG` 里程碑完成；Story 5.8 经 `OP-b-route-default-switch-58`（`docs/workflows/b-route-default-switch.md`）切新增默认 B 后如实投影 `policy_default_route="B"` 与仍活跃冻结 A 边界（`a_write_compatibility_retired=false`、`runtime_verified=false`）。
+- 按真实阶段的 B 路线规划页面与过程观测：`py -3 -B scripts/python/dev_cli.py b-route-planning-page`（`docs/workflows/b-route-planning-page.md`、`GET`/`POST /api/knowledge/b-route-planning`）、`py -3 -B scripts/python/dev_cli.py b-route-observability`（`docs/workflows/b-route-observability.md`、`GET /api/knowledge/b-route-observability`）、消费者对齐审计 `py -3 -B scripts/python/dev_cli.py b-route-consumer-alignment`（`docs/workflows/b-route-consumer-alignment.md`）与默认切 B 核验 `py -3 -B scripts/python/dev_cli.py b-route-default-switch-verify`（`docs/workflows/b-route-default-switch.md`）。
+- 不可逾越的发布与索引边界：`workspace_preview`、`attempt`、`stable` 与 `stabilized` 模式绝不推进 `knowledge/indexes/current.json`、`last-known-good.json` 或 `refs/heads/main`；journal 恢复与模型 resume 严格分离；3A/3B/3C 规划与 Chapter 4-7 实施严格分离；且 `logs/**`、`backup/**`、`docs/migration/**` 绝不进入全局语义 Knowledge 检索（`knowledge/policies/source-exclusions.v1.json`）。

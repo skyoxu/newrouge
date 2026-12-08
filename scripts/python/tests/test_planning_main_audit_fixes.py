@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sys
 import tempfile
+import time
 import unittest
 from copy import deepcopy
 import shutil
@@ -10,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.python.tests.test_planning_audit_repair import prepare_cap, selected_cap, prepared_mvg, milestone_plan
+from scripts.python.tests.test_planning_audit_repair import apply_ready_mvg, prepare_cap, selected_cap, prepared_mvg, milestone_plan
 from planning_acceptance_fixture import build_fixture
 from _planning_skill_common import atomic_json, canonical_sha, file_sha, load_json
 from _mvg_obligations import check_task_obligations
@@ -36,9 +37,72 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
         self.root = (Path(self.temp.name) / "fixture").resolve()
         build_fixture(self.root)
 
+    def test_candidate_generation_does_not_preblock_on_worst_case_batch_estimate(self):
+        """A 50-request cap must allow dispatch and let the runner meter batches."""
+        prepare_cap(self.root)
+        run = self.root / "logs/ci/capability-planning/repair"
+        state = load_json(run / "run.json")
+        state["model_batch_count"] = 3
+        state["task_view_chunk_count"] = 6
+        state["budget"]["request_limit"] = 50
+        state["formal_ready"] = True
+        atomic_json(run / "run.json", state)
+        runner = {"model": "fixture", "request_accounting": "exact_per_runner_invocation",
+                  "supports_batched_session": True}
+        with patch.object(cap, "inspect_isolated_runner", return_value=runner), \
+             patch.object(cap, "run_isolated_model", side_effect=KeyboardInterrupt) as invoke:
+            with self.assertRaises(KeyboardInterrupt):
+                cap.generate(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
+        invoke.assert_called_once()
+
+    def test_unbudgeted_runner_reserves_only_one_request(self):
+        prepare_cap(self.root)
+        run = self.root / "logs/ci/capability-planning/repair"
+        runner = {"model": "fixture", "request_accounting": "exact_per_runner_invocation",
+                  "supports_batched_session": True}
+        with patch.object(cap, "inspect_isolated_runner", return_value=runner), \
+             patch.object(cap, "run_isolated_model", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                cap.generate(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
+        state = load_json(run / "run.json")
+        self.assertEqual(1, state["budget"]["model_requests_reserved"])
+        self.assertEqual(1, state["candidate_attempts"]["candidate-1"]["attempts"][0]["reserved_requests"])
+
+    def test_incomplete_or_out_of_range_runner_report_keeps_reservation(self):
+        prepare_cap(self.root)
+        run = self.root / "logs/ci/capability-planning/repair"
+        runner = {"model": "fixture", "request_accounting": "exact_per_runner_invocation",
+                  "supports_batched_session": True, "supports_request_budget": True}
+        for report in ({"model_request_count": 1},
+                       {"request_count_complete": True, "model_request_count": 51}):
+            with self.subTest(report=report):
+                state = load_json(run / "run.json")
+                state["candidate_attempts"] = {}
+                state["budget"]["model_requests_reserved"] = 0
+                state["budget"]["model_requests_observed"] = 0
+                atomic_json(run / "run.json", state)
+                def invoke(*args, **kwargs):
+                    atomic_json(kwargs["workspace"] / "runner-input-integrity.json", report)
+                    raise KeyboardInterrupt()
+                with patch.object(cap, "inspect_isolated_runner", return_value=runner), \
+                     patch.object(cap, "run_isolated_model", side_effect=invoke):
+                    with self.assertRaises(KeyboardInterrupt):
+                        cap.generate(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
+                budget = load_json(run / "run.json")["budget"]
+                self.assertEqual(50, budget["model_requests_reserved"])
+                self.assertEqual(0, budget["model_requests_observed"])
+
     def candidates(self):
         run = selected_cap(self.root)
         candidate = load_json(run / "candidates/candidate-1.json")
+        ledger = load_json(run / "analysis-input/source-blocks.v1.json")
+        block_indexes = {row["block_id"]: str(index) for index, row in enumerate(ledger["blocks"])}
+        for row in candidate["capabilities"]:
+            row["source_block_ids"] = [block_indexes[block_id] for block_id in row["source_block_ids"]]
+        candidate["source_accounting"] = {
+            str(index): {key: value for key, value in row.items() if key != "block_id"}
+            for index, row in enumerate(candidate["source_accounting"])
+        }
         shutil.rmtree(run / "review")
         state = load_json(run / "run.json")
         state.update(phase="prepared", review_status=None, selected_candidate=None, final_candidate_path=None)
@@ -47,7 +111,7 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
         def invoke(*args, **kwargs):
             atomic_json(kwargs["output_path"], candidate)
             return {"model": "fixture-model", "model_tools": []}
-        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model"}), \
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model", "supports_batched_session": True}), \
              patch.object(cap, "run_isolated_model", side_effect=invoke):
             cap.generate(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
         return run
@@ -85,6 +149,7 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
         atomic_json(run / "semantic-review.json", review)
         execution = load_json(self.root / "logs/ci/mvg-planning/repair/semantic-review-execution.json")
         execution.update(analysis_identity_sha256=state["analysis_identity_sha256"], proposal_sha256=canonical_sha(proposal))
+        execution["semantic_review_sha256"] = canonical_sha(review)
         atomic_json(run / "semantic-review-execution.json", execution)
         self.assertTrue(mvg.validate(self.root, run_id="with-proof")["formal_applicable"])
         path.write_text("public class OutsideTests { /* changed proof */ }\n", encoding="utf-8")
@@ -101,9 +166,9 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
             record = state["candidate_attempts"]["candidate-1"]["attempts"][-1]
             self.assertEqual("running", record["status"])
             self.assertGreater(state["budget"]["activity_reserved_sec"], 0)
-            observed.append(record["attempt"])
+            observed.append(record["attempt"]); time.sleep(0.02)
             raise KeyboardInterrupt("operator interrupt")
-        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture"}), \
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture", "supports_batched_session": True}), \
              patch.object(cap, "run_isolated_model", side_effect=invoke):
             for _ in range(2):
                 with self.assertRaises(KeyboardInterrupt):
@@ -116,32 +181,56 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
 
     def test_interrupted_runner_terminates_and_reaps_real_child(self):
         runner = self.root / "sleeping-runner.py"
-        runner.write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
+        ready = self.root / "runner-ready.txt"
+        runner.write_text("import time\nfrom pathlib import Path\nprint('partial runner output', flush=True)\n"
+                          + "Path(" + repr(str(ready)) + ").write_text('ready')\ntime.sleep(3)\n", encoding="utf-8")
         real_popen = common.subprocess.Popen
         children = []
+        readers = []
+        def interrupt(proc):
+            deadline = time.monotonic() + 2
+            while not ready.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertTrue(ready.exists())
+            self.assertIsNone(proc.poll())
+            raise KeyboardInterrupt("interrupt a live runner at its actual wait boundary")
         def launch(command, **kwargs):
             proc = real_popen(command, **kwargs)
             if command[0] != sys.executable:
                 return proc
             children.append(proc)
             self.addCleanup(lambda: common._terminate_process_tree(proc))
-            communicate = proc.communicate
-            calls = 0
-            def interrupt_once(*args, **kw):
-                nonlocal calls
-                calls += 1
-                if calls == 1:
-                    self.assertIsNone(proc.poll())
-                    raise KeyboardInterrupt("interrupt a live runner")
-                return communicate(*args, **kw)
-            proc.communicate = interrupt_once
+            if common.os.name != "nt":
+                communicate = proc.communicate
+                calls = [0]
+                def interrupt_once(*args, **kw):
+                    calls[0] += 1
+                    if calls[0] == 1:
+                        interrupt(proc)
+                    return communicate(*args, **kw)
+                proc.communicate = interrupt_once
             return proc
-        with patch.object(common.subprocess, "Popen", side_effect=launch):
+        def windows_wait(capture, timeout):
+            readers.append(capture)
+            deadline = time.monotonic() + 2
+            while not capture.parts and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertTrue(capture.parts)
+            interrupt(capture.proc)
+        log = self.root / "interrupted-host.json"
+        with patch.object(common.subprocess, "Popen", side_effect=launch), \
+             patch.object(common._WindowsRunnerOutput, "communicate", windows_wait):
             with self.assertRaises(KeyboardInterrupt):
                 common.run_isolated_model(runner, workspace=self.root,
-                    prompt_path=self.root / "prompt.txt", output_path=self.root / "output.json", timeout_sec=10)
+                    prompt_path=self.root / "prompt.txt", output_path=self.root / "output.json", timeout_sec=10,
+                    execution_log=log)
         self.assertEqual(1, len(children))
         self.assertIsNotNone(children[0].poll())
+        self.assertTrue(all(not reader.worker.is_alive() for reader in readers))
+        report = load_json(log)
+        self.assertEqual(report["status"], "interrupted")
+        self.assertEqual(report["original_error"]["type"], "KeyboardInterrupt")
+        self.assertIn("partial runner output", report["stdout"])
 
     def test_process_loss_keeps_reservation_and_consumes_attempt(self):
         prepare_cap(self.root)
@@ -152,13 +241,13 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
             attempts = (payload.get("candidate_attempts") or {}).get("candidate-1", {}).get("attempts", [])
             if path == run / "run.json" and attempts and attempts[-1].get("status") == "running":
                 raise SystemExit("lost immediately after durable reservation")
-        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture"}), \
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture", "supports_batched_session": True}), \
              patch.object(cap, "atomic_json", side_effect=lose_process), patch.object(cap, "run_isolated_model") as invoke:
             with self.assertRaises(SystemExit):
                 cap.generate(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
             invoke.assert_not_called()
         first = load_json(run / "run.json")
-        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture"}), \
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture", "supports_batched_session": True}), \
              patch.object(cap, "run_isolated_model", side_effect=KeyboardInterrupt):
             with self.assertRaises(KeyboardInterrupt):
                 cap.generate(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
@@ -172,14 +261,15 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
         prepare_cap(self.root)
         run = self.root / "logs/ci/capability-planning/repair"
         state = load_json(run / "run.json")
-        state["budget"]["request_limit"] = 3
+        state["budget"]["request_limit"] = 1
         atomic_json(run / "run.json", state)
-        runner = {"model": "fixture", "request_accounting": "exact_per_runner_invocation"}
+        runner = {"model": "fixture", "request_accounting": "exact_per_runner_invocation",
+                  "supports_batched_session": True}
         with patch.object(cap, "inspect_isolated_runner", return_value=runner), \
              patch.object(cap, "run_isolated_model", side_effect=KeyboardInterrupt) as invoke:
             with self.assertRaises(KeyboardInterrupt):
                 cap.generate(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
-            with self.assertRaisesRegex(ValueError, "request estimate exceeds budget"):
+            with self.assertRaisesRegex(ValueError, "model request budget exhausted"):
                 cap.generate(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
             self.assertEqual(1, invoke.call_count)
         budget = load_json(run / "run.json")["budget"]
@@ -192,7 +282,7 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
         def invoke(*args, **kwargs):
             atomic_json(kwargs["output_path"], review_report(run))
             return {"model": "fixture-model", "model_tools": []}
-        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model"}), \
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model", "supports_batched_session": True}), \
              patch.object(cap, "run_isolated_model", side_effect=invoke) as invocation:
             first = cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
             before = load_json(run / "run.json")["budget"]
@@ -207,7 +297,7 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
         def invoke(*args, **kwargs):
             atomic_json(kwargs["output_path"], review_report(run))
             return {"model": "fixture-model", "model_tools": []}
-        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model"}), \
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model", "supports_batched_session": True}), \
              patch.object(cap, "run_isolated_model", side_effect=invoke) as model:
             cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
             files = [run / "review/review.json", run / "candidates/candidate-2.json",
@@ -245,7 +335,7 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
                 "evidence_refs": ["analysis-input/source-blocks.v1.json"]}]
             atomic_json(kwargs["output_path"], report)
             return {"model": "fixture-model", "model_tools": []}
-        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model"}), \
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model", "supports_batched_session": True}), \
              patch.object(cap, "run_isolated_model", side_effect=invoke) as model:
             cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
             self.assertTrue(cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)["reused"])
@@ -271,7 +361,7 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
             report.update(status="no_valid_winner", selected=None)
             atomic_json(kwargs["output_path"], report)
             return {"model": "fixture-model", "model_tools": []}
-        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model"}), \
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model", "supports_batched_session": True}), \
              patch.object(cap, "run_isolated_model", side_effect=invoke) as model:
             cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
             result = cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
@@ -292,13 +382,13 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
             attempts = payload.get("review_attempts") or []
             if path == run / "run.json" and attempts and attempts[-1].get("status") == "running":
                 raise SystemExit("lost after durable review reservation")
-        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model"}), \
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model", "supports_batched_session": True}), \
              patch.object(cap, "atomic_json", side_effect=lose_process), patch.object(cap, "run_isolated_model") as model:
             with self.assertRaises(SystemExit):
                 cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
             model.assert_not_called()
         first = load_json(run / "run.json")
-        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model"}), \
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model", "supports_batched_session": True}), \
              patch.object(cap, "run_isolated_model") as model:
             with self.assertRaisesRegex(ValueError, "active-time budget"):
                 cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
@@ -331,11 +421,33 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
         def invoke(*args, **kwargs):
             atomic_json(kwargs["output_path"], values.pop(0))
             return {"model": "fixture-model", "model_tools": []}
-        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model"}), \
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model", "supports_batched_session": True}), \
              patch.object(cap, "run_isolated_model", side_effect=invoke):
             with self.assertRaisesRegex(ValueError, "review_|evidence"):
                 cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
         self.assertNotEqual("selected", load_json(run / "run.json").get("review_status"))
+
+    def test_review_blocked_with_valid_candidates_gets_one_fresh_resume_attempt(self):
+        run = self.candidates()
+        invalid = review_report(run)
+        invalid["evidence_refs"] = ["analysis-input/not-present.md"]
+        valid = review_report(run)
+        calls = 0
+
+        def invoke(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            atomic_json(kwargs["output_path"], invalid if calls <= 2 else valid)
+            return {"model": "fixture-model", "model_tools": []}
+
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model", "supports_batched_session": True}), \
+             patch.object(cap, "run_isolated_model", side_effect=invoke):
+            with self.assertRaisesRegex(ValueError, "evidence"):
+                cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
+            result = cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
+
+        self.assertEqual("selected", result["status"])
+        self.assertEqual(3, calls)
 
     def test_review_resolves_qualified_ids_and_rejects_wrong_file_membership(self):
         run = self.candidates()
@@ -351,7 +463,7 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
         def invoke(*args, **kwargs):
             atomic_json(kwargs["output_path"], report)
             return {"model": "fixture-model", "model_tools": []}
-        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model"}), \
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model", "supports_batched_session": True}), \
              patch.object(cap, "run_isolated_model", side_effect=invoke) as model:
             self.assertEqual("selected", cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)["status"])
             self.assertTrue(cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)["reused"])
@@ -365,23 +477,52 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
                 invalid["evidence_refs"] = [ref]
                 self.assertTrue(any("unresolvable" in e for e in cap.validate_review_report(invalid, run)))
 
+    def test_review_resolves_bound_original_source_path(self):
+        run = self.candidates()
+        report = review_report(run)
+        index = load_json(run / "analysis-input/analysis-index.json")
+        source = next(path[len("sources/"):] for path in index["files"] if path.startswith("sources/"))
+        report["evidence_refs"] = [source, "candidates/A.json"]
+        def invoke(*args, **kwargs):
+            atomic_json(kwargs["output_path"], report)
+            return {"model": "fixture-model", "model_tools": []}
+        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model", "supports_batched_session": True}), \
+             patch.object(cap, "run_isolated_model", side_effect=invoke):
+            result = cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
+        self.assertEqual("selected", result["status"])
+
+    def test_review_does_not_accept_unbound_original_source_path(self):
+        run = self.candidates()
+        report = review_report(run)
+        report["evidence_refs"] = ["docs/gdd/not-prepared.md", "candidates/A.json"]
+        errors = cap.validate_review_report(report, run)
+        self.assertIn("review_evidence_ref_unresolvable:docs/gdd/not-prepared.md", errors)
+
     def test_review_interruption_is_recorded_and_cannot_reset_budget(self):
         run = self.candidates()
-        with patch.object(cap, "inspect_isolated_runner", return_value={"model": "fixture-model"}), \
-             patch.object(cap, "run_isolated_model", side_effect=KeyboardInterrupt) as invoke:
-            for _ in range(2):
-                with self.assertRaises(KeyboardInterrupt):
-                    cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
+        state = load_json(run / "run.json")
+        state["runner"]["supports_request_budget"] = True
+        state["runner"]["request_accounting"] = "exact_per_runner_invocation"
+        atomic_json(run / "run.json", state)
+        budgets = []
+        def interrupt(*args, **kwargs):
+            budgets.append(kwargs.get("model_request_budget"))
+            raise KeyboardInterrupt
+        with patch.object(cap, "inspect_isolated_runner", return_value=state["runner"]), \
+             patch.object(cap, "run_isolated_model", side_effect=interrupt) as invoke:
+            with self.assertRaises(KeyboardInterrupt):
+                cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
             try:
                 with self.assertRaisesRegex(ValueError, "budget"):
                     cap.review(self.root, run_id="repair", runner=Path("fixture"), timeout_sec=10)
             except KeyboardInterrupt:
                 self.fail("review restarted an exhausted interrupted attempt")
-        self.assertEqual(2, invoke.call_count)
-        self.assertEqual(2, len(load_json(run / "run.json")["review_attempts"]))
+        self.assertEqual(1, invoke.call_count)
+        self.assertEqual([50], budgets)
+        self.assertEqual(1, len(load_json(run / "run.json")["review_attempts"]))
 
     def test_manifest_and_milestone_checkout_eol_keep_binding_but_real_edit_blocks(self):
-        _, proposal, destination = prepared_mvg(self.root)
+        _, proposal, destination = apply_ready_mvg(self.root)
         mvg.apply(self.root, run_id="repair", confirm=True)
         mvg.rebind_handoff(self.root, run_id="repair", task_id="7", change_plan_path=None, out_path=None)
         before = manifest_sha256(destination.read_bytes())
@@ -389,7 +530,7 @@ class PlanningMainAuditFixesTests(unittest.TestCase):
         self.assertEqual(before, manifest_sha256(destination.read_bytes()))
         self.assertTrue(check_task_obligations(self.root, "7")[0])
         plan = milestone_plan(self.root, proposal, destination)
-        handoff = self.root / "docs/planning/milestones/task-7-handoff.json"
+        handoff = self.root / "logs/ci/mvg-planning/repair/handoffs/task-7-handoff.json"
         mvg.rebind_handoff(self.root, run_id="repair", task_id="7", change_plan_path=plan, out_path=handoff)
         for path in (plan, handoff):
             path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))

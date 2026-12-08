@@ -1,0 +1,774 @@
+{
+  "schema_version": "newrouge.b-route-binding.v1",
+  "plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+  "binding_revision": 3,
+  "plan_ref": {
+    "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+    "schema_version": "newrouge.b-route-plan.v1",
+    "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+    "revision": 1,
+    "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+    "verification_mode": "raw",
+    "codec_version": null
+  },
+  "stage": "5",
+  "task_mappings": [
+    {
+      "task_id": 134,
+      "view_refs": [
+        {
+          "view": "gameplay",
+          "business_id": "GM-0234"
+        }
+      ],
+      "requirement_ids": [
+        "RQ-2e9059d66cb6412998562654864d72bb",
+        "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+        "RQ-7542d890ab244da18e4337b76bb7bfff",
+        "RQ-b023f383557a44c58cb257f2b6423191",
+        "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+      ],
+      "flow_ids": [
+        "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8"
+      ],
+      "part_kinds": [
+        "binding",
+        "csharp_adapter",
+        "domain_rules",
+        "scene"
+      ],
+      "roles": [
+        "producer"
+      ],
+      "obligation_ids": [
+        "OBL-REWARD-STAGE4-CORE-CONTRACTS",
+        "obl:flow:FLOW-52ab5bfcaf7946d99fa3b303b262a8a8"
+      ]
+    },
+    {
+      "task_id": 135,
+      "view_refs": [
+        {
+          "view": "gameplay",
+          "business_id": "GM-0235"
+        }
+      ],
+      "requirement_ids": [
+        "RQ-2e9059d66cb6412998562654864d72bb",
+        "RQ-45e61ab3814642c3a22651bdc3471e35",
+        "RQ-5dd6dfcf1478454fb8223dacacb31b02",
+        "RQ-6e256744b6e642c1881e7e4f29ac147c",
+        "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+        "RQ-7542d890ab244da18e4337b76bb7bfff",
+        "RQ-9f626520531f469baf53297cc6943a95",
+        "RQ-b023f383557a44c58cb257f2b6423191",
+        "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+      ],
+      "flow_ids": [
+        "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8"
+      ],
+      "part_kinds": [
+        "binding",
+        "csharp_adapter",
+        "domain_rules",
+        "scene"
+      ],
+      "roles": [
+        "consumer"
+      ],
+      "obligation_ids": [
+        "OBL-REWARD-STAGE4-THIN-ADAPTER",
+        "obl:flow:FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+        "obl:other:RQ-5dd6dfcf1478454fb8223dacacb31b02",
+        "obl:other:RQ-6e256744b6e642c1881e7e4f29ac147c",
+        "obl:other:RQ-9f626520531f469baf53297cc6943a95"
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "kind": "domain_rules",
+      "applicability": "applicable",
+      "rationale": "Game.Core must provide pure C# BCL-only governed confirm, skip, route-return, offer-lock, and Continue-validation rules with zero Godot.* or non-BCL dependencies while reusing DeterministicOfferService.cs and RewardRouteOwnershipService.cs baselines.",
+      "responsibilities": [
+        "Expose governed production command entrypoints for confirm, skip, and route-return alongside an immutable read-only presentation snapshot in pure C# BCL-only Game.Core with zero Godot.* or non-BCL dependencies.",
+        "Enforce ADR-0032 first-display offer locking across re-entry and Continue load with zero resampling and zero RNG stream advancement during UI display, focus switching, locale refresh, or uncommitted preview.",
+        "Enforce all four interaction branches: valid unsettled confirm commits exact 1 claim writeback; missing/out-of-range or post-settlement confirm/skip deterministically rejects with zero mutation and zero transition; uncommitted highlight clear or exit preview leaves OfferLockSnapshot unchanged; unsettled skip forfeits permanently with exact 1 skipped writeback and zero card grant.",
+        "Enforce zero mid-combat saves, autosaves exclusively at initial post-combat OfferLockSnapshot lock and single valid confirm/skip settlement writeback before Map or Boss Settlement handoff, and fail-closed Continue blocking across corrupt, version-incompatible, and validation-failed saves without touching on-disk files."
+      ]
+    },
+    {
+      "kind": "csharp_adapter",
+      "applicability": "applicable",
+      "rationale": "A C# thin adapter must bridge standalone Game.Godot/Scenes/Reward.tscn to governed Game.Core commands and immutable snapshots while decoupling production GDScript from *ForTest and mutable state hooks.",
+      "responsibilities": [
+        "Render locked reward candidates and explicit rejection or recovery feedback onto native Reward.tscn controls exclusively from the immutable read-only presentation snapshot.",
+        "Enforce duplicate-submit guard protection so the first valid confirm or skip commits exact 1 writeback (== 1) and duplicate submissions produce 0 additional writebacks and exact 1 route transition.",
+        "Remove production invocations of ResolveRewardForTest, SkipRemainingRewardsForTest, UI *ForTest hooks, mutable GetRewardOfferSnapshotForScene dictionary reads, and direct _reward_selection_state_by_context access from Game.Godot/Scripts/RewardScene.gd and Game.Godot/Scripts/Main.gd while isolating *ForTest interfaces to tests."
+      ]
+    },
+    {
+      "kind": "binding",
+      "applicability": "applicable",
+      "rationale": "Stage 4 contract binding and Stage 4/6 implementation governance must adjudicate M1 contract reuse vs minimal BCL-only additions and select concrete internal naming without 3A/3B pre-freeze.",
+      "responsibilities": [
+        "Delegate bounded adequacy review of OfferItem, OfferLockSnapshot, OfferProvenance, OfferSourceType, IOfferService, RewardOfferLockedEvent, RewardOfferPresentedEvent, RewardOfferSelectedEvent, and RewardOfferSkippedEvent plus 08-Contracts-M1.md and 08-Feature-Slice-M1-Warrior.md to b-route-chapter4-binding, prioritizing direct reuse without mutable dictionary leakage or approving minimal pure C# BCL-only contract additions.",
+        "Require concrete evidence beyond *ForTest naming before asserting any flow-wide failure on combat-reward-return, and retain docs/testing/mvg/m1-critical.json, docs/testing/mvg/m1-full.json, and docs/testing/mvg/reward-pilot.json as cumulative MVG baselines.",
+        "Keep 3A/3B artifacts free of pre-frozen future internal C# class names, method signatures, or concrete Godot node paths, delegating concrete internal naming to Stage 4/6 owners within Game.Core and Game.Godot boundaries."
+      ]
+    },
+    {
+      "kind": "scene",
+      "applicability": "applicable",
+      "rationale": "Game.Godot/Scenes/Reward.tscn must remain a standalone route-owned scene preserving hand-authored visual zones, layout, assets, localization keys, and existing Map/Boss Settlement route owners.",
+      "responsibilities": [
+        "Maintain Game.Godot/Scenes/Reward.tscn as an independent route-owned scene loaded by navigation routing rather than an embedded Combat panel or test double.",
+        "Preserve existing 3-card-slot layout, card art asset references, manual visual/authoring zones, and ZH/EN localization keys without overwriting hand-authored regions or expanding into Combat/Map/Shop refactors, repository-wide GDScript migrations, or gameplay/balance/art redesigns.",
+        "Maintain idempotent return resolution to ordinary Map node completion and Boss Settlement under existing route owners.",
+        "stage4:ui:v1|{\"applicable\":true,\"chapter7_required\":true,\"human_zones\":[\"animation\",\"art\",\"layout\"],\"inputs\":[\"VBox/CardList/CardSlot1..3/Body/ArtButton.pressed\",\"VBox/Actions/ConfirmButton.pressed\",\"VBox/Actions/SkipButton.pressed\",\"CardChoiceOverlay/Shell/ChoiceVBox/ChoiceActions/BackButton.pressed\"],\"methods\":[\"RewardSceneThinAdapter.OnSelectCandidate\",\"RewardSceneThinAdapter.OnConfirmPressed\",\"RewardSceneThinAdapter.OnSkipPressed\",\"RewardSceneThinAdapter.OnRouteReturnRequested\"],\"rationale\":\"Standalone route-owned Game.Godot/Scenes/Reward.tscn renders locked offers from immutable read-only state and forwards confirm, skip, and route-return user actions through the C# thin adapter while protecting manual visual zones.\",\"wiring\":[\"VBox/CardList/CardSlot1..3/Body/ArtButton.pressed -> RewardSceneThinAdapter.OnSelectCandidate -> reward-enter-and-lock-offers\",\"VBox/Actions/ConfirmButton.pressed -> RewardSceneThinAdapter.OnConfirmPressed -> reward-confirm-command\",\"VBox/Actions/SkipButton.pressed -> RewardSceneThinAdapter.OnSkipPressed -> reward-skip-command\",\"CardChoiceOverlay/Shell/ChoiceVBox/ChoiceActions/BackButton.pressed -> RewardSceneThinAdapter.OnRouteReturnRequested -> reward-route-return-command\"]}"
+      ]
+    }
+  ],
+  "implementation_objects": [
+    {
+      "id": "ADP-REWARD-THIN-SCENE",
+      "kind": "adapter",
+      "availability": "planned",
+      "responsible_task_ids": [
+        135
+      ],
+      "expected_type": "Game.Godot.Scripts.Reward.RewardSceneThinAdapter",
+      "lifecycle": "stage4:v1|{\"dependencies\":[\"RewardProductionStateOwner\",\"reward-enter-and-lock-offers\",\"reward-confirm-command\",\"reward-skip-command\",\"reward-route-return-command\",\"reward-continue-load-validation-command\"],\"forbidden_arbitration\":true,\"handoff\":\"adapter:ADP-REWARD-THIN-SCENE\",\"kind\":\"adapter\",\"lifecycle\":\"EnterTree -> BindNativeControls -> RenderImmutableSnapshot -> ForwardGovernedCommandsWithDuplicateGuard -> ExitTreeUnbind\"}",
+      "target_ref": null,
+      "later_checks": [
+        "binding",
+        "compile",
+        "type"
+      ]
+    },
+    {
+      "id": "BIND-REWARD-SCENE-CONTROLS",
+      "kind": "binding",
+      "availability": "existing",
+      "responsible_task_ids": [
+        135
+      ],
+      "expected_type": "Control",
+      "lifecycle": "stage4:v1|{\"control_to_target\":[{\"control\":\"RewardScene/VBox/CardList/CardSlot1..3/Body/ArtButton.pressed\",\"direct_state_write\":false,\"reads_state\":\"reward-presentation-snapshot-state\",\"target_object\":\"RewardSceneThinAdapter.OnSelectCandidate\",\"target_resource\":\"Game.Godot/Scenes/Reward.tscn\",\"via_command\":\"reward-enter-and-lock-offers\"},{\"control\":\"RewardScene/VBox/Actions/ConfirmButton.pressed\",\"direct_state_write\":false,\"reads_state\":\"reward-presentation-snapshot-state\",\"target_object\":\"RewardSceneThinAdapter.OnConfirmPressed\",\"target_resource\":\"Game.Godot/Scenes/Reward.tscn\",\"via_command\":\"reward-confirm-command\"},{\"control\":\"RewardScene/VBox/Actions/SkipButton.pressed\",\"direct_state_write\":false,\"reads_state\":\"reward-presentation-snapshot-state\",\"target_object\":\"RewardSceneThinAdapter.OnSkipPressed\",\"target_resource\":\"Game.Godot/Scenes/Reward.tscn\",\"via_command\":\"reward-skip-command\"},{\"control\":\"RewardScene/CardChoiceOverlay/Shell/ChoiceVBox/ChoiceActions/BackButton.pressed\",\"direct_state_write\":false,\"reads_state\":\"reward-persistence-and-route-state\",\"target_object\":\"RewardSceneThinAdapter.OnRouteReturnRequested\",\"target_resource\":\"Game.Godot/Scenes/Reward.tscn\",\"via_command\":\"reward-route-return-command\"}],\"handoff\":\"binding:BIND-REWARD-SCENE-CONTROLS\",\"kind\":\"binding\"}",
+      "target_ref": {
+        "owner": "implementation_reference",
+        "ref": "Game.Godot/Scenes/Reward.tscn",
+        "files": [
+          {
+            "path": "Game.Godot/Scenes/Reward.tscn",
+            "raw_digest": "sha256:182d5fd751460f448a120286d2ebba72c187fd00bbdceb03844d1c5cf549f6c0"
+          }
+        ]
+      },
+      "later_checks": [
+        "binding",
+        "compile",
+        "type"
+      ]
+    },
+    {
+      "id": "SCENE-REWARD-NATIVE",
+      "kind": "scene",
+      "availability": "existing",
+      "responsible_task_ids": [
+        135
+      ],
+      "expected_type": "Control",
+      "lifecycle": "stage4:v1|{\"handoff\":\"scene:SCENE-REWARD-NATIVE\",\"kind\":\"scene\",\"scene_entry\":[\"CombatEndedEvent -> Game.Godot/Scenes/Reward.tscn (standalone route-owned scene)\",\"ContinueLoad -> Game.Godot/Scenes/Reward.tscn (restored locked snapshot or fail-closed recovery prompt)\"],\"scene_return\":[\"RewardOfferSelectedEvent / RewardOfferSkippedEvent -> RewardRouteOwnershipService -> Ordinary Map\",\"RewardOfferSelectedEvent / RewardOfferSkippedEvent -> RewardRouteOwnershipService -> Boss Settlement\"]}",
+      "target_ref": {
+        "owner": "implementation_reference",
+        "ref": "Game.Godot/Scenes/Reward.tscn",
+        "files": [
+          {
+            "path": "Game.Godot/Scenes/Reward.tscn",
+            "raw_digest": "sha256:182d5fd751460f448a120286d2ebba72c187fd00bbdceb03844d1c5cf549f6c0"
+          }
+        ]
+      },
+      "later_checks": [
+        "binding",
+        "engine"
+      ]
+    },
+    {
+      "id": "command:reward-confirm-command",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:command:reward-confirm-command",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "command:reward-continue-load-validation-command",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:command:reward-continue-load-validation-command",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "command:reward-enter-and-lock-offers",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:command:reward-enter-and-lock-offers",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "command:reward-route-return-command",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:command:reward-route-return-command",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "command:reward-skip-command",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:command:reward-skip-command",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "reward-confirm-command",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134
+      ],
+      "expected_type": "Game.Core.Services.Reward.RewardProductionCommandService",
+      "lifecycle": "stage4:v1|{\"contract_ref\":\"Game.Core/Contracts/Events/RewardOfferSelectedEvent.cs\",\"handoff\":\"RewardSceneThinAdapter -> reward-confirm-command -> RewardProductionStateOwner (reusing RewardOfferSelectedEvent)\",\"invariants\":[\"Zero player-build mutation and zero route transition on rejected or duplicate submissions.\",\"Production confirm path never invokes ResolveRewardForTest or mutable dictionary hooks.\"],\"kind\":\"command\",\"owner\":\"RewardProductionStateOwner\",\"postconditions\":[\"Commits exact 1 reward-claim writeback at legal autosave boundary 2 and emits RewardOfferSelectedEvent.\",\"Missing selection, out-of-range index, or post-settlement duplicates are deterministically rejected with 0 additional writebacks and explicit UI-visible rejection status.\"],\"preconditions\":[\"Current reward context is unsettled and caller provides a valid in-range candidate index.\"]}",
+      "target_ref": null,
+      "later_checks": [
+        "compile",
+        "type"
+      ]
+    },
+    {
+      "id": "reward-continue-load-validation-command",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134
+      ],
+      "expected_type": "Game.Core.Services.Reward.RewardProductionCommandService",
+      "lifecycle": "stage4:v1|{\"contract_ref\":\"Game.Core/Contracts/Save/ContinueLoadValidationResult.cs\",\"handoff\":\"ContinueEntry -> reward-continue-load-validation-command -> ISaveService / ContinueGateDecision / ContinueLoadValidationResult\",\"invariants\":[\"On-disk save file is never silently overwritten when load validation fails.\",\"Recovery prompt exposes Title/Main Menu and New Run actions.\"],\"kind\":\"command\",\"owner\":\"RewardProductionStateOwner\",\"postconditions\":[\"Valid saves restore identical locked OfferLockSnapshot identities, ordering, and claimed/skipped status with zero resampling.\",\"Corrupt, version-incompatible, or validation-failed saves block Continue fail-closed with untouched disk file and exact blocking failure category.\"],\"preconditions\":[\"Continue load targets a persisted reward save snapshot.\"]}",
+      "target_ref": null,
+      "later_checks": [
+        "compile",
+        "type"
+      ]
+    },
+    {
+      "id": "reward-enter-and-lock-offers",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134
+      ],
+      "expected_type": "Game.Core.Services.Reward.RewardProductionCommandService",
+      "lifecycle": "stage4:v1|{\"contract_ref\":\"Game.Core/Contracts/Interfaces/IOfferService.cs\",\"handoff\":\"RewardSceneThinAdapter -> reward-enter-and-lock-offers -> RewardProductionStateOwner (reusing OfferItem, OfferLockSnapshot, OfferProvenance, OfferSourceType, IOfferService, RewardOfferLockedEvent)\",\"invariants\":[\"Game.Core and Game.Core/Contracts remain strictly BCL-only with zero Godot.* references.\",\"Pure UI display, focus switching, localization refresh, and preview never advance any RNG stream.\"],\"kind\":\"command\",\"owner\":\"RewardProductionStateOwner\",\"postconditions\":[\"First display locks OfferLockSnapshot candidate identities and order at legal autosave boundary 1.\",\"Subsequent re-entry restores identical locked offers and settlement status with zero resampling and zero disk rewrite.\"],\"preconditions\":[\"Combat settlement routes into standalone Reward.tscn or re-enters an existing reward context.\",\"DeterministicOfferService and IOfferService are available with zero mid-combat save state.\"]}",
+      "target_ref": null,
+      "later_checks": [
+        "compile",
+        "type"
+      ]
+    },
+    {
+      "id": "reward-offer-lock-state",
+      "kind": "read_only_state",
+      "availability": "existing",
+      "responsible_task_ids": [
+        134
+      ],
+      "expected_type": "Game.Core.Contracts.Offers.OfferLockSnapshot",
+      "lifecycle": "stage4:v1|{\"contract_ref\":\"Game.Core/Contracts/Offers/OfferLockSnapshot.cs\",\"forbidden_direct_writers\":[\"Main.gd\",\"RewardScene.gd\",\"adapter\",\"ui\"],\"handoff\":\"RewardProductionStateOwner owns OfferLockSnapshot per ADR-0032 and reuses OfferItem/OfferProvenance/OfferSourceType\",\"kind\":\"read_only_state\",\"read_only_views\":[\"OfferLockSnapshot\",\"OfferItem\",\"OfferProvenance\",\"OfferSourceType\"],\"single_owner\":\"RewardProductionStateOwner\"}",
+      "target_ref": {
+        "owner": "implementation_reference",
+        "ref": "Game.Core/Contracts/Offers/OfferLockSnapshot.cs",
+        "files": [
+          {
+            "path": "Game.Core/Contracts/Offers/OfferLockSnapshot.cs",
+            "raw_digest": "sha256:64fba974c434630051ecbdb2611d58c9c0d3977b8b54b0a9fa6a27c44f69b7cd"
+          }
+        ]
+      },
+      "later_checks": [
+        "compile",
+        "type"
+      ]
+    },
+    {
+      "id": "reward-persistence-and-route-state",
+      "kind": "read_only_state",
+      "availability": "existing",
+      "responsible_task_ids": [
+        134
+      ],
+      "expected_type": "Game.Core.Contracts.Save.AutosaveSnapshot",
+      "lifecycle": "stage4:v1|{\"contract_ref\":\"Game.Core/Contracts/Save/AutosaveSnapshot.cs\",\"forbidden_direct_writers\":[\"Main.gd\",\"RewardScene.gd\",\"adapter\",\"ui\"],\"handoff\":\"RewardProductionStateOwner enforces two-boundary autosave and idempotent route return via ISaveService and RewardRouteOwnershipService\",\"kind\":\"read_only_state\",\"read_only_views\":[\"AutosaveSnapshot\",\"ContinueGateDecision\",\"ContinueLoadValidationResult\"],\"single_owner\":\"RewardProductionStateOwner\"}",
+      "target_ref": {
+        "owner": "implementation_reference",
+        "ref": "Game.Core/Contracts/Save/AutosaveSnapshot.cs",
+        "files": [
+          {
+            "path": "Game.Core/Contracts/Save/AutosaveSnapshot.cs",
+            "raw_digest": "sha256:30d73ddc8738a41d1e48a23432f51aca10d6cbdc4adc6a43a3ef68b55ed7f0bf"
+          }
+        ]
+      },
+      "later_checks": [
+        "compile",
+        "type"
+      ]
+    },
+    {
+      "id": "reward-presentation-snapshot-state",
+      "kind": "read_only_state",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134
+      ],
+      "expected_type": "Game.Core.Services.Reward.RewardPresentationSnapshot",
+      "lifecycle": "stage4:v1|{\"contract_ref\":\"Game.Core/Contracts/Events/RewardOfferPresentedEvent.cs\",\"forbidden_direct_writers\":[\"Main.gd\",\"RewardScene.gd\",\"adapter\",\"ui\"],\"handoff\":\"RewardProductionStateOwner projects immutable read-only presentation snapshot to RewardSceneThinAdapter without mutable dictionary leakage\",\"kind\":\"read_only_state\",\"read_only_views\":[\"RewardPresentationSnapshot\",\"RewardOfferPresentedEvent\"],\"single_owner\":\"RewardProductionStateOwner\"}",
+      "target_ref": null,
+      "later_checks": [
+        "compile",
+        "type"
+      ]
+    },
+    {
+      "id": "reward-route-return-command",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134
+      ],
+      "expected_type": "Game.Core.Services.Reward.RewardProductionCommandService",
+      "lifecycle": "stage4:v1|{\"contract_ref\":\"Game.Core/Contracts/Events/RewardOfferSelectedEvent.cs\",\"handoff\":\"RewardSceneThinAdapter -> reward-route-return-command -> RewardRouteOwnershipService\",\"invariants\":[\"No destructive or pool-resetting cancel command exists.\",\"Repeated confirm, skip, or return inputs never trigger more than 1 route transition.\"],\"kind\":\"command\",\"owner\":\"RewardProductionStateOwner\",\"postconditions\":[\"Settled contexts resolve exact 1 idempotent route transition via RewardRouteOwnershipService to ordinary Map or Boss Settlement.\",\"Uncommitted highlight clear or return preview leaves OfferLockSnapshot, disk saves, and RNG streams completely unchanged.\"],\"preconditions\":[\"Reward context is settled (claimed or skipped) for route transition, or uncommitted for non-destructive exit/return preview.\"]}",
+      "target_ref": null,
+      "later_checks": [
+        "compile",
+        "type"
+      ]
+    },
+    {
+      "id": "reward-skip-command",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134
+      ],
+      "expected_type": "Game.Core.Services.Reward.RewardProductionCommandService",
+      "lifecycle": "stage4:v1|{\"contract_ref\":\"Game.Core/Contracts/Events/RewardOfferSkippedEvent.cs\",\"handoff\":\"RewardSceneThinAdapter -> reward-skip-command -> RewardProductionStateOwner (reusing RewardOfferSkippedEvent)\",\"invariants\":[\"Zero mutation to player build state on skip.\",\"Production skip path never invokes SkipRemainingRewardsForTest.\"],\"kind\":\"command\",\"owner\":\"RewardProductionStateOwner\",\"postconditions\":[\"Permanently forfeits the reward with zero card grant and commits exact 1 skipped-state writeback at legal autosave boundary 2.\",\"Post-settlement duplicate skips are deterministically rejected with 0 additional writebacks.\"],\"preconditions\":[\"Current reward context is unsettled (succeeds identically with no selection, local highlight, or incidental index).\"]}",
+      "target_ref": null,
+      "later_checks": [
+        "compile",
+        "type"
+      ]
+    },
+    {
+      "id": "state:reward-offer-lock-state",
+      "kind": "read_only_state",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:read_only_state:reward-offer-lock-state",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "state:reward-persistence-and-route-state",
+      "kind": "read_only_state",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:read_only_state:reward-persistence-and-route-state",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "state:reward-presentation-snapshot-state",
+      "kind": "read_only_state",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:read_only_state:reward-presentation-snapshot-state",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    }
+  ],
+  "obligations": [
+    {
+      "id": "obl:flow:FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "requirement_ids": [
+        "RQ-2e9059d66cb6412998562654864d72bb",
+        "RQ-45e61ab3814642c3a22651bdc3471e35",
+        "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+        "RQ-7542d890ab244da18e4337b76bb7bfff",
+        "RQ-b023f383557a44c58cb257f2b6423191",
+        "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+      ],
+      "flow_ids": [
+        "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8"
+      ],
+      "test_ids": [
+        "combat-core",
+        "combat-scene",
+        "continue-blocked",
+        "resume-domain",
+        "resume-repeatability",
+        "reward-core",
+        "reward-idempotency",
+        "reward-input",
+        "reward-route"
+      ],
+      "responsibility": "Retain cumulative MVG regression coverage across combat-reward-return, continue-resume-recovery, and reward-claim-and-return in m1-critical.json, m1-full.json, and reward-pilot.json without dropping any existing test or creating a synonymous flow. | stage5:obl:v1|{\"category\":\"existing_required\",\"dedup_key\":\"PLAN-4ce0846fa35f4e91a84e2e32d8817285:obl:flow:FLOW-52ab5bfcaf7946d99fa3b303b262a8a8\",\"flow_manifest_aliases\":{\"FLOW-52ab5bfcaf7946d99fa3b303b262a8a8\":\"combat-reward-return\"},\"has_new_obligation\":true,\"manifest_flow_ids\":[\"combat-reward-return\",\"continue-resume-recovery\",\"reward-claim-and-return\"],\"newly_assigned_task_ids\":[],\"non_catalog_flow_ids\":[\"combat-reward-return\",\"continue-resume-recovery\",\"reward-claim-and-return\"],\"out_of_scope_future_flow_ids\":[],\"planned_test_ids\":[],\"requires_reverification_on_done\":true,\"stage\":\"5\",\"task_ids\":[134,135]}",
+      "verification_refs": [
+        {
+          "owner": "manifest",
+          "ref": "docs/testing/mvg/m1-critical.json",
+          "files": [
+            {
+              "path": "docs/testing/mvg/m1-critical.json",
+              "raw_digest": "sha256:9cdf22eb5a57381af037471252602c7cabf512137925d9c3fc1d6f7154e7de7a"
+            }
+          ]
+        },
+        {
+          "owner": "manifest",
+          "ref": "docs/testing/mvg/m1-full.json",
+          "files": [
+            {
+              "path": "docs/testing/mvg/m1-full.json",
+              "raw_digest": "sha256:c4c76893daed9cc1d3283d3e70ff0a82b87b1440f73049339142e75f69f524ef"
+            }
+          ]
+        },
+        {
+          "owner": "manifest",
+          "ref": "docs/testing/mvg/reward-pilot.json",
+          "files": [
+            {
+              "path": "docs/testing/mvg/reward-pilot.json",
+              "raw_digest": "sha256:1b16b9e3a4cbfc43097be8aeabcdc026a8867f238f4be42978deeb09b23700c4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "OBL-REWARD-STAGE4-CORE-CONTRACTS",
+      "requirement_ids": [
+        "RQ-2e9059d66cb6412998562654864d72bb",
+        "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+        "RQ-7542d890ab244da18e4337b76bb7bfff",
+        "RQ-b023f383557a44c58cb257f2b6423191",
+        "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+      ],
+      "flow_ids": [
+        "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8"
+      ],
+      "test_ids": [
+        "reward-core"
+      ],
+      "responsibility": "Verify REUSE adequacy over existing BCL-only M1 Reward/Offer and Save/Continue contracts, pure C# governed confirm/skip/route-return commands, immutable presentation snapshot, and ADR-0032 two-boundary autosave/fail-closed Continue rules. | stage5:obl:v1|{\"category\":\"current_new\",\"dedup_key\":\"PLAN-4ce0846fa35f4e91a84e2e32d8817285:OBL-REWARD-STAGE4-CORE-CONTRACTS\",\"flow_manifest_aliases\":{\"FLOW-52ab5bfcaf7946d99fa3b303b262a8a8\":\"combat-reward-return\"},\"has_new_obligation\":true,\"manifest_flow_ids\":[\"combat-reward-return\"],\"newly_assigned_task_ids\":[],\"non_catalog_flow_ids\":[\"combat-reward-return\"],\"out_of_scope_future_flow_ids\":[],\"planned_test_ids\":[],\"requires_reverification_on_done\":true,\"stage\":\"5\",\"task_ids\":[134]} | stage4:obl:v1|{\"stage\":\"4\",\"task_ids\":[134],\"test_ids\":[\"reward-core\"]}",
+      "verification_refs": [
+        {
+          "owner": "overlay",
+          "ref": "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md",
+          "files": [
+            {
+              "path": "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md",
+              "raw_digest": "sha256:360c4cbc703a3f339f0de156bb9cf507990d958a0f13f63a5996ff207cb21a18"
+            }
+          ]
+        },
+        {
+          "owner": "overlay",
+          "ref": "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Feature-Slice-M1-Warrior.md",
+          "files": [
+            {
+              "path": "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Feature-Slice-M1-Warrior.md",
+              "raw_digest": "sha256:e6a70a84b25a223f0573992ce72f15972a58bea1c57419d96f72b0ec8e4f0d88"
+            }
+          ]
+        },
+        {
+          "owner": "manifest",
+          "ref": "docs/testing/mvg/m1-full.json",
+          "files": [
+            {
+              "path": "docs/testing/mvg/m1-full.json",
+              "raw_digest": "sha256:c4c76893daed9cc1d3283d3e70ff0a82b87b1440f73049339142e75f69f524ef"
+            }
+          ]
+        },
+        {
+          "owner": "manifest",
+          "ref": "docs/testing/mvg/reward-pilot.json",
+          "files": [
+            {
+              "path": "docs/testing/mvg/reward-pilot.json",
+              "raw_digest": "sha256:1b16b9e3a4cbfc43097be8aeabcdc026a8867f238f4be42978deeb09b23700c4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "OBL-REWARD-STAGE4-THIN-ADAPTER",
+      "requirement_ids": [
+        "RQ-2e9059d66cb6412998562654864d72bb",
+        "RQ-45e61ab3814642c3a22651bdc3471e35",
+        "RQ-5dd6dfcf1478454fb8223dacacb31b02",
+        "RQ-6e256744b6e642c1881e7e4f29ac147c",
+        "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+        "RQ-7542d890ab244da18e4337b76bb7bfff",
+        "RQ-9f626520531f469baf53297cc6943a95",
+        "RQ-b023f383557a44c58cb257f2b6423191",
+        "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+      ],
+      "flow_ids": [
+        "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8"
+      ],
+      "test_ids": [
+        "reward-idempotency",
+        "reward-input",
+        "reward-route"
+      ],
+      "responsibility": "Verify standalone native Game.Godot/Scenes/Reward.tscn thin C# adapter wiring, production *ForTest/mutable-dictionary decoupling, duplicate-submit guard (==1 first writeback, 0 duplicates), protected layout/art/animation human zones, and fail-closed Continue UI recovery. | stage5:obl:v1|{\"category\":\"current_new\",\"dedup_key\":\"PLAN-4ce0846fa35f4e91a84e2e32d8817285:OBL-REWARD-STAGE4-THIN-ADAPTER\",\"flow_manifest_aliases\":{\"FLOW-52ab5bfcaf7946d99fa3b303b262a8a8\":\"combat-reward-return\"},\"has_new_obligation\":true,\"manifest_flow_ids\":[\"combat-reward-return\"],\"newly_assigned_task_ids\":[],\"non_catalog_flow_ids\":[\"combat-reward-return\"],\"out_of_scope_future_flow_ids\":[],\"planned_test_ids\":[],\"requires_reverification_on_done\":true,\"stage\":\"5\",\"task_ids\":[135]} | stage4:obl:v1|{\"stage\":\"4\",\"task_ids\":[135],\"test_ids\":[\"reward-idempotency\",\"reward-input\",\"reward-route\"]}",
+      "verification_refs": [
+        {
+          "owner": "overlay",
+          "ref": "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md",
+          "files": [
+            {
+              "path": "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md",
+              "raw_digest": "sha256:360c4cbc703a3f339f0de156bb9cf507990d958a0f13f63a5996ff207cb21a18"
+            }
+          ]
+        },
+        {
+          "owner": "overlay",
+          "ref": "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Feature-Slice-M1-Warrior.md",
+          "files": [
+            {
+              "path": "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Feature-Slice-M1-Warrior.md",
+              "raw_digest": "sha256:e6a70a84b25a223f0573992ce72f15972a58bea1c57419d96f72b0ec8e4f0d88"
+            }
+          ]
+        },
+        {
+          "owner": "other_verification",
+          "ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+          "files": [
+            {
+              "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+              "raw_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+            }
+          ]
+        },
+        {
+          "owner": "manifest",
+          "ref": "docs/testing/mvg/m1-full.json",
+          "files": [
+            {
+              "path": "docs/testing/mvg/m1-full.json",
+              "raw_digest": "sha256:c4c76893daed9cc1d3283d3e70ff0a82b87b1440f73049339142e75f69f524ef"
+            }
+          ]
+        },
+        {
+          "owner": "manifest",
+          "ref": "docs/testing/mvg/reward-pilot.json",
+          "files": [
+            {
+              "path": "docs/testing/mvg/reward-pilot.json",
+              "raw_digest": "sha256:1b16b9e3a4cbfc43097be8aeabcdc026a8867f238f4be42978deeb09b23700c4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obl:other:RQ-5dd6dfcf1478454fb8223dacacb31b02",
+      "requirement_ids": [
+        "RQ-5dd6dfcf1478454fb8223dacacb31b02"
+      ],
+      "flow_ids": [],
+      "test_ids": [],
+      "responsibility": "Require independent human QA visual, ZH/EN localization, and interaction-feel signoff recorded in manual:reward-visual-and-feel-signoff. | stage5:obl:v1|{\"category\":\"current_new\",\"dedup_key\":\"PLAN-4ce0846fa35f4e91a84e2e32d8817285:obl:other:RQ-5dd6dfcf1478454fb8223dacacb31b02\",\"has_new_obligation\":true,\"manifest_flow_ids\":[],\"newly_assigned_task_ids\":[],\"non_catalog_flow_ids\":[],\"out_of_scope_future_flow_ids\":[],\"planned_test_ids\":[],\"requires_reverification_on_done\":true,\"stage\":\"5\",\"task_ids\":[135]}",
+      "verification_refs": [
+        {
+          "owner": "other_verification",
+          "ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+          "files": [
+            {
+              "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+              "raw_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obl:other:RQ-6e256744b6e642c1881e7e4f29ac147c",
+      "requirement_ids": [
+        "RQ-6e256744b6e642c1881e7e4f29ac147c"
+      ],
+      "flow_ids": [],
+      "test_ids": [],
+      "responsibility": "Verify pre-adoption zero-task invariant, mature Task retention, and absence of fake/witness tasks via governance:b-route-reward-scope-verify. | stage5:obl:v1|{\"category\":\"current_new\",\"dedup_key\":\"PLAN-4ce0846fa35f4e91a84e2e32d8817285:obl:other:RQ-6e256744b6e642c1881e7e4f29ac147c\",\"has_new_obligation\":true,\"manifest_flow_ids\":[],\"newly_assigned_task_ids\":[],\"non_catalog_flow_ids\":[],\"out_of_scope_future_flow_ids\":[],\"planned_test_ids\":[],\"requires_reverification_on_done\":true,\"stage\":\"5\",\"task_ids\":[135]}",
+      "verification_refs": [
+        {
+          "owner": "other_verification",
+          "ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+          "files": [
+            {
+              "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+              "raw_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obl:other:RQ-9f626520531f469baf53297cc6943a95",
+      "requirement_ids": [
+        "RQ-9f626520531f469baf53297cc6943a95"
+      ],
+      "flow_ids": [],
+      "test_ids": [],
+      "responsibility": "Verify cumulative source-set retention and legacy [61,83,84,85,114,115,128] preservation via governance:b-route-reward-scope-verify. | stage5:obl:v1|{\"category\":\"current_new\",\"dedup_key\":\"PLAN-4ce0846fa35f4e91a84e2e32d8817285:obl:other:RQ-9f626520531f469baf53297cc6943a95\",\"has_new_obligation\":true,\"manifest_flow_ids\":[],\"newly_assigned_task_ids\":[],\"non_catalog_flow_ids\":[],\"out_of_scope_future_flow_ids\":[],\"planned_test_ids\":[],\"requires_reverification_on_done\":true,\"stage\":\"5\",\"task_ids\":[135]}",
+      "verification_refs": [
+        {
+          "owner": "other_verification",
+          "ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+          "files": [
+            {
+              "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+              "raw_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "manifest_refs": [
+    {
+      "owner": "manifest",
+      "ref": "docs/testing/mvg/m1-critical.json",
+      "files": [
+        {
+          "path": "docs/testing/mvg/m1-critical.json",
+          "raw_digest": "sha256:9cdf22eb5a57381af037471252602c7cabf512137925d9c3fc1d6f7154e7de7a"
+        }
+      ]
+    },
+    {
+      "owner": "manifest",
+      "ref": "docs/testing/mvg/m1-full.json",
+      "files": [
+        {
+          "path": "docs/testing/mvg/m1-full.json",
+          "raw_digest": "sha256:c4c76893daed9cc1d3283d3e70ff0a82b87b1440f73049339142e75f69f524ef"
+        }
+      ]
+    },
+    {
+      "owner": "manifest",
+      "ref": "docs/testing/mvg/reward-pilot.json",
+      "files": [
+        {
+          "path": "docs/testing/mvg/reward-pilot.json",
+          "raw_digest": "sha256:1b16b9e3a4cbfc43097be8aeabcdc026a8867f238f4be42978deeb09b23700c4"
+        }
+      ]
+    }
+  ],
+  "other_verification_refs": [
+    {
+      "owner": "other_verification",
+      "ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+      "files": [
+        {
+          "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+          "raw_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+        }
+      ]
+    }
+  ]
+}

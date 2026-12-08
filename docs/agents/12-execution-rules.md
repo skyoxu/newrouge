@@ -19,9 +19,12 @@ This document preserves the execution-time rules that used to live in the long A
 - If you are stuck after three real attempts, record the failure mode, list two or three alternatives, and choose the simpler path or narrow the scope.
 
 ## Script Size Guardrail
-- Keep a single script file under 400 lines when practical.
-- Split by responsibility before adding more flags, branches, or mixed concerns.
-- If exceeding 400 lines is unavoidable, document the reason and get approval first.
+- New Python script/module files under `scripts/python/` and `scripts/sc/` must stay at or below `400` lines.
+- New Python functions and methods under `scripts/python/` and `scripts/sc/` must stay at or below `80` lines.
+- Legacy oversized files, legacy oversized functions, and `tool_identity` closure counts are governed by a strict non-increasing ratchet in `docs/workflows/code-size-ratchet.json` (shrink or split by responsibility; never grow past recorded maxima).
+- Split by responsibility into flat `scripts/python/_<owner>_*.py` helpers before adding more flags, branches, or mixed concerns.
+- If exceeding the `400`-line file cap or `80`-line function cap is unavoidable, document the reason and obtain approval first before updating the baseline.
+- Verify locally with `py -3 scripts/python/check_code_size_ratchet.py`.
 
 ## Old AGENTS Coverage Map
 - 任务管理：强制频繁使用 TodoWrite 规划/跟踪；逐项标记进行/完成，不要堆到最后 -> Planning And Tracking

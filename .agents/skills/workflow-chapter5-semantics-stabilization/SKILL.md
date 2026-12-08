@@ -85,7 +85,7 @@ Refresh optional evidence after new business-repo logs are generated:
 ```powershell
 py -3 scripts/python/update_workflow_chapter_skills.py <business-repo>
 py -3 scripts/python/update_workflow_chapter_skills.py <business-repo-a>,<business-repo-b>
-```\n
+```
 
 ## Milestone incremental handoff
 
@@ -94,3 +94,9 @@ py -3 scripts/python/update_workflow_chapter_skills.py <business-repo-a>,<busine
 - Record a hashed disposition for every added/changed source block. Mark requirement-like context explicitly non-delivery with a rationale. Name the cumulative baseline manifest; verify target/owner tasks, shared contract consumers and their old flow tests before handoff. Read the full GDD to judge semantic completeness.
 - A planned test may remain unimplemented at ready-to-implement when its owner and behavior are explicit; it can never count as milestone acceptance evidence.
 - Build the task-local milestone handoff only from a closable, current Chapter 5 readiness document. Source/contract/task-surface drift invalidates it.
+
+## B 路线 InputSet、Stage-5 义务与 readiness 边界（Epic 5 Story 5.8 已切新增需求默认走 B，冻结存量 A 有界保留）
+
+- 共同 `InputSet` 与新鲜度归因（`3A`..`5`）：`py -3 -B scripts/python/dev_cli.py b-route-input-set`（`docs/workflows/b-route-input-set-resolution.md`）汇总 Story 3.3 适用计划集、Stage-4/5 绑定、Task 定义投影、契约/ADR/Overlay/manifest、依赖闭包与环境身份生成 `input_set_digest`，保持 3A/3B/3C 规划与 Chapter 4–7 实施分离；Story 5.8 经 `OP-b-route-default-switch-58` 切换后新增需求默认走 B，冻结存量 A 仍保持有界活跃（`a_write_compatibility_retired=false`）。
+- Stage-5 义务与验证依据绑定：`py -3 -B scripts/python/dev_cli.py b-route-stage5-obligations`（`docs/workflows/b-route-stage5-obligations.md`）绑定有效 MVG manifest/审阅 delta 或有实质理由的合法非 Flow `other_verification_refs`，守专用集成 owner 无自锁、共享 Task 去重、防削弱以及与模型 resume 严格分离的 journal 恢复（`public-sync-journal` / `apply-journal.json`）。
+- Chapter 5 同源核对与 readiness：`py -3 -B scripts/python/dev_cli.py b-route-chapter5-readiness`（`docs/workflows/b-route-chapter5-readiness.md`）冻结共同 `InputSet` 产出 Task readiness，不把 Task readiness 混同为 Flow 完成或累计 `full-MVG` 里程碑完成。`workspace_preview`/`attempt`/`stabilized` 视图绝不推进 `knowledge/indexes/current.json`、`last-known-good.json` 或 `refs/heads/main`，且不授予 `runtime_verified=true` 或 A 退役。

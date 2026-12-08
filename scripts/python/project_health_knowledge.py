@@ -360,7 +360,18 @@ def status(root: Path, state: dict) -> dict:
                                  'stale': True, 'reason': 'Runtime evidence belongs to another scan revision'}
     else:
         result['runtime'] = {'total': 0, 'runtime_verified': 0, 'runtime_failed': 0}
+    result['b_route_identity'] = b_route_identity(root)
     return result
+
+
+def b_route_identity(root: Path, task_id: str | None = None) -> dict:
+    """Additive read-only B-route identity; never refreshes or publishes Knowledge."""
+    try:
+        from _b_route_knowledge_projection import identity_summary
+        return identity_summary(root, task_id=task_id)
+    except Exception as exc:
+        return {'b_route_projection_available': False, 'read_only': True,
+                'implicit_global_refresh_performed': False, 'reason': str(exc)[:300]}
 
 
 ACTION_GROUP_LIMIT = 8
@@ -622,6 +633,15 @@ def query(root: Path, state: dict, request: dict) -> dict:
     return result
 
 
+def attach_published_semantics(root: Path, task_id: str, navigation: dict, state: dict) -> None:
+    from chapter6_semantic_publication import load_for_navigation
+    semantic, publication = load_for_navigation(root, task_id, state)
+    if publication is not None:
+        navigation['semantic_publication'] = publication
+    if semantic is not None:
+        attach_semantic_navigation(navigation, semantic, state.get('sources', {}))
+
+
 def attach_semantic_navigation(navigation: dict, semantic: dict, sources: dict | None = None) -> None:
     sources = sources or {}
     by_key = {(item.get('kind'), item.get('path')): item for item in semantic.get('entries', [])
@@ -693,10 +713,8 @@ def main(argv=None) -> int:
                 capture_path = root / 'docs/knowledge/generated' / f'chapter6-task-{args.task_id}-elements.json'
                 if capture_path.exists():
                     result['chapter6_capture'] = read_json(capture_path)
-                semantic_path = root / 'docs/knowledge/generated' / f'task-{args.task_id}-semantic.json'
-                if semantic_path.exists():
-                    semantic = read_json(semantic_path)
-                    attach_semantic_navigation(result.get('navigation', {}), semantic, state.get('sources', {}))
+                attach_published_semantics(root, args.task_id, result['navigation'], state)
+                result['b_route_identity'] = b_route_identity(root, args.task_id)
             elif args.action == 'source':
                 if args.path not in state['sources']:
                     raise ValueError('Source is not in the scanned allowlist')

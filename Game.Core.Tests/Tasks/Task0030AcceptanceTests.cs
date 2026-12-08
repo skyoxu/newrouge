@@ -269,9 +269,17 @@ public sealed class Task0030AcceptanceTests
     {
         return Directory
             .EnumerateFiles(root, pattern, SearchOption.AllDirectories)
-            .Where(path => !path.Contains("\\bin\\", StringComparison.OrdinalIgnoreCase))
-            .Where(path => !path.Contains("\\obj\\", StringComparison.OrdinalIgnoreCase))
-            .Where(path => !path.Contains("\\.godot\\", StringComparison.OrdinalIgnoreCase));
+            .Where(path =>
+            {
+                var rel = NormalizePath(path, root);
+                return !rel.StartsWith("logs/", StringComparison.OrdinalIgnoreCase)
+                    && !rel.StartsWith("bin/", StringComparison.OrdinalIgnoreCase)
+                    && !rel.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
+                    && !rel.StartsWith("obj/", StringComparison.OrdinalIgnoreCase)
+                    && !rel.Contains("/obj/", StringComparison.OrdinalIgnoreCase)
+                    && !rel.StartsWith(".godot/", StringComparison.OrdinalIgnoreCase)
+                    && !rel.Contains("/.godot/", StringComparison.OrdinalIgnoreCase);
+            });
     }
 
     private static string NormalizePath(string absolutePath, string root)

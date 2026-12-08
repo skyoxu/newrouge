@@ -1,0 +1,495 @@
+{
+  "schema_version": "newrouge.b-route-commit.v1",
+  "operation_id": "OP-reward-53-3c-20261128",
+  "revision": 1,
+  "operation_digest": "sha256:737308c38273e915cef541d68f55bc5171989fddf6c256e3045e14f566b2bb61",
+  "scopes": [
+    "combat-reward-return",
+    "command:40596d65c7841069ff0c1f81ae594dee13a681b654315ed7451dfecad27af866",
+    "command:5422db8daad373a8243a58aa61f4a9bff9b7673a2e2a74b0804c173fa33e246a",
+    "command:5c30e49da6e4592103b8e132de65be236fad7046eca651b09acf187bcd304dad",
+    "command:84cd005c4e8ff4c94debafc0f1cfa0a3223a45508fe1c1c45d87241ef1fdbc05",
+    "command:91b7365d4c6c97c4d4468247967b8e6900e43ae884dd8c67ec5924797d36946d",
+    "file:25e2729c68b54bec6db9786b047cff3c99055537b52ec1c7db5337e263e56f83",
+    "file:2da3a8218971f1b6fb271348b31aefb7d3a6e4567dacdcc0c43521555f14548c",
+    "file:60deb1e2c3cceff683f853519c3942a0a33b9ca21d93506c33de0dc67eb52d4c",
+    "file:7f8854b70ffc0c9937a454dce7269ec0b181f58043026c06c5df157bf6ded0ed",
+    "file:81ee9cec6053a878f9222948abcc73c0c5a1e330bf6c81ac38bec2f28c4ef4ad",
+    "file:9ac7f5703f06c6b202fdf4d6ec316e1d00629d948428e0e35b57ec7e2be7cad9",
+    "file:d1cb38b7e84627a61b7beaf56eb1ba383ca7416e43fba8ac24df4dc3ead19230",
+    "flow:a5a054407b1f5e8d9d5c48e3a0538ecada77ee06c0987e8869d1d959a5edf269",
+    "plan:2b80500ba29e51b81bc48049d485af71d4cb65bc298e10304d60a08a0e5fc1b0",
+    "requirement:0ec87e2a1c7e00eb9d87fd122efaa407a2a5dc3cea1361a6d9103b8ecbac76ed",
+    "requirement:15216a352a922fa1b291427bbd35795724e1db91e48b04ab32ae76a78bb3a771",
+    "requirement:16a4a06a50e7655fb2f434a63b0f413fef6d1c2c99014b9a8da34e0c2fd0b941",
+    "requirement:2f5456ae78ccaa1eedcb7b25b87b6440a69303e1ac67a2e06e4ac133afd6ee18",
+    "requirement:3f85d6fc5d6a953620934e397e247f6872ed038dce166035178e8e1f37f2856c",
+    "requirement:5fb5ea791efac08a9e14613a2afef9106c097d18139234d5de1eee6e937c4f14",
+    "requirement:6410e531c5dd1c75d2411576d8b0640caddfba8359f1a76c7f0bb3a21805f1c1",
+    "requirement:97574b895404442ff2a9e33056f1baa0910ffb56fb6759fd304339293682b165",
+    "requirement:9c58a6533e820fb1c7dd0b737da7fc08363922625150dd8b93677b4c009a44dd",
+    "requirement:a9fca7aa9405abf3dbf41ed7bfbdc66611eadd5c259d54486b1408e7f7f422f0",
+    "requirement:c2da0ab80215efebbfd18aa1b5f1e718989955b1bafc98ac29da295225003f86",
+    "requirement:c3d2235af214538a78d6a737120a34022b86916525b43007de4dc4c8b4f77cff",
+    "requirement:cf8b551071bb74c6cf50e9b5e40a185ebf9386232c7204e94cdd7e5149740e86",
+    "requirement:cfdb3fc8d07732f57d1f62973904dba76d8657fd0786eb510d7949703ecafee3",
+    "requirement:d580a09d8d378cb9ef1fe476c16645b20c8e4604c4e9e52c2bd681e9798ca523",
+    "requirement:e80868756b96cb4a1692857564f61ec61968bab37986d8e7e3cf9124fa1ba317",
+    "requirement:f75bed7f7ac48ff5d3316e1441569a3ff91121dd36fe1e5063bed5cc2f650ba0",
+    "requirement:feeaca9d58cc3eeef6edf965615c484d9bb83aebe3b13ad3994596e92c4d35cc",
+    "state:b3ef0442049962e0a4b442cc9f656edf327b53eda00ad6e69a909720359d15ba",
+    "state:c44017da6e2597825fff7b31098547194b191f085840019910c6add0b13fcfe8",
+    "state:d06649a8ca342355b948d3d0f92a747bb51f4810b80c3b6a9aa8f48a6e87cf86",
+    "task:134",
+    "task:135"
+  ],
+  "authority": [
+    {
+      "path": "_bmad-output/gdd.md",
+      "before_digest": "sha256:6fff5e95f2ad666d3bd272d6c65e5ce13916cbe2d6bb157abb6e8106710ef7c9",
+      "after_digest": "sha256:6fff5e95f2ad666d3bd272d6c65e5ce13916cbe2d6bb157abb6e8106710ef7c9"
+    },
+    {
+      "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+      "before_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece",
+      "after_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+    },
+    {
+      "path": "docs/gdd/GDD-NEWROUGE-V1.md",
+      "before_digest": "sha256:0ac1151afbcbb2723b30fb0362f22fa98ccca3cd8bbe285ac4538f9430e7e247",
+      "after_digest": "sha256:0ac1151afbcbb2723b30fb0362f22fa98ccca3cd8bbe285ac4538f9430e7e247"
+    },
+    {
+      "path": "docs/gdd/ui-gdd-flow.md",
+      "before_digest": "sha256:48211f3c84a513db09905c6a336d00f0165057444d0b94c30d364c99fc70c6fe",
+      "after_digest": "sha256:48211f3c84a513db09905c6a336d00f0165057444d0b94c30d364c99fc70c6fe"
+    },
+    {
+      "path": "docs/planning/b-route/catalog.v1.json",
+      "before_digest": "sha256:0c8774f06b4896ee80271300af8425759317254aee9e168282d048c273ed7def",
+      "after_digest": null
+    },
+    {
+      "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+      "before_digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+      "after_digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462"
+    },
+    {
+      "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+      "before_digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+      "after_digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7"
+    },
+    {
+      "path": "docs/planning/b-route/policy.v1.json",
+      "before_digest": "sha256:c4281f6e04f1f9ea1853762119fe8fd9ca93a633047d88d951a680e9ffbb149e",
+      "after_digest": "sha256:c4281f6e04f1f9ea1853762119fe8fd9ca93a633047d88d951a680e9ffbb149e"
+    },
+    {
+      "path": "docs/testing/mvg/m1-full.json",
+      "before_digest": "sha256:c4c76893daed9cc1d3283d3e70ff0a82b87b1440f73049339142e75f69f524ef",
+      "after_digest": "sha256:c4c76893daed9cc1d3283d3e70ff0a82b87b1440f73049339142e75f69f524ef"
+    },
+    {
+      "path": "docs/workflows/b-route-reward-source-set.json",
+      "before_digest": "sha256:e88bb5f664cb6bb84f2a9748f4c20993b2057130b87121daff3cbe39a28490a5",
+      "after_digest": "sha256:e88bb5f664cb6bb84f2a9748f4c20993b2057130b87121daff3cbe39a28490a5"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-protection/reward-52-prot/inventory.json",
+      "before_digest": "sha256:d39c829d40821e8a90e33273f93faf37b2c48e0553591ecda2e1db83858d98b8",
+      "after_digest": "sha256:d39c829d40821e8a90e33273f93faf37b2c48e0553591ecda2e1db83858d98b8"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-protection/reward-52-prot/snapshot.json",
+      "before_digest": "sha256:ded83f2cfeb0ca721d2c454b1b959008a83060a79865efdb893f14abe2142ffa",
+      "after_digest": "sha256:ded83f2cfeb0ca721d2c454b1b959008a83060a79865efdb893f14abe2142ffa"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/account-03/account/candidate.snapshot.json",
+      "before_digest": "sha256:224b310cc4075192819d50130be46c1d74ad3c58fb498b0141dfc4e6dbd1897b",
+      "after_digest": "sha256:224b310cc4075192819d50130be46c1d74ad3c58fb498b0141dfc4e6dbd1897b"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/account-03/account/event.json",
+      "before_digest": "sha256:b030bc1b92b4935d878ff7fc7f984fc32919bf98549a9d133accfad90f314076",
+      "after_digest": "sha256:b030bc1b92b4935d878ff7fc7f984fc32919bf98549a9d133accfad90f314076"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/account-03/account/report.json",
+      "before_digest": "sha256:5a8e227798709a71cbdaf6bf451a7674ea949ac485ffc9720b4d651406c0e327",
+      "after_digest": "sha256:5a8e227798709a71cbdaf6bf451a7674ea949ac485ffc9720b4d651406c0e327"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/account-03/account/request.json",
+      "before_digest": "sha256:e3bbdcb05b296fb679da094c1c099e472ffc703c36a1bf1c0db3a78dea72ab56",
+      "after_digest": "sha256:e3bbdcb05b296fb679da094c1c099e472ffc703c36a1bf1c0db3a78dea72ab56"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/account-03/account/requirement-proposals.json",
+      "before_digest": "sha256:cd060bce671f9f6fac51562da9a04439af3a093882097fba872f1dcc5e37a79a",
+      "after_digest": "sha256:cd060bce671f9f6fac51562da9a04439af3a093882097fba872f1dcc5e37a79a"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/account-03/account/source-accounting.json",
+      "before_digest": "sha256:380a06017a2ba5e3f5b4341375ff903ffcc4cc6f07cf8bfaacaf7b3cb2f754c4",
+      "after_digest": "sha256:380a06017a2ba5e3f5b4341375ff903ffcc4cc6f07cf8bfaacaf7b3cb2f754c4"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/batch-index.json",
+      "before_digest": "sha256:f50027fe572815be819de110b6efb84ff9f75296ab31b06f9933b933b2f8596d",
+      "after_digest": "sha256:f50027fe572815be819de110b6efb84ff9f75296ab31b06f9933b933b2f8596d"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/batches/batch-0001.json",
+      "before_digest": "sha256:390f2a19609f15804bfc0f209aa6b152d4db51e67dd109dd6776900619175176",
+      "after_digest": "sha256:390f2a19609f15804bfc0f209aa6b152d4db51e67dd109dd6776900619175176"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/candidate.json",
+      "before_digest": "sha256:6947a33c162736d04bc03c2cfd741ccdbb37136e38ac5234ae419ac3a71c6a89",
+      "after_digest": "sha256:6947a33c162736d04bc03c2cfd741ccdbb37136e38ac5234ae419ac3a71c6a89"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/event.json",
+      "before_digest": "sha256:544353651b20e9de6074bd6b0cfb40d25c057cd5cb50c5feb340d8d3742fd6b8",
+      "after_digest": "sha256:544353651b20e9de6074bd6b0cfb40d25c057cd5cb50c5feb340d8d3742fd6b8"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/prepared.json",
+      "before_digest": "sha256:c3f321005156a307d43929c30dd16c7e8b589ae14222f07f97fb7489f30e1568",
+      "after_digest": "sha256:c3f321005156a307d43929c30dd16c7e8b589ae14222f07f97fb7489f30e1568"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/report.json",
+      "before_digest": "sha256:4fb5bc3692026b7a8f80ca76797abab6e19727acb2863cd9aee8a6fa1c7e2f90",
+      "after_digest": "sha256:4fb5bc3692026b7a8f80ca76797abab6e19727acb2863cd9aee8a6fa1c7e2f90"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/request.json",
+      "before_digest": "sha256:97152c1ce4d1b603593efd3df276a0134a22f9249ea7b7698a89fb9eb24ebc49",
+      "after_digest": "sha256:97152c1ce4d1b603593efd3df276a0134a22f9249ea7b7698a89fb9eb24ebc49"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-blocks.json",
+      "before_digest": "sha256:2daf768fe0e5bfcd0b5103ad5d0ec6194320a6ff22a8df61fe69b5e289f385ca",
+      "after_digest": "sha256:2daf768fe0e5bfcd0b5103ad5d0ec6194320a6ff22a8df61fe69b5e289f385ca"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-manifest.json",
+      "before_digest": "sha256:b88a9623cffe777721411d54f93cad84370bb5711c95769a820c425ead7f24ee",
+      "after_digest": "sha256:b88a9623cffe777721411d54f93cad84370bb5711c95769a820c425ead7f24ee"
+    },
+    {
+      "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/transport.json",
+      "before_digest": "sha256:0694603b7fd4b3745dd5f10cd0a6389ce5461f99d0ff52b0a6416bf24702fa57",
+      "after_digest": "sha256:0694603b7fd4b3745dd5f10cd0a6389ce5461f99d0ff52b0a6416bf24702fa57"
+    },
+    {
+      "path": "logs/ci/2026-11-26/story-5-2-online/reviewed-candidate-r7.json",
+      "before_digest": "sha256:0e7b9738c4c1046d05b3c6bd077e7783e302c9d5200526357ad997cf060134cf",
+      "after_digest": "sha256:0e7b9738c4c1046d05b3c6bd077e7783e302c9d5200526357ad997cf060134cf"
+    },
+    {
+      "path": "logs/ci/2026-11-28/story-5-3/change-intents.json",
+      "before_digest": "sha256:32819d6f6820d198fe73f50e4b8ec0b92dd7947288b33388bb95d1aac712bad1",
+      "after_digest": "sha256:32819d6f6820d198fe73f50e4b8ec0b92dd7947288b33388bb95d1aac712bad1"
+    },
+    {
+      "path": "logs/ci/2026-11-29/b-route-source-audit/reward-53-audit-r3/audit-01/budget-binding.json",
+      "before_digest": "sha256:cd7c640c91b767dcf41e09ec6d011cda2bf73aad783dd2e07577d8327bd4389c",
+      "after_digest": "sha256:cd7c640c91b767dcf41e09ec6d011cda2bf73aad783dd2e07577d8327bd4389c"
+    },
+    {
+      "path": "logs/ci/2026-11-29/b-route-source-audit/reward-53-audit-r3/audit-01/comparison.json",
+      "before_digest": "sha256:7792cb577d995d4b17097f56c75ed05356dafb0c8454fae91c5a5a149087862c",
+      "after_digest": "sha256:7792cb577d995d4b17097f56c75ed05356dafb0c8454fae91c5a5a149087862c"
+    },
+    {
+      "path": "logs/ci/2026-11-29/b-route-source-audit/reward-53-audit-r3/audit-01/event.json",
+      "before_digest": "sha256:e09e25bfc839670fddb2894e97549fdfeb28b612008a565028b1393dad7a473d",
+      "after_digest": "sha256:e09e25bfc839670fddb2894e97549fdfeb28b612008a565028b1393dad7a473d"
+    },
+    {
+      "path": "logs/ci/2026-11-29/b-route-source-audit/reward-53-audit-r3/audit-01/identity.json",
+      "before_digest": "sha256:874c7b20134115538ea14e1437394654e15c36007d4e401880b93ac8b3b147d4",
+      "after_digest": "sha256:874c7b20134115538ea14e1437394654e15c36007d4e401880b93ac8b3b147d4"
+    },
+    {
+      "path": "logs/ci/2026-11-29/b-route-source-audit/reward-53-audit-r3/audit-01/input.json",
+      "before_digest": "sha256:aaa2772a06101d16099a9beb951a1588be7e7fe02ed62ca6b526abe876b6d3cd",
+      "after_digest": "sha256:aaa2772a06101d16099a9beb951a1588be7e7fe02ed62ca6b526abe876b6d3cd"
+    },
+    {
+      "path": "logs/ci/2026-11-29/b-route-source-audit/reward-53-audit-r3/audit-01/proof.json",
+      "before_digest": "sha256:c6b03f7ca19ab2017469b3638bd1dd1a03804801987a9a49f144e099ffb5858c",
+      "after_digest": "sha256:c6b03f7ca19ab2017469b3638bd1dd1a03804801987a9a49f144e099ffb5858c"
+    },
+    {
+      "path": "logs/ci/2026-11-29/b-route-source-audit/reward-53-audit-r3/audit-01/report.json",
+      "before_digest": "sha256:d12d3aea1807a363755da40d4c6c565a4b4c2a4d00ce98cf821dfe096b93fb45",
+      "after_digest": "sha256:d12d3aea1807a363755da40d4c6c565a4b4c2a4d00ce98cf821dfe096b93fb45"
+    },
+    {
+      "path": "logs/ci/2026-11-29/b-route-source-audit/reward-53-audit-r3/audit-01/request.json",
+      "before_digest": "sha256:10288edd125114bcfc2434cf238e9e1b049a722913d2b0fb1a2505d4bb387b6c",
+      "after_digest": "sha256:10288edd125114bcfc2434cf238e9e1b049a722913d2b0fb1a2505d4bb387b6c"
+    },
+    {
+      "path": "logs/ci/2026-11-29/b-route-source-audit/reward-53-audit-r3/audit-01/runner.json",
+      "before_digest": "sha256:de8d23562a289ad12c2c6060f7dd1b7d8af36f352927785ce7b581719e50cd80",
+      "after_digest": "sha256:de8d23562a289ad12c2c6060f7dd1b7d8af36f352927785ce7b581719e50cd80"
+    },
+    {
+      "path": "logs/ci/2026-11-29/b-route-source-audit/reward-53-audit-r3/budget.json",
+      "before_digest": "sha256:cd7c640c91b767dcf41e09ec6d011cda2bf73aad783dd2e07577d8327bd4389c",
+      "after_digest": "sha256:cd7c640c91b767dcf41e09ec6d011cda2bf73aad783dd2e07577d8327bd4389c"
+    },
+    {
+      "path": "logs/ci/2026-11-29/b-route-task-preview/reward-53-preview-02/report.json",
+      "before_digest": "sha256:f17c146c80e36af3ea4c5ac9e02597eff1e51ea6209222fc0821b6ae2eda6d7a",
+      "after_digest": "sha256:f17c146c80e36af3ea4c5ac9e02597eff1e51ea6209222fc0821b6ae2eda6d7a"
+    },
+    {
+      "path": "logs/ci/mvg-planning/reward-52-mvg-r9/accepted-chain/admission-review.json",
+      "before_digest": "sha256:dac74134325689d3012786906a8bff3739a25b226fbaaa3175fec273e609fb7f",
+      "after_digest": "sha256:dac74134325689d3012786906a8bff3739a25b226fbaaa3175fec273e609fb7f"
+    },
+    {
+      "path": "logs/ci/mvg-planning/reward-52-mvg-r9/handoff.json",
+      "before_digest": "sha256:fdc03c77004fdd39bcd6bf5457cf527dcbb8746569386b21c6f39f35d06ffa6d",
+      "after_digest": "sha256:fdc03c77004fdd39bcd6bf5457cf527dcbb8746569386b21c6f39f35d06ffa6d"
+    }
+  ],
+  "targets": [
+    {
+      "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+      "before_digest": null,
+      "after_digest": "sha256:da62f01d17d52607f1441c8da03201e64145df2ffce8005539f2bc4ef32fb11f",
+      "verification_mode": "immutable_bytes",
+      "codec_version": null,
+      "projection_digest": "sha256:da62f01d17d52607f1441c8da03201e64145df2ffce8005539f2bc4ef32fb11f"
+    },
+    {
+      "path": "docs/planning/b-route/task-origins.v1.json",
+      "before_digest": "sha256:bcf85a73a3725d66d63821ba0b2c36b7983db7c9c840991bf23b726c7d2eb1a2",
+      "after_digest": "sha256:e0bb2a1025777dd6bf17abfac458bffbce8c371136cacd1a8daaf09b41bd190d",
+      "verification_mode": "immutable_bytes",
+      "codec_version": null,
+      "projection_digest": "sha256:e0bb2a1025777dd6bf17abfac458bffbce8c371136cacd1a8daaf09b41bd190d"
+    },
+    {
+      "path": ".taskmaster/tasks/tasks.json",
+      "before_digest": "sha256:9f4580a6e923091771d3a3844ec5999fe438eb2347ea420133273f5971db0f01",
+      "after_digest": "sha256:ff7dbf2fa48038c43124b79481cdcaea07992352ea7317b2aaa2075d5837d694",
+      "verification_mode": "task_definition_projection",
+      "codec_version": "newrouge.b-route-task-definition.v1",
+      "projection_digest": "sha256:41b97862174ac21698eceee287d7b1227db7d5a1fe781033d0a807c975783941"
+    },
+    {
+      "path": ".taskmaster/tasks/tasks_back.json",
+      "before_digest": "sha256:fadfb7d6650baf5b598ffb1bb568a7d70ff5b14989ee67505473a8c6235f82b8",
+      "after_digest": "sha256:fadfb7d6650baf5b598ffb1bb568a7d70ff5b14989ee67505473a8c6235f82b8",
+      "verification_mode": "task_definition_projection",
+      "codec_version": "newrouge.b-route-task-definition.v1",
+      "projection_digest": "sha256:62c5f89031e8ba2969a94028863a2bc1d08a38742411679ea255a3258843afbb"
+    },
+    {
+      "path": ".taskmaster/tasks/tasks_gameplay.json",
+      "before_digest": "sha256:17b08134c51ebcfdb09303bdf7b320cd629d924ca8e796948993e55bb09f505f",
+      "after_digest": "sha256:0ba9ca551e1de4fe6a0fcdd41beb2b9fa8b1482aca3bc48719dc9747f3308d1d",
+      "verification_mode": "task_definition_projection",
+      "codec_version": "newrouge.b-route-task-definition.v1",
+      "projection_digest": "sha256:5c088b6dd0cf4b951dda7aaac904ec4492ec012efc14839b746db62177bd370a"
+    }
+  ],
+  "plan_refs": [
+    {
+      "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+      "schema_version": "newrouge.b-route-plan.v1",
+      "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+      "revision": 1,
+      "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+      "verification_mode": "raw",
+      "codec_version": null
+    }
+  ],
+  "binding_refs": [
+    {
+      "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+      "schema_version": "newrouge.b-route-binding.v1",
+      "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+      "revision": 1,
+      "digest": "sha256:da62f01d17d52607f1441c8da03201e64145df2ffce8005539f2bc4ef32fb11f",
+      "verification_mode": "raw",
+      "codec_version": null
+    }
+  ],
+  "resolved_definitions": [
+    {
+      "kind": "command",
+      "definition_id": "reward-confirm-command",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "command",
+      "definition_id": "reward-continue-load-validation-command",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "command",
+      "definition_id": "reward-enter-and-lock-offers",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "command",
+      "definition_id": "reward-route-return-command",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "command",
+      "definition_id": "reward-skip-command",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "flow",
+      "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "state",
+      "definition_id": "reward-offer-lock-state",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "state",
+      "definition_id": "reward-persistence-and-route-state",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    },
+    {
+      "kind": "state",
+      "definition_id": "reward-presentation-snapshot-state",
+      "plan_ref": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "schema_version": "newrouge.b-route-plan.v1",
+        "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+        "revision": 1,
+        "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+        "verification_mode": "raw",
+        "codec_version": null
+      }
+    }
+  ],
+  "result": {
+    "target_paths": [
+      "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+      "docs/planning/b-route/task-origins.v1.json",
+      ".taskmaster/tasks/tasks.json",
+      ".taskmaster/tasks/tasks_back.json",
+      ".taskmaster/tasks/tasks_gameplay.json"
+    ],
+    "scope_ids": [
+      "combat-reward-return",
+      "command:40596d65c7841069ff0c1f81ae594dee13a681b654315ed7451dfecad27af866",
+      "command:5422db8daad373a8243a58aa61f4a9bff9b7673a2e2a74b0804c173fa33e246a",
+      "command:5c30e49da6e4592103b8e132de65be236fad7046eca651b09acf187bcd304dad",
+      "command:84cd005c4e8ff4c94debafc0f1cfa0a3223a45508fe1c1c45d87241ef1fdbc05",
+      "command:91b7365d4c6c97c4d4468247967b8e6900e43ae884dd8c67ec5924797d36946d",
+      "file:25e2729c68b54bec6db9786b047cff3c99055537b52ec1c7db5337e263e56f83",
+      "file:2da3a8218971f1b6fb271348b31aefb7d3a6e4567dacdcc0c43521555f14548c",
+      "file:60deb1e2c3cceff683f853519c3942a0a33b9ca21d93506c33de0dc67eb52d4c",
+      "file:7f8854b70ffc0c9937a454dce7269ec0b181f58043026c06c5df157bf6ded0ed",
+      "file:81ee9cec6053a878f9222948abcc73c0c5a1e330bf6c81ac38bec2f28c4ef4ad",
+      "file:9ac7f5703f06c6b202fdf4d6ec316e1d00629d948428e0e35b57ec7e2be7cad9",
+      "file:d1cb38b7e84627a61b7beaf56eb1ba383ca7416e43fba8ac24df4dc3ead19230",
+      "flow:a5a054407b1f5e8d9d5c48e3a0538ecada77ee06c0987e8869d1d959a5edf269",
+      "plan:2b80500ba29e51b81bc48049d485af71d4cb65bc298e10304d60a08a0e5fc1b0",
+      "requirement:0ec87e2a1c7e00eb9d87fd122efaa407a2a5dc3cea1361a6d9103b8ecbac76ed",
+      "requirement:15216a352a922fa1b291427bbd35795724e1db91e48b04ab32ae76a78bb3a771",
+      "requirement:16a4a06a50e7655fb2f434a63b0f413fef6d1c2c99014b9a8da34e0c2fd0b941",
+      "requirement:2f5456ae78ccaa1eedcb7b25b87b6440a69303e1ac67a2e06e4ac133afd6ee18",
+      "requirement:3f85d6fc5d6a953620934e397e247f6872ed038dce166035178e8e1f37f2856c",
+      "requirement:5fb5ea791efac08a9e14613a2afef9106c097d18139234d5de1eee6e937c4f14",
+      "requirement:6410e531c5dd1c75d2411576d8b0640caddfba8359f1a76c7f0bb3a21805f1c1",
+      "requirement:97574b895404442ff2a9e33056f1baa0910ffb56fb6759fd304339293682b165",
+      "requirement:9c58a6533e820fb1c7dd0b737da7fc08363922625150dd8b93677b4c009a44dd",
+      "requirement:a9fca7aa9405abf3dbf41ed7bfbdc66611eadd5c259d54486b1408e7f7f422f0",
+      "requirement:c2da0ab80215efebbfd18aa1b5f1e718989955b1bafc98ac29da295225003f86",
+      "requirement:c3d2235af214538a78d6a737120a34022b86916525b43007de4dc4c8b4f77cff",
+      "requirement:cf8b551071bb74c6cf50e9b5e40a185ebf9386232c7204e94cdd7e5149740e86",
+      "requirement:cfdb3fc8d07732f57d1f62973904dba76d8657fd0786eb510d7949703ecafee3",
+      "requirement:d580a09d8d378cb9ef1fe476c16645b20c8e4604c4e9e52c2bd681e9798ca523",
+      "requirement:e80868756b96cb4a1692857564f61ec61968bab37986d8e7e3cf9124fa1ba317",
+      "requirement:f75bed7f7ac48ff5d3316e1441569a3ff91121dd36fe1e5063bed5cc2f650ba0",
+      "requirement:feeaca9d58cc3eeef6edf965615c484d9bb83aebe3b13ad3994596e92c4d35cc",
+      "state:b3ef0442049962e0a4b442cc9f656edf327b53eda00ad6e69a909720359d15ba",
+      "state:c44017da6e2597825fff7b31098547194b191f085840019910c6add0b13fcfe8",
+      "state:d06649a8ca342355b948d3d0f92a747bb51f4810b80c3b6a9aa8f48a6e87cf86",
+      "task:134",
+      "task:135"
+    ]
+  }
+}

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -262,7 +263,9 @@ class DevCliCiEntrypointsTests(unittest.TestCase):
         self.assertEqual(1, run_mock.call_count)
 
     def test_run_acceptance_preflight_should_run_refs_then_anchors(self) -> None:
-        with mock.patch.object(dev_cli, "run", side_effect=[0, 0]) as run_mock:
+        with tempfile.TemporaryDirectory() as tmp_dir, \
+            mock.patch.object(dev_cli, "REPO_ROOT", Path(tmp_dir)), \
+            mock.patch.object(dev_cli, "run", side_effect=[0, 0]) as run_mock:
             rc = dev_cli.main(
                 [
                     "run-acceptance-preflight",
@@ -298,7 +301,9 @@ class DevCliCiEntrypointsTests(unittest.TestCase):
         self.assertIn("logs/ci/demo/acceptance-preflight/acceptance-anchors.json", anchors_cmd)
 
     def test_run_acceptance_preflight_should_stop_when_refs_fail(self) -> None:
-        with mock.patch.object(dev_cli, "run", side_effect=[5]) as run_mock:
+        with tempfile.TemporaryDirectory() as tmp_dir, \
+            mock.patch.object(dev_cli, "REPO_ROOT", Path(tmp_dir)), \
+            mock.patch.object(dev_cli, "run", side_effect=[5]) as run_mock:
             rc = dev_cli.main(["run-acceptance-preflight", "--task-id", "11"])
 
         self.assertEqual(5, rc)

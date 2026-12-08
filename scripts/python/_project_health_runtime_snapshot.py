@@ -9,6 +9,7 @@ import time
 import zipfile
 from pathlib import Path, PurePosixPath
 
+from _mvg_snapshot_digest import snapshot_digest
 from project_health_knowledge import safe_file, write_json
 
 
@@ -77,7 +78,7 @@ def prepare_snapshot(root: Path, destination: Path, revision: str, mode: str, de
             hashes[name] = hashlib.sha256(data).hexdigest()
     else:
         raise ValueError('Unknown runtime mode')
-    digest = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+    digest = snapshot_digest(hashes)
     manifest = {'mode': mode, 'source_revision': revision if mode == 'main' else 'workspace:' + digest,
                 'files': hashes, 'snapshot_digest': digest}
     write_json(destination.parent / 'input-manifest.json', manifest)

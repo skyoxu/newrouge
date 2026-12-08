@@ -10,6 +10,43 @@ from _knowledge_catalog_builder import DirectorySnapshot, GitSnapshot
 from _project_health_tasks import task_details
 from _semantic_topology import TOPOLOGY_ARTIFACTS, load_topology_from_snapshot
 
+TRACKED_TOPOLOGY_EVIDENCE = frozenset({"source_blocks", "requirements"})
+
+
+def _classify_presence(
+    present: dict[str, bool],
+    *,
+    require_available: bool,
+    revision: str | None = None,
+    authority_ref: str | None = None,
+) -> tuple[int, dict[str, object]] | None:
+    present_names = {name for name, exists in present.items() if exists}
+    identity: dict[str, object] = {"kind": "checkout", "revision": revision}
+    if authority_ref is not None:
+        identity["authority_ref"] = authority_ref
+    if not present_names:
+        status = "blocked" if require_available else "legacy_unmapped"
+        return (1 if require_available else 0), {
+            "status": status,
+            "reason": "topology artifacts are not present in this checkout",
+            "identity": identity,
+        }
+    if present_names == TRACKED_TOPOLOGY_EVIDENCE:
+        status = "blocked" if require_available else "legacy_unmapped"
+        return (1 if require_available else 0), {
+            "status": status,
+            "reason": "local derived topology projections are not present in this checkout",
+            "identity": identity,
+        }
+    if len(present_names) != len(TOPOLOGY_ARTIFACTS):
+        missing = [path for name, path in TOPOLOGY_ARTIFACTS.items() if not present[name]]
+        return 1, {
+            "status": "blocked",
+            "reason": "partial topology artifact set",
+            "missing": missing,
+        }
+    return None
+
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -28,26 +65,11 @@ def main(argv=None) -> int:
         name: (root / path).is_file()
         for name, path in TOPOLOGY_ARTIFACTS.items()
     }
-    present_count = sum(present.values())
-    if present_count == 0:
-        status = "blocked" if args.require_available else "legacy_unmapped"
-        print(json.dumps({
-            "status": status,
-            "reason": "topology artifacts are not present in this checkout",
-            "identity": {"kind": "checkout", "revision": None},
-        }, ensure_ascii=False))
-        return 1 if args.require_available else 0
-    if present_count != len(TOPOLOGY_ARTIFACTS):
-        missing = [
-            path for name, path in TOPOLOGY_ARTIFACTS.items()
-            if not present[name]
-        ]
-        print(json.dumps({
-            "status": "blocked",
-            "reason": "partial topology artifact set",
-            "missing": missing,
-        }, ensure_ascii=False))
-        return 1
+    early = _classify_presence(present, require_available=args.require_available)
+    if early is not None:
+        code, payload = early
+        print(json.dumps(payload, ensure_ascii=False))
+        return code
 
     if args.worktree:
         ledger = json.loads((root / TOPOLOGY_ARTIFACTS["source_blocks"]).read_text(encoding="utf-8"))
@@ -55,6 +77,20 @@ def main(argv=None) -> int:
         snapshot = DirectorySnapshot(root, ["docs/planning/semantic-topology", ".taskmaster/tasks", *sources])
     else:
         snapshot = GitSnapshot(root, args.authority_ref)
+        git_present = {
+            name: path in snapshot.paths
+            for name, path in TOPOLOGY_ARTIFACTS.items()
+        }
+        git_early = _classify_presence(
+            git_present,
+            require_available=args.require_available,
+            revision=snapshot.commit,
+            authority_ref=snapshot.authority_ref,
+        )
+        if git_early is not None:
+            code, payload = git_early
+            print(json.dumps(payload, ensure_ascii=False))
+            return code
     view = load_topology_from_snapshot(snapshot, task_details(snapshot), identity_kind="checkout")
     blocking = list(view.get("problems", []))
     status = "passed" if view.get("fresh") and not blocking else "blocked"

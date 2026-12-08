@@ -20,6 +20,7 @@
 - 日志、审计和证据统一放在 `logs/**`。
 - 非 trivial 任务必须显式分步并持续更新进度。
 - 不保留无用兼容层，过期路径应清理。
+- 代码与脚本体量红线（详参 `docs/agents/12-execution-rules.md`）：新增单个脚本/模块原则上不超过 `400` 行、单个新增函数原则上不超过 `80` 行；修改存量超标文件实行棘轮原则（只许净减或按职责外拆，禁止继续堆大）；确需豁免须先说明理由并征得同意。
 - Review `Needs Fix` 按当前 fix-through 与 P1 floor 处理：必修项先修；允许延期的 findings 进入 `docs/technical-debt.md`。只有真实政策/权威/不可逆决定才写 Decision Log，只有跨 session、顺序协调、迁移或分阶段恢复需要才写 Execution Plan。
 
 ## Context Reset 与按任务读取
@@ -29,6 +30,11 @@ Context Reset 后先读取本文件，再按当前任务范围选择首要入口
 | 任务范围 | 首要入口 | 按需补充 |
 | --- | --- | --- |
 | 项目身份/状态 | `README.md` | 当前任务三联或用户明确指定的状态文件 |
+| B 路线总览／默认切 B | [ADR-0040](docs/adr/ADR-0040-b-route-stages-authority-and-activation.md)；[docs/workflows/b-route-stage-routing-table.md](docs/workflows/b-route-stage-routing-table.md) | 默认切换见 [docs/workflows/b-route-default-switch.md](docs/workflows/b-route-default-switch.md)（`OP-b-route-default-switch-58`、`a_write_compatibility_retired=false`）：`b-route-default-switch`、`b-route-default-switch-verify`、`b-route-a-exit-gate`、`b-route-a-revocation`、`b-route-migration-closeout` |
+| B 路线 3A–3C 来源／编译 | [阶段总表](docs/workflows/b-route-stage-routing-table.md) | 3A 来源记账审计 `b-route-sources`、预检／3C 预览与三联编译 `b-route-task-compile`、统一来源解析 `b-route-task-origin` |
+| B 路线 Ch4–7 绑定／门禁 | [docs/workflows/b-route-entrypoint-parity.md](docs/workflows/b-route-entrypoint-parity.md) | Ch4 绑定与 `public-sync-journal`（`b-route-chapter4-binding`）、InputSet／Ch5、Ch6 门禁 `b-route-chapter6-gate`、Ch7 收口 `b-route-chapter7-slice`、全入口一致 `b-route-entrypoint-parity`（`/api/knowledge/b-route`） |
+| B 路线验证／投影／观测 | [阶段总表](docs/workflows/b-route-stage-routing-table.md) | 影响与范围 `b-route-verification-scope`、分层与累计 `full-MVG` 核对 `b-route-completion-verdict`、`workspace_preview` 投影 `b-route-knowledge-projection`、规划页 `b-route-planning-page`、观测 `b-route-observability`、对齐 `b-route-consumer-alignment`、故障矩阵 `b-route-e2e-matrix` |
+| B 路线奖励试点（5.1–5.7） | [阶段总表](docs/workflows/b-route-stage-routing-table.md) | `b-route-reward-scope`、`b-route-reward-adoption-verify`、`b-route-reward-binding-verify`、`b-route-reward-core-verify`、`b-route-reward-adapter-verify`、`b-route-reward-continue-verify`、`b-route-reward-dual-path-verify` |
 | Chapter 3 | `workflow.md` 第 3 章 | `.agents/skills/workflow-chapter3-task-triplet-baseline/SKILL.md`；本次 PRD/GDD/planning sources |
 | Chapter 4 | `workflow.md` 第 4 章 | `.agents/skills/workflow-chapter4-overlays-contracts-baseline/SKILL.md`；任务三联、相关 Overlay/Contract |
 | Chapter 5 | `workflow.md` 第 5 章 | `.agents/skills/workflow-chapter5-semantics-stabilization/SKILL.md`；当前 reconciliation/readiness |
@@ -43,6 +49,9 @@ Context Reset 后先读取本文件，再按当前任务范围选择首要入口
 | Testing/MVG | `docs/testing-framework.md` | `docs/workflows/mvg-integration-acceptance.md`、选定 manifest |
 | Harness/工作流维护 | `docs/workflows/run-protocol.md` | 当前涉及入口脚本、schema、`docs/workflows/local-hard-checks.md` |
 | 显式 plan/decision 工作 | 用户或当前任务绑定的具体文件 | 该文件引用的来源；不按目录时间戳猜测 |
+| Antigravity / Gemini 专属编排规范 | [geminiuse.md](geminiuse.md) | 仅适用于 Antigravity（含 `agy` CLI）与 Gemini 会话；Codex、Claude Code 及其他智能体完全忽略该文件 |
+
+B 路线目标为 3A 来源审计 → 3B 无 Task 正式采纳 → 3C 任务承接 → 4–5 绑定／readiness → 6 单 Task → 适用 7 → Flow／累计收尾。Story 5.8 已依据 4.9/4.10/5.7 证据与隔离演练通过 `OP-b-route-default-switch-58` 将新增需求默认入口切为 `B`（`policy.v1.json` `policy_revision: 2`、`default_route: "B"`、`a_write_allowed: true`），存量冻结 A 仍在 `allowed_a_operations` 有界边界内保留（`a_write_compatibility_retired=false`，不宣称整游戏已验收，A 最终撤权留待 Story 5.9/5.10 独立交付）。
 
 历史日志是证据而不是当前指令。被当前 Task、ADR、冻结来源、恢复对象或显式 plan/decision 引用时再展开；source 缺失且影响边界判断时 fail closed，不用摘要猜测替代。
 
@@ -141,3 +150,17 @@ Context Reset 后先读取本文件，再按当前任务范围选择首要入口
 - Chapter 4 只改受影响页面/任务；成熟 Overlay 的稀疏更新默认合并。
 - Chapter 6 仍为单任务实施；若任务属于里程碑增量，优先消费经 Chapter 5 绑定的 milestone handoff，不自行扩大范围。
 - MVG manifest 是累计回归基线；旧 flow/test 只有在有规格依据的显式 retire 中才能移除。
+
+## Explicit formal B planning context boundary
+
+The existing A workflows remain their own routes. For explicit B-route
+operation inspection or published plan/revision context, use
+`py -3 scripts/python/dev_cli.py b-route-adoption --stage inspect|read --operation-id <original-id> --context`.
+See [adoption owner](docs/workflows/b-route-adoption.md) and
+[native planning/status](docs/workflows/b-route-native-planning-status.md).
+Formal no-Task 3B depends on its original qualified source/native/review owners;
+this link does not require inventing a Task, authorize a model call, or activate
+B by default. Completed-unit reuse/epoch/reopen is unsupported through this context observation entrypoint.
+A published prefix and retained counts never establish global planning completion,
+Task readiness or runtime acceptance. Keep original IDs/resume_ref and blocked
+reasons; do not replace missing proof with a Knowledge summary or a fresh run.

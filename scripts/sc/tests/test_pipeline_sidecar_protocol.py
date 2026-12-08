@@ -26,18 +26,17 @@ from _summary_schema import SummarySchemaError, validate_pipeline_summary  # noq
 
 def _stable_env() -> dict[str, str]:
     env = dict(os.environ)
-    for key in (
-        "DELIVERY_PROFILE",
-        "SECURITY_PROFILE",
-        "SC_PIPELINE_RUN_ID",
-        "SC_TEST_RUN_ID",
-        "SC_ACCEPTANCE_RUN_ID",
-    ):
+    for key in ("DELIVERY_PROFILE", "SECURITY_PROFILE", "SC_PIPELINE_RUN_ID", "SC_TEST_RUN_ID", "SC_ACCEPTANCE_RUN_ID"):
         env.pop(key, None)
     return env
 
 
 class PipelineSidecarProtocolTests(unittest.TestCase):
+    def setUp(self) -> None:
+        import _b_route_chapter6_gate as _g, _b_route_chapter6_recovery as _r
+        for _m, _a in ((_g, "enforce_internal_script_gate"), (_r, "evaluate_chapter6_recovery")):
+            _p = mock.patch.object(_m, _a, return_value={"ok": True, "legacy_a_passthrough": True}); _p.start(); self.addCleanup(_p.stop)
+
     def test_build_run_event_should_derive_taxonomy_fields(self) -> None:
         payload = build_run_event(
             event="step_finished",

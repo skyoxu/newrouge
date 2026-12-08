@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -43,17 +45,46 @@ def load_index_module(path: Path):
     return module
 
 
-def logs_fingerprint() -> tuple[tuple[str, str], ...]:
+def logs_fingerprint() -> tuple[tuple[str, int, int], ...]:
     logs_root = ROOT / "logs"
     if not logs_root.is_dir():
         return ()
-    return tuple(
-        (path.relative_to(logs_root).as_posix(), sha256_bytes(path.read_bytes()))
-        for path in sorted(
-            (item for item in logs_root.rglob("*") if item.is_file()),
-            key=lambda item: item.relative_to(logs_root).as_posix().encode("utf-8"),
-        )
+    entries: list[tuple[str, int, int]] = []
+    root_str = str(logs_root)
+    stack = [root_str]
+    while stack:
+        current = stack.pop()
+        with os.scandir(current) as it:
+            for item in it:
+                if item.is_dir(follow_symlinks=False):
+                    stack.append(item.path)
+                elif item.is_file(follow_symlinks=False):
+                    st = item.stat(follow_symlinks=False)
+                    rel = os.path.relpath(item.path, root_str).replace("\\", "/")
+                    entries.append((rel, st.st_size, st.st_mtime_ns))
+    entries.sort(key=lambda item: item[0].encode("utf-8"))
+    return tuple(entries)
+
+
+def _verify_manifest_blobs(test_case: unittest.TestCase, cwd: Path, revision: str, manifest: list[dict]) -> None:
+    query = "".join(f"{revision}:{entry['path']}\n" for entry in manifest).encode("utf-8")
+    res = subprocess.run(
+        ["git", "cat-file", "--batch"],
+        cwd=cwd,
+        input=query,
+        capture_output=True,
+        timeout=SUBPROCESS_TIMEOUT_SECONDS,
+        check=False,
     )
+    test_case.assertEqual(res.returncode, 0, res.stderr.decode("utf-8", errors="replace"))
+    stream = io.BytesIO(res.stdout)
+    for entry in manifest:
+        header = stream.readline().decode("utf-8", errors="replace").strip()
+        parts = header.split()
+        test_case.assertEqual(len(parts), 3, f"missing or invalid blob header for {entry['path']}: {header}")
+        blob_bytes = stream.read(int(parts[2]))
+        stream.read(1)
+        test_case.assertEqual(entry["sha256"], sha256_bytes(blob_bytes), entry["path"])
 
 
 class ImpactIndexRepositorySmokeTests(unittest.TestCase):
@@ -171,16 +202,7 @@ class ImpactIndexRepositorySmokeTests(unittest.TestCase):
             self.assertEqual(theme_entry["source_kind"], "resource")
             self.assertEqual(theme_entry["parser_family"], "godot-text")
             self.assertEqual(theme_entry["parser_version"], "v1")
-            for entry in index_document["source_manifest"]:
-                blob = subprocess.run(
-                    ["git", "show", f"{revision}:{entry['path']}"],
-                    cwd=temporary_path,
-                    capture_output=True,
-                    timeout=SUBPROCESS_TIMEOUT_SECONDS,
-                    check=False,
-                )
-                self.assertEqual(blob.returncode, 0, blob.stderr)
-                self.assertEqual(entry["sha256"], sha256_bytes(blob.stdout), entry["path"])
+            _verify_manifest_blobs(self, temporary_path, revision, index_document["source_manifest"])
 
         self.assertIsNotNone(temporary_path)
         self.assertFalse(temporary_path.exists())

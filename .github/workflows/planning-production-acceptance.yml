@@ -7,7 +7,9 @@ on:
     paths:
       - '.github/workflows/planning-production-acceptance.yml'
       - 'scripts/python/plan_capabilities.py'
+      - 'scripts/python/_plan_capabilities_*.py'
       - 'scripts/python/plan_mvg.py'
+      - 'scripts/python/_plan_mvg_*.py'
       - 'scripts/python/openai_isolated_model_runner.py'
       - 'scripts/python/copilot_isolated_model_runner.py'
       - 'scripts/python/_planning_skill_common.py'
@@ -16,10 +18,21 @@ on:
       - 'scripts/python/_capability_alignment.py'
       - 'scripts/python/_planning_review_publication.py'
       - 'scripts/python/_mvg_planning_review.py'
+      - 'scripts/python/_mvg_planning_completion.py'
+      - 'scripts/python/_mvg_planning_boundary.py'
+      - 'scripts/python/_mvg_capability_*.py'
+      - 'scripts/python/_mvg_requirement_accounting.py'
+      - 'scripts/python/_capability_input_integrity.py'
+      - 'scripts/python/tests/test_mvg_capability_append.py'
+      - 'scripts/python/tests/test_capability_input_integrity.py'
+      - 'scripts/python/_project_health_planning.py'
+      - 'scripts/python/_project_health_mvg_versions.py'
       - 'scripts/python/_mvg_obligations.py'
       - 'scripts/python/tests/test_planning_audit_repair.py'
       - 'scripts/python/tests/test_planning_main_audit_fixes.py'
       - 'scripts/python/tests/test_planning_review_recovery.py'
+      - 'scripts/python/tests/test_mvg_planning_completion.py'
+      - 'scripts/python/tests/test_mvg_planning_boundary_independent.py'
       - 'scripts/python/planning_acceptance_fixture.py'
       - 'scripts/python/run_planning_production_acceptance.py'
   workflow_dispatch:
@@ -36,10 +49,13 @@ jobs:
       GITHUB_TOKEN: ${{ github.token }}
       COPILOT_GITHUB_TOKEN: ${{ github.token }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-      SC_OPENAI_MODEL: ${{ vars.SC_OPENAI_MODEL || 'gpt-5' }}
-      SC_COPILOT_MODEL: ${{ vars.SC_COPILOT_MODEL || 'auto' }}
+      SC_OPENAI_MODEL: ${{ vars.SC_OPENAI_MODEL }}
+      SC_COPILOT_MODEL: ${{ vars.SC_COPILOT_MODEL }}
       PYTHONUTF8: '1'
       PYTHONIOENCODING: 'utf-8'
+      PYTHONPATH: scripts/python:scripts/python/tests:scripts/sc:.
+      NEWROGUE_CODEX_REASONING_EFFORT: high
+      NEWROGUE_B_ROUTE_FIXTURE_REASONING_EFFORT: high
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,21 +65,27 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install OpenAI SDK
-        run: python -m pip install --disable-pip-version-check 'openai>=1.0.0'
+      - name: Install Python test and OpenAI dependencies
+        run: python -m pip install --disable-pip-version-check 'openai>=1.0.0' 'jsonschema==4.26.0' 'tiktoken==0.14.0'
 
       - name: Install GitHub Copilot CLI
         run: npm install -g @github/copilot@latest
 
       - name: Deterministic acceptance fixture smoke
-        run: python -m unittest scripts.python.tests.test_planning_acceptance_fixture scripts.python.tests.test_capability_planning_contract scripts.python.tests.test_mvg_planning_contract scripts.python.tests.test_planning_audit_repair scripts.python.tests.test_planning_main_audit_fixes scripts.python.tests.test_planning_review_recovery scripts.python.tests.test_copilot_isolated_model_runner scripts.python.tests.test_openai_isolated_model_runner -v
+        run: python -m unittest scripts.python.tests.test_planning_acceptance_fixture scripts.python.tests.test_capability_planning_contract scripts.python.tests.test_mvg_planning_contract scripts.python.tests.test_planning_audit_repair scripts.python.tests.test_planning_main_audit_fixes scripts.python.tests.test_planning_review_recovery scripts.python.tests.test_copilot_isolated_model_runner scripts.python.tests.test_openai_isolated_model_runner scripts.python.tests.test_mvg_planning_completion scripts.python.tests.test_mvg_planning_boundary_independent -v
+
+      - name: Deterministic incremental MVG and input integrity regression
+        run: python -m unittest scripts.python.tests.test_mvg_capability_append scripts.python.tests.test_capability_input_integrity -v
 
       - name: Run real Capability to MVG production acceptance
         run: |
           if [ -n "$OPENAI_API_KEY" ]; then
             python scripts/python/run_planning_production_acceptance.py --backend openai-api --timeout-sec 900
           else
-            python scripts/python/run_planning_production_acceptance.py --backend copilot-cli --model "$SC_COPILOT_MODEL" --timeout-sec 900
+            echo "SKIP_REAL_MODEL_ACCEPTANCE: OPENAI_API_KEY is not configured and copilot-cli does not support multi-batch Capability sessions (supports_batched_session=false); deterministic suites passed."
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              echo "Real Capability to MVG production acceptance skipped: OPENAI_API_KEY is not configured and copilot-cli does not support multi-batch Capability sessions (supports_batched_session=false)." >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
 
       - name: Upload planning acceptance evidence

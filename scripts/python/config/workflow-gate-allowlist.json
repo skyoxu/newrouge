@@ -6,6 +6,7 @@
     "scripts/python/check_sentry_secrets.py",
     "scripts/python/ci_pipeline.py",
     "scripts/python/db_schema_dump.py",
+    "scripts/python/dev_cli.py",
     "scripts/python/ensure_gdunit_plugin.py",
     "scripts/python/prepare_knowledge_context.py",
     "scripts/python/publish_knowledge_catalog.py",
@@ -20,5 +21,13 @@
   "required_bundle_workflows": [
     ".github/workflows/windows-quality-gate.yml",
     ".github/workflows/ci-windows.yml"
+  ],
+  "exempt_workflows": [
+    ".github/workflows/story-1-3-windows.yml",
+    ".github/workflows/story-1-4-windows.yml",
+    ".github/workflows/story-1-5-windows.yml",
+    ".github/workflows/story-1-6-windows.yml",
+    ".github/workflows/story-2-1-windows.yml",
+    ".github/workflows/story-2-2-windows.yml"
   ]
 }

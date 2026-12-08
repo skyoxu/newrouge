@@ -1,0 +1,769 @@
+{
+  "schema_version": "newrouge.b-route-reward-scope-baseline.v1",
+  "story_key": "5-1-lock-reward-real-change-and-legacy-reuse-boundary",
+  "source_set_audit": {
+    "cumulative_sources_valid": true,
+    "baseline_source_preserved": true,
+    "incremental_source_registered": true,
+    "active_sources": [
+      "docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md",
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md"
+    ],
+    "active_patterns": [
+      "docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md",
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md"
+    ],
+    "retirements_count": 3
+  },
+  "reuse_gap_map": {
+    "target_flow_id": "combat-reward-return",
+    "critical_manifest_contains_target_flow": true,
+    "pilot_manifest_flow_ids": [
+      "reward-claim-and-return"
+    ],
+    "requirement_ids": [
+      "FR-T0061",
+      "FR-T0083",
+      "FR-T0084",
+      "FR-T0085",
+      "FR-T0114",
+      "FR-T0115",
+      "FR-T0128"
+    ],
+    "capability_refs": [
+      "CAP-COMBAT-EXECUTION",
+      "CAP-NODE-EXPERIENCES"
+    ],
+    "flow_task_ids": [
+      61,
+      83,
+      84,
+      85,
+      114,
+      115,
+      128
+    ],
+    "expected_reward_test_ids": [
+      "reward-core",
+      "reward-input",
+      "reward-idempotency",
+      "reward-route"
+    ],
+    "mapped_tests": [
+      {
+        "test_id": "combat-core",
+        "kind": "dotnet",
+        "evidence_level": "domain-integration",
+        "path": "Game.Core.Tests/Services/CombatServiceTests.cs",
+        "state": "implemented",
+        "verified_on_disk": true
+      },
+      {
+        "test_id": "combat-scene",
+        "kind": "gdunit",
+        "evidence_level": "scene-method",
+        "path": "Tests.Godot/tests/Scenes/Combat/test_combat_scene_ui_bindings.gd",
+        "state": "implemented",
+        "verified_on_disk": true
+      },
+      {
+        "test_id": "reward-core",
+        "kind": "dotnet",
+        "evidence_level": "domain-integration",
+        "path": "Game.Core.Tests/Integration/MvgRewardOfferIntegrationTests.cs",
+        "state": "implemented",
+        "verified_on_disk": true
+      },
+      {
+        "test_id": "reward-input",
+        "kind": "gdunit",
+        "evidence_level": "engine-input",
+        "path": "Tests.Godot/tests/Integration/Mvg/test_reward_input_journey.gd",
+        "state": "implemented",
+        "verified_on_disk": true
+      },
+      {
+        "test_id": "reward-idempotency",
+        "kind": "gdunit",
+        "evidence_level": "scene-method",
+        "path": "Tests.Godot/tests/Integration/Mvg/test_reward_claim_idempotency.gd",
+        "state": "implemented",
+        "verified_on_disk": true
+      },
+      {
+        "test_id": "reward-route",
+        "kind": "gdunit",
+        "evidence_level": "scene-method",
+        "path": "Tests.Godot/tests/Scenes/Reward/test_reward_scene_route_roundtrip.gd",
+        "state": "implemented",
+        "verified_on_disk": true
+      }
+    ],
+    "flow_handoffs": [
+      {
+        "producer_task": 83,
+        "consumer_task": 61,
+        "owner_task": 61,
+        "contract_ref": "Game.Core/Contracts/Events/CombatEndedEvent.cs",
+        "behavior": "Combat completion hands routing to the standalone Reward boundary rather than a scene-local shortcut.",
+        "test_ids": [
+          "combat-core",
+          "combat-scene",
+          "reward-route"
+        ]
+      },
+      {
+        "producer_task": 84,
+        "consumer_task": 114,
+        "owner_task": 114,
+        "contract_ref": "Game.Core/Contracts/Offers/OfferLockSnapshot.cs",
+        "behavior": "The generated reward offer is locked and preserves identity/order across re-entry.",
+        "test_ids": [
+          "reward-core"
+        ]
+      },
+      {
+        "producer_task": 114,
+        "consumer_task": 128,
+        "owner_task": 128,
+        "contract_ref": "Game.Core/Contracts/Events/RewardOfferPresentedEvent.cs",
+        "behavior": "The locked offer is presented on the real Reward UI boundary.",
+        "test_ids": [
+          "reward-input",
+          "reward-route"
+        ]
+      },
+      {
+        "producer_task": 128,
+        "consumer_task": 115,
+        "owner_task": 115,
+        "contract_ref": "Game.Core/Contracts/Events/RewardOfferSelectedEvent.cs",
+        "behavior": "Confirm/skip writes back once and returns through the route owner.",
+        "test_ids": [
+          "reward-input",
+          "reward-idempotency",
+          "reward-route"
+        ]
+      }
+    ],
+    "inspection_reference_tasks": {
+      "task_ids": [
+        61,
+        83,
+        84,
+        85,
+        114,
+        115,
+        128
+      ],
+      "role": "inspection_reference_only",
+      "is_new_task_allocation": false,
+      "mandatory_rebuild_or_rerun_count": null,
+      "entries": [
+        {
+          "task_id": 61,
+          "present_in_master": true,
+          "master_status": "done",
+          "title": "Implement standalone Reward scene and route integration",
+          "back_id": null,
+          "gameplay_id": "GM-0161",
+          "role": "inspection_reference_only",
+          "is_new_task_allocation": false,
+          "mandatory_rebuild_or_rerun_count": null
+        },
+        {
+          "task_id": 83,
+          "present_in_master": true,
+          "master_status": "done",
+          "title": "Hand off CombatScene card play to the existing CombatService runtime",
+          "back_id": "NG-0058",
+          "gameplay_id": "GM-0183",
+          "role": "inspection_reference_only",
+          "is_new_task_allocation": false,
+          "mandatory_rebuild_or_rerun_count": null
+        },
+        {
+          "task_id": 84,
+          "present_in_master": true,
+          "master_status": "done",
+          "title": "Generate Reward offers from existing card drop pools on first entry",
+          "back_id": "NG-0059",
+          "gameplay_id": "GM-0184",
+          "role": "inspection_reference_only",
+          "is_new_task_allocation": false,
+          "mandatory_rebuild_or_rerun_count": null
+        },
+        {
+          "task_id": 85,
+          "present_in_master": true,
+          "master_status": "done",
+          "title": "Complete Reward three-choice selection and confirm gating on the existing Reward scene",
+          "back_id": "NG-0060",
+          "gameplay_id": "GM-0185",
+          "role": "inspection_reference_only",
+          "is_new_task_allocation": false,
+          "mandatory_rebuild_or_rerun_count": null
+        },
+        {
+          "task_id": 114,
+          "present_in_master": true,
+          "master_status": "done",
+          "title": "Stabilize Reward offer lock re-entry and invalid-pool fallback",
+          "back_id": "NG-0086",
+          "gameplay_id": "GM-0208",
+          "role": "inspection_reference_only",
+          "is_new_task_allocation": false,
+          "mandatory_rebuild_or_rerun_count": null
+        },
+        {
+          "task_id": 115,
+          "present_in_master": true,
+          "master_status": "done",
+          "title": "Resolve Reward confirm writeback and skip through the route-owned return path",
+          "back_id": "NG-0087",
+          "gameplay_id": "GM-0209",
+          "role": "inspection_reference_only",
+          "is_new_task_allocation": false,
+          "mandatory_rebuild_or_rerun_count": null
+        },
+        {
+          "task_id": 128,
+          "present_in_master": true,
+          "master_status": "done",
+          "title": "Wire UI: Reward Offer And Confirm Surfaces",
+          "back_id": "NG-0128",
+          "gameplay_id": "GM-0228",
+          "role": "inspection_reference_only",
+          "is_new_task_allocation": false,
+          "mandatory_rebuild_or_rerun_count": null
+        }
+      ]
+    },
+    "tracked_file_digests": [
+      {
+        "path": "docs/workflows/chapter3-source-set.json",
+        "normalized_digest": "sha256:655f8368ee933119a697f0d59ba4c19539ffdb29dcd9a66cc584b40b6d60b526"
+      },
+      {
+        "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+        "normalized_digest": "sha256:01c086e865ce84ab79aa0e0399e3ab26345affa509d95fcf00764f609f225f8d"
+      },
+      {
+        "path": "docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md",
+        "normalized_digest": "sha256:a108674813f4f187f7199a60e9407148cf214362bd69fa1bea78a27067f34ad4"
+      },
+      {
+        "path": ".taskmaster/tasks/tasks.json",
+        "normalized_digest": "sha256:a9ea819335ed864b8de2781fd32ecccf8d931a4dc3138e9c973a73a41466ecb3"
+      },
+      {
+        "path": ".taskmaster/tasks/tasks_back.json",
+        "normalized_digest": "sha256:02d7170246781907b359e680d45f23ccc1f0b3548d5a7203446029f117bdb78a"
+      },
+      {
+        "path": ".taskmaster/tasks/tasks_gameplay.json",
+        "normalized_digest": "sha256:493d16522c88c60fa09031431e9cff40725aab58c067d0b78d6b994307b2fac6"
+      },
+      {
+        "path": "docs/testing/mvg/m1-critical.json",
+        "normalized_digest": "sha256:17221606f1afd1f9813c7dd3b7ebf26dca897a52108a4f35fbc8b721ce2acb9b"
+      },
+      {
+        "path": "docs/testing/mvg/m1-full.json",
+        "normalized_digest": "sha256:034d4e7919bf5a800f85e826a4609d4b51c3c96d9e09693bf82a0a96d0638705"
+      },
+      {
+        "path": "docs/testing/mvg/reward-pilot.json",
+        "normalized_digest": "sha256:5e777f230ed9ac5567a2b7fa4353b1239036eec4082da9544797d5660f0ca2ec"
+      },
+      {
+        "path": "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md",
+        "normalized_digest": "sha256:684db98b33a250c3f2cc3daa1e55115490062f4855a6e1854465e7b7eea5ba1f"
+      },
+      {
+        "path": "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Feature-Slice-M1-Warrior.md",
+        "normalized_digest": "sha256:4649cdc6a56ee3a8954a58fcbae1add4d4498321133884ac08116f1b92794323"
+      },
+      {
+        "path": "Game.Core/Contracts/Offers/OfferItem.cs",
+        "normalized_digest": "sha256:9c0ad32b7780847ef38b2bebb3673b199c666505f7d3312b26c3e7740ac80d9d"
+      },
+      {
+        "path": "Game.Core/Contracts/Offers/OfferLockSnapshot.cs",
+        "normalized_digest": "sha256:16b54355f43fe6a8c3acc36803cba8051523916d942e791964424a386e551b84"
+      },
+      {
+        "path": "Game.Core/Contracts/Offers/OfferProvenance.cs",
+        "normalized_digest": "sha256:281b4e675c5d3a463ad75e89fca43f4bd490dee4df639858717a92c278dca5dc"
+      },
+      {
+        "path": "Game.Core/Contracts/Offers/OfferSourceType.cs",
+        "normalized_digest": "sha256:434f06d5d8d85a9a3f66758e6acaebbea74a83608419abf45142c75e8bba848a"
+      },
+      {
+        "path": "Game.Core/Contracts/Interfaces/IOfferService.cs",
+        "normalized_digest": "sha256:c56f521abe248fef291cb3e557a13709c5e1a570b1543d8b52713f91d617fbdb"
+      },
+      {
+        "path": "Game.Core/Contracts/Events/RewardOfferLockedEvent.cs",
+        "normalized_digest": "sha256:82a6ce51dbab3e443b05f9f1922cdcc38c2ce93d75c12e12a71dd101284a6deb"
+      },
+      {
+        "path": "Game.Core/Contracts/Events/RewardOfferPresentedEvent.cs",
+        "normalized_digest": "sha256:50aea42a7fb3a7d1dcf02d93705a555e1874079029499243bba296ea3baef7a0"
+      },
+      {
+        "path": "Game.Core/Contracts/Events/RewardOfferSelectedEvent.cs",
+        "normalized_digest": "sha256:b38a418ca18e71f3510e207ec7ac3626c8381c6448e4d9228be234465636b66a"
+      },
+      {
+        "path": "Game.Core/Contracts/Events/RewardOfferSkippedEvent.cs",
+        "normalized_digest": "sha256:1db401f68a8359da635055be7369783cdfbba57c2bc46220458f506d6a73698c"
+      },
+      {
+        "path": "Game.Core/Services/DeterministicOfferService.cs",
+        "normalized_digest": "sha256:9436dd6751ea0981fbce7b50a178e959ebac2df21528df52ab6d359799d3a358"
+      },
+      {
+        "path": "Game.Core/Services/RewardRouteOwnershipService.cs",
+        "normalized_digest": "sha256:406917042ca6539cc2b7101f1669f7f8dbaef2e35f23bd1d36c4655933bf0605"
+      },
+      {
+        "path": "Game.Core/Services/OfferPreviewService.cs",
+        "normalized_digest": "sha256:2e43dd1ccc419dec2c737083fd8122e54d73ec12759b7c349638145eb98fcd90"
+      },
+      {
+        "path": "Game.Core/Services/RewardEntryModifierPipeline.cs",
+        "normalized_digest": "sha256:e0d6cabdf9aff49c520d859771c862dac719ab7de1ca9948beda1d720afcd493"
+      },
+      {
+        "path": "Game.Godot/Scenes/Reward.tscn",
+        "normalized_digest": "sha256:419d012a17401510e40298212706f20c66fa245f24c2fd4d30a7389c1a191ae2"
+      },
+      {
+        "path": "Game.Godot/Scripts/RewardScene.gd",
+        "normalized_digest": "sha256:4e0ab16291854bf32018e2e7e1b98932e719b8153fd80401f9bf4d0f33eabb43"
+      },
+      {
+        "path": "Game.Godot/Scripts/Main.gd",
+        "normalized_digest": "sha256:3a2b1ae3ff3b0d8efacc93084b042944f1746c8441ce02567cef89fecdde5ba9"
+      },
+      {
+        "path": "Game.Godot/Scripts/Reward/RewardOfferProvider.cs",
+        "normalized_digest": "sha256:a9560648daabfda7f2756abb2b36ddbf2b2714732ff6979010dfd39d59b9dca5"
+      },
+      {
+        "path": "Game.Godot/Scripts/Reward/RewardEntryModifierPipelineBridge.cs",
+        "normalized_digest": "sha256:db25330a4e4e5e707001be67200971621b99442c10e785185fac835bb2295c07"
+      },
+      {
+        "path": "Game.Core/Contracts/Save/AutosaveSnapshot.cs",
+        "normalized_digest": "sha256:1283b5d8865068335362bcf6ac7e2c6ae56b01e81fb6410346f9e7dbbf8a3910"
+      },
+      {
+        "path": "Game.Core/Contracts/Save/ContinueMetadata.cs",
+        "normalized_digest": "sha256:212932020cb6d9b206e1048b0e2dd8839ea34b05bd4b6ae39f49d5ff889d6e2a"
+      }
+    ]
+  },
+  "replacement_boundary": {
+    "production_coupling_evidence": {
+      "resolve_reward_for_test": {
+        "Game.Godot/Scripts/RewardScene.gd": [
+          {
+            "line": 83,
+            "snippet": "if current.has_method(\"ResolveRewardForTest\"):"
+          },
+          {
+            "line": 198,
+            "snippet": "if main == null or not main.has_method(\"ResolveRewardForTest\"):"
+          },
+          {
+            "line": 200,
+            "snippet": "var result_variant = main.call(\"ResolveRewardForTest\", {"
+          },
+          {
+            "line": 224,
+            "snippet": "if main != null and main.has_method(\"ResolveRewardForTest\"):"
+          },
+          {
+            "line": 225,
+            "snippet": "var result_variant = main.call(\"ResolveRewardForTest\", {"
+          },
+          {
+            "line": 476,
+            "snippet": "if main == null or not main.has_method(\"ResolveRewardForTest\"):"
+          },
+          {
+            "line": 478,
+            "snippet": "var result_variant = main.call(\"ResolveRewardForTest\", {"
+          },
+          {
+            "line": 500,
+            "snippet": "if main == null or not main.has_method(\"ResolveRewardForTest\"):"
+          },
+          {
+            "line": 513,
+            "snippet": "var result_variant = main.call(\"ResolveRewardForTest\", {"
+          }
+        ],
+        "Game.Godot/Scripts/Main.gd": [
+          {
+            "line": 1322,
+            "snippet": "func ResolveRewardForTest(action_payload) -> Dictionary:"
+          }
+        ]
+      },
+      "skip_remaining_rewards_for_test": {
+        "Game.Godot/Scripts/RewardScene.gd": [
+          {
+            "line": 242,
+            "snippet": "if main == null or not main.has_method(\"SkipRemainingRewardsForTest\"):"
+          },
+          {
+            "line": 244,
+            "snippet": "var result_variant = main.call(\"SkipRemainingRewardsForTest\")"
+          }
+        ],
+        "Game.Godot/Scripts/Main.gd": [
+          {
+            "line": 1353,
+            "snippet": "return SkipRemainingRewardsForTest()"
+          },
+          {
+            "line": 1355,
+            "snippet": "return SkipRemainingRewardsForTest()"
+          },
+          {
+            "line": 1413,
+            "snippet": "func SkipRemainingRewardsForTest() -> Dictionary:"
+          }
+        ]
+      },
+      "ui_for_test_hooks": {
+        "Game.Godot/Scripts/RewardScene.gd": [
+          {
+            "line": 322,
+            "snippet": "SelectChoiceForTest(index)"
+          },
+          {
+            "line": 348,
+            "snippet": "ConfirmSelectedForTest()"
+          },
+          {
+            "line": 351,
+            "snippet": "SkipForTest()"
+          },
+          {
+            "line": 378,
+            "snippet": "func GetOfferSourceForTest() -> String:"
+          },
+          {
+            "line": 381,
+            "snippet": "func GetOfferedCardIdsForTest() -> Array[String]:"
+          },
+          {
+            "line": 389,
+            "snippet": "func GetVisibleRewardEntriesForTest() -> Array[Dictionary]:"
+          },
+          {
+            "line": 397,
+            "snippet": "func GetCardCountForTest() -> int:"
+          },
+          {
+            "line": 398,
+            "snippet": "return GetOfferedCardIdsForTest().size()"
+          },
+          {
+            "line": 400,
+            "snippet": "func GetVisibleCardSlotCountForTest() -> int:"
+          },
+          {
+            "line": 407,
+            "snippet": "func GetSelectedIndexForTest() -> int:"
+          },
+          {
+            "line": 410,
+            "snippet": "func CanConfirmSelectedForTest(index: int) -> bool:"
+          },
+          {
+            "line": 411,
+            "snippet": "return not _is_locked and _selected_index == index and index >= 0 and index < GetCardCountForTest()"
+          },
+          {
+            "line": 413,
+            "snippet": "func IsLockedForTest() -> bool:"
+          },
+          {
+            "line": 416,
+            "snippet": "func GetFeedbackForTest() -> String:"
+          },
+          {
+            "line": 419,
+            "snippet": "func ShowLockedFeedbackForTest() -> void:"
+          },
+          {
+            "line": 425,
+            "snippet": "func SelectChoiceForTest(index: int) -> bool:"
+          },
+          {
+            "line": 428,
+            "snippet": "if index < 0 or index >= GetCardCountForTest():"
+          },
+          {
+            "line": 441,
+            "snippet": "func ConfirmSelectedForTest() -> bool:"
+          },
+          {
+            "line": 465,
+            "snippet": "func SkipForTest() -> bool:"
+          },
+          {
+            "line": 490,
+            "snippet": "func RefreshLocaleForTest() -> void:"
+          },
+          {
+            "line": 494,
+            "snippet": "func SetLocaleForTest(locale: String) -> void:"
+          },
+          {
+            "line": 496,
+            "snippet": "RefreshLocaleForTest()"
+          }
+        ]
+      },
+      "mutable_dictionary_snapshot_reads": {
+        "Game.Godot/Scripts/RewardScene.gd": [
+          {
+            "line": 93,
+            "snippet": "if main == null or not main.has_method(\"GetRewardOfferSnapshotForScene\"):"
+          },
+          {
+            "line": 95,
+            "snippet": "var snapshot_variant = main.call(\"GetRewardOfferSnapshotForScene\")"
+          }
+        ],
+        "Game.Godot/Scripts/Main.gd": [
+          {
+            "line": 1102,
+            "snippet": "func GetRewardOfferSnapshotForScene() -> Dictionary:"
+          }
+        ]
+      },
+      "internal_selection_state_access": {
+        "Game.Godot/Scripts/RewardScene.gd": [
+          {
+            "line": 265,
+            "snippet": "var state = main.get(\"_reward_selection_state_by_context\")"
+          }
+        ],
+        "Game.Godot/Scripts/Main.gd": [
+          {
+            "line": 70,
+            "snippet": "var _reward_selection_state_by_context: Dictionary = {}"
+          },
+          {
+            "line": 912,
+            "snippet": "if not _reward_selection_state_by_context.has(context_id):"
+          },
+          {
+            "line": 913,
+            "snippet": "_reward_selection_state_by_context[context_id] = {"
+          },
+          {
+            "line": 1289,
+            "snippet": "_reward_selection_state_by_context.clear()"
+          },
+          {
+            "line": 1358,
+            "snippet": "var selection_state = _reward_selection_state_by_context.get(_reward_offer_active_context_id, {})"
+          },
+          {
+            "line": 1474,
+            "snippet": "var state = _reward_selection_state_by_context.get(context_id, {})"
+          },
+          {
+            "line": 1534,
+            "snippet": "var state = _reward_selection_state_by_context.get(context_id, {})"
+          },
+          {
+            "line": 1543,
+            "snippet": "_reward_selection_state_by_context[context_id] = dict_state"
+          }
+        ]
+      }
+    },
+    "replacement_responsibilities": {
+      "controlled_production_command": {
+        "owner_layer": "Game.Core",
+        "bcl_only": true,
+        "responsibility": "Governed production claim, pass/skip, and route-return command replacing ResolveRewardForTest, SkipRemainingRewardsForTest, and UI *ForTest production hooks."
+      },
+      "immutable_readonly_state": {
+        "owner_layer": "Game.Core",
+        "bcl_only": true,
+        "responsibility": "Immutable read-only Reward presentation snapshot replacing mutable Dictionary state exchange from GetRewardOfferSnapshotForScene and direct _reward_selection_state_by_context access."
+      },
+      "thin_csharp_scene_adapter": {
+        "owner_layer": "Game.Godot",
+        "scene_path": "Game.Godot/Scenes/Reward.tscn",
+        "responsibility": "Thin C# adapter bridging standalone Reward.tscn controls to the controlled production command and read-only snapshot while preserving duplicate-submit guard, manual visual zones, and route return ownership."
+      }
+    },
+    "preserved_domain_and_route_owners": [
+      "Game.Core/Services/DeterministicOfferService.cs",
+      "Game.Core/Services/RewardRouteOwnershipService.cs",
+      "Game.Core/Services/OfferPreviewService.cs",
+      "Game.Core/Services/RewardEntryModifierPipeline.cs"
+    ],
+    "existing_domain_and_route_owners_preserved": true,
+    "existing_flow_declared_failed_by_naming_alone": false,
+    "future_api_class_or_node_names_prefrozen": false
+  },
+  "scope_guardrails": {
+    "target_flow_id": "combat-reward-return",
+    "standalone_route_owned_scene": "Game.Godot/Scenes/Reward.tscn",
+    "standalone_scene_verified": true,
+    "save_boundary_preserved": true,
+    "map_return_ownership_preserved": true,
+    "offer_lock_and_order_preserved": true,
+    "ui_rng_non_advancement_preserved": true,
+    "manual_scene_zones_preserved": true,
+    "synonymous_reward_flows_detected": [],
+    "out_of_scope_expansions_rejected": [
+      "combat_or_map_full_refactor",
+      "whole_repo_gdscript_migration",
+      "gameplay_or_balance_or_art_redesign",
+      "second_synonymous_reward_flow"
+    ]
+  },
+  "pre_task_proof": {
+    "master_task_count": 133,
+    "back_task_count": 89,
+    "gameplay_task_count": 124,
+    "master_status_counts": {
+      "cancelled": 6,
+      "done": 127
+    },
+    "reference_task_ids_preserved": [
+      61,
+      83,
+      84,
+      85,
+      114,
+      115,
+      128
+    ],
+    "reference_tasks_preserved": true,
+    "mature_tasks_deleted": false,
+    "dedicated_change_task_exists": false,
+    "dedicated_change_readiness_exists": false,
+    "fake_witness_task_created": false,
+    "premature_task_hits": [],
+    "fake_witness_hits": [],
+    "premature_readiness_hits": [],
+    "pre_planning_zero_change_task_proven": true
+  },
+  "contract_reuse_audit": {
+    "m1_contracts_overlay": "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md",
+    "reusable_contracts": [
+      {
+        "path": "Game.Core/Contracts/Offers/OfferItem.cs",
+        "present": true,
+        "bcl_only": true,
+        "referenced_in_m1_overlay": true
+      },
+      {
+        "path": "Game.Core/Contracts/Offers/OfferLockSnapshot.cs",
+        "present": true,
+        "bcl_only": true,
+        "referenced_in_m1_overlay": true
+      },
+      {
+        "path": "Game.Core/Contracts/Offers/OfferProvenance.cs",
+        "present": true,
+        "bcl_only": true,
+        "referenced_in_m1_overlay": true
+      },
+      {
+        "path": "Game.Core/Contracts/Offers/OfferSourceType.cs",
+        "present": true,
+        "bcl_only": true,
+        "referenced_in_m1_overlay": true
+      },
+      {
+        "path": "Game.Core/Contracts/Interfaces/IOfferService.cs",
+        "present": true,
+        "bcl_only": true,
+        "referenced_in_m1_overlay": true
+      },
+      {
+        "path": "Game.Core/Contracts/Events/RewardOfferLockedEvent.cs",
+        "present": true,
+        "bcl_only": true,
+        "referenced_in_m1_overlay": true
+      },
+      {
+        "path": "Game.Core/Contracts/Events/RewardOfferPresentedEvent.cs",
+        "present": true,
+        "bcl_only": true,
+        "referenced_in_m1_overlay": true
+      },
+      {
+        "path": "Game.Core/Contracts/Events/RewardOfferSelectedEvent.cs",
+        "present": true,
+        "bcl_only": true,
+        "referenced_in_m1_overlay": true
+      },
+      {
+        "path": "Game.Core/Contracts/Events/RewardOfferSkippedEvent.cs",
+        "present": true,
+        "bcl_only": true,
+        "referenced_in_m1_overlay": true
+      }
+    ],
+    "all_reusable_contracts_bcl_only": true,
+    "all_reusable_contracts_in_m1_overlay": true,
+    "public_boundary_proposal": {
+      "reuse_priority": "existing_m1_contracts_and_overlay_first",
+      "gratuitous_dto_or_event_creation_rejected": true,
+      "reusable_existing_symbols": [
+        "OfferItem",
+        "OfferLockSnapshot",
+        "OfferProvenance",
+        "OfferSourceType",
+        "IOfferService",
+        "RewardOfferLockedEvent",
+        "RewardOfferPresentedEvent",
+        "RewardOfferSelectedEvent",
+        "RewardOfferSkippedEvent"
+      ],
+      "conditional_public_boundary_updates": [
+        {
+          "candidate_id": "reward_controlled_production_command_boundary",
+          "condition": "Only if Stage 4 proves existing RunCommand / IOfferService / Reward event contracts cannot express controlled Reward claim/pass/return without string/Dictionary payloads.",
+          "bcl_only_required": true,
+          "names_prefrozen": false
+        },
+        {
+          "candidate_id": "reward_immutable_presentation_snapshot_boundary",
+          "condition": "Only if Stage 4 proves OfferLockSnapshot + existing Reward events cannot expose immutable read-only presentation state to the thin C# adapter.",
+          "bcl_only_required": true,
+          "names_prefrozen": false
+        }
+      ]
+    }
+  },
+  "invariants": {
+    "read_only": true,
+    "taskmaster_mutated": false,
+    "chapter5_readiness_created": false,
+    "gameplay_code_mutated": false,
+    "runtime_verified": false,
+    "default_b_enabled": false,
+    "a_write_compatibility_retired": false,
+    "second_state_machine_created": false,
+    "implicit_global_refresh_performed": false
+  },
+  "content_digest": "sha256:560822f3aa62001fc2fad31b1e307041f84c85a9377fd36fc4fac0672bdf8251"
+}

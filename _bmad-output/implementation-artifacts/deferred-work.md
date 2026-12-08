@@ -53,3 +53,17 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-scene-composition-load-sync.md`
   summary: Preserve the last valid Composition graph state when a later graph refresh fails.
   evidence: Existing loadGraph assigns the failed response to graphState before checking response.ok; later Composition interactions can rebuild from that invalid state and clear the previous table.
+- source_spec: `_bmad-output/implementation-artifacts/spec-mvg-review-receipts-and-recovery-hardening.md`
+  summary: 适配两个既有 project-health 生产消费者夹具的 planned test schema，不放宽生产准入。
+  evidence: 复审仍复现两个既有候选零准入失败；对象已有 test_refs，需依据实际 schema 分支修正，已登记 docs/technical-debt.md。
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-1-select-complete-admitted-candidates.md`
+  summary: 已关闭前述两个 Knowledge fixture 适配项。
+  evidence: 假 runner 固定路径不属于 prepared schema 允许清单，改用已准备测试路径；两个完整生产消费者链通过，未放宽准入。另补 apply 输出/readiness/prepared 输入/journal 篡改负例通过。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-1-requirement-route-memberships.md`
+  summary: 对齐七项既有 segment anchor/schema 夹具，保留 prepared 路径和 scope 校验。
+  evidence: 未修改 HEAD 的 plan_mvg.py 直接内存加载复现相同七项错误；见 logs/ci/2026-10-15/story-3-1/head-segment-baseline.log，已登记 docs/technical-debt.md。
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-mvg-chapter5-lossless-transport.md`
+  summary: 按各公共 API 的阻断合约修正既有 recovery tamper 测试，不改变生产准入。
+  evidence: tamper-single.xml 复现 validate 不抛异常；基线 validate 已将 selected-chain 错误写入 formal_blockers 并返回 formal_applicable=false，详见 docs/technical-debt.md。

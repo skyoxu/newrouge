@@ -1,5 +1,9 @@
 # Project Health: Knowledge + Impact
 
+MVG 逐项规划进度由 `GET /api/knowledge/mvg-progress` 从当前 epoch 的 `run.json` 已提交前缀重建，显示 completed/total、当前项、`new`/`reused` 与完整累计内容。GET 不恢复活跃候选预算，也不把未提交 worker 文件作为成果；轮询单飞，生成时只锁写控件，已完成详情保持可读。后续失败和服务重启仍展示已提交项，`partial_planning` 不表示 runtime verified。
+
+页面清理调用认证的 `POST /api/knowledge/mvg-clear`（空 JSON），与现有生成/验收操作互斥。持久 epoch 使旧 attempt/result 指针、晚到响应和发布失效；页面立即清零。审计、正式回归 manifest、Capability 和任务保留。下一次 Generate 建立新 run，恢复规则及跨工作区共享索引见 ADR-0039 和 `mvg-integration-acceptance.md`。
+
 ## Design → Delivery Topology
 
 The existing loopback service exposes a read-only `/knowledge/topology` view and `/api/knowledge/topology?mode=main|workspace`.
@@ -17,21 +21,44 @@ The existing loopback service exposes a read-only `/knowledge/topology` view and
 
 The registered structural source is `docs/planning/semantic-topology/**`.
 
+Knowledge exposes deterministic per-Capability `relation_closures` using the same registered-edge resolver and directional evidence policy consumed by MVG scoped evidence v4. Resolve the selected Capability's Requirements, source blocks and task owners; shared tasks/source blocks are terminal boundaries rather than a route into unrelated Capabilities. Unknown registered endpoints remain concerns. MVG adds affected flow/handoff and owner authority evidence in its own prepared scope, not in this general graph. Neither path runs a separate semantic search/RAG pipeline or treats a model's generation analysis as source authority. Closure hashes and source-selection accounting are machine proof; selected source bodies remain complete model evidence. Historical MVG proofs do not gain this new dependency.
+
 ### 页面生成 Capability 与 MVG
 
-`/knowledge/topology` 的 Filters 提供 `Generate Capability from main`。按钮锁定点击时本地 `refs/heads/main` 的最后一次提交，在真实 Git detached worktree 中执行既有 `plan-capabilities` 的 prepare → generate → review → preview-alignment → apply。它不 fetch，不读取当前分支未提交文件，也不选择 Project Health/KCP 扫描快照、目录副本或归档作为输入。执行期间 main 变化即阻断。
+`/knowledge/topology` 的 Filters 提供 `Generate Capability from main`。按钮在当前本地工作区的已提交输入上执行既有 `plan-capabilities` 的 prepare → generate → review → preview-alignment → apply。Capability、选择/审查结果和拓扑投影只保存在本地并被输入指纹保护，不由 Git 跟踪，也不因单纯的本地提交号变化而失效；GDD、Chapter 3 证据、任务三联和 Chapter 5 readiness 变化时才需要重新生成。
 
 来源清单和语义记录必须与已提交 main 的正式拓扑一致；所需 Chapter 5 reconciliation/readiness 必须仍对该提交有效。Chapter 5 extraction 记录仅作为既有 readiness/apply 门控证据，不能替代 main 来源。三候选、独立评选、源保真校验和 ID 对齐仍由原规划器执行；有歧义的 ID 不自动批准。成功后页面切到 Main、Kind=Capability 并刷新数据，简短结果写入顶部 `topology-status`；失败保留旧数据并显示阶段及具体原因。
 
+Capability input preflight is lossless: source/Requirement batch bodies must match the prepared authority, and task Acceptance/descriptions are retained. The final serialized request and cumulative API context are checked before model calls. An oversized input stops with `runner_input_too_large` or `runner_context_budget_exceeded`; it preserves the current Capability and does not spend three candidate retries on the same deterministic problem. `runner-input-integrity.json` in the isolated workspace records the exact transmitted request hash, coverage and limits. This proves source transport completeness, not model comprehension. See the owning Capability Skill for configurable input allowance and the large-source boundary.
+
 `/knowledge/scenes` 的 `GDD versions and MVG` 视图提供 `Generate MVG from Capability`。它消费同一 main 提交已生成的 Capability；没有该结果时消费 main 中已提交的 `capabilities.v1.json`，不会隐式生成 Capability。目标为当前选定的 MVG scope，首次没有 manifest 时为 `docs/testing/mvg/m1-full.json`。执行既有 prepare → generate → review → validate → apply，保留累计 flow/test/owner 及显式退役门控；成功刷新 MVG scope，成功和失败结果均写顶部 `scene-status`。
 
-服务进程需要 `OPENAI_API_KEY` 和 OpenAI SDK，或已认证的 Copilot CLI。Capability 候选和独立评审自动选择对应 isolated runner；MVG 生成默认跟随这些凭据，可用 `SC_KNOWLEDGE_MVG_BACKEND=openai-api|copilot-cli|codex-cli` 显式选择。`SC_KNOWLEDGE_PLANNING_RUNNER` 可指定符合现有 isolated-runner 契约的评审/Capability runner。浏览器不接受任意 runner、命令、输入版本或输出路径。
+Capability 与默认 MVG 候选均使用 `scripts/python/codex_isolated_model_runner.py`，沿用已认证官方 Codex 的环境默认模型。runner 通过独立 ephemeral App Server 线程返回的配置绑定本次完整输入、输出和 turn；证据范围是运行时配置，服务端实际模型与物理请求次数明确为 unknown，不能称为服务端身份验证。进程级及线程级工具限制、禁用后的 MCP 清单、仅限制工具能力的临时官方模型目录覆盖与完整协议均随回执保存并验证。缺证、改路由、工具调用、失败或绑定不符时 fail closed；不读取保存的 sessions/rollout，不改认证或网络，不自动切换 backend。MVG 可继续以 `SC_KNOWLEDGE_MVG_BACKEND=openai-api|copilot-cli|codex-cli` 显式选择；详见 `docs/workflows/b-route-source-audit.md`。
 
-同一 action/main/manifest 再次点击会复用持久化 attempt，断开连接或重启后继续原阶段、候选与预算，已完成的同一结果直接返回。服务操作锁覆盖生成、扫描、查询及运行验证。证据和逐阶段日志保留在 `logs/ci/knowledge-planning/planning-<id>/`；生成文件在该任务的 `checkout/` 中（MVG 可复用 Capability 的 checkout）。
+Capability 和 MVG 的 Generate 按钮每次点击都创建新的 job、独立 checkout 和三个新的候选上下文；即使提交号、来源内容和哈希完全相同，也不复用旧候选、评审或已完成结果。当前有效版本仍可作为比较基线，MVG 仍消费当前选定的 Capability，这不属于复用本次生成证据。页面断开连接不会取消已启动任务，通过原 job ID 轮询只读取该任务，不启动新生成。服务操作锁覆盖生成、扫描、查询及运行验证。证据和逐阶段日志保留在 `logs/ci/knowledge-planning/planning-<id>/`，生成文件位于该 job 的隔离 checkout。
+
+候选或独立评审已经成功而后续阶段中断时，任务可显示 `recoverable`，原候选、评审、预算和 Apply journal 保留用于显式 CLI/run-id 恢复。再次点击 Generate 不是恢复操作，而是全新生成。手动复用旧证据必须明确指定旧运行并取得用户指示，保持来源和证据身份校验、历史记录及预算留痕；不得把候选成功当作整体成功。此恢复边界遵循 ADR-0005 的保留证据与不绕过校验原则。
 
 成功数据带 `planning_result=true`、`publication_state=local_generated` 和确切来源 main SHA，尚未提交、发布或执行运行验证，不覆盖原工作区、main 扫描或 KCP 指针。可在保留的 checkout 中审阅 `git diff`，创建审阅分支、提交并走正常 PR；main 合并后重新扫描/生成。新生成的 MVG scope 在提交到 main 前不能使用 `Run selected MVG on main`；已有其他 scope 的运行验证保持原规则。详细模型日志不会追加到页面状态栏。
 
 ### Chapter 3 / Chapter 5 Workspace refresh
+
+MVG 以当前本地规划运行选定的 Capability 文件为唯一 Capability SSoT。新 run 使用 `capability-local-selection.v1`，按冻结顺序逐项处理：当前项的三个独立候选使用相同累计 seed，分别通过机器、累计 delta 和独立语义准入后，只比较这三个增量。胜者成为下一项共同 seed，累计基线不能作为第四候选或 fallback。不足三个时保留已选前缀和失败证据，不推进下一项；最终 review/validate 本地重验整条已选链。硬问题最多修复三次，干净重启不消费失败上下文；lineage 64 次及 run 预算跨项持续计数。GDD、任务视图、契约和测试仅提供辅助证据，不能新建或重分配 Capability 归属。Story 2.2 为选定项准备带确定性 tuple 的不可变 checkpoint bundle，通过 `run.json` 一次原子替换提交指针和 selected/accepted 状态；bundle 单独存在不能推进基线。Story 2.3 复用共同前缀验证，在模型调用前检查 canonical payload、receipt 和累计前后继；相同已提交事务为 no-op，较早事务保留最新 head，下一项使用记录的 accepted seed，不重复计费。对象键序/空白可变化，布尔与数值类型或数组顺序变化会拒绝复用。冲突证据在 run 的 `checkpoint-conflicts/**`（位于 `logs/**`）关联事务 ID、原因与期望/实际 hash，保留已接受投影；页面只消费结果，新点击仍创建新 run。
+
+Each candidate independently processes its Capability increments with exclusive new Requirement accounting; shared Capability context does not grant duplicate flow ownership. CLI schema and local gates enforce complete cumulative coverage and preserve prior mappings. Missing non-runtime verification authority remains a blocking source gap. The accepted flow projection precedes coverage, entrypoint and test generation for each increment. Repairs are hash-bound, scoped and atomically accepted only when they reduce the current issue without introducing new deterministic errors. Rejected proposals cannot become retry seeds or caches. Internal corrections share the three-attempt issue limit and hard 64-call lineage budget; retired slots start independent replacements immediately.
+
+新策略的显式恢复重验已选前缀、当前槽位 workspace/lineage、proposal、语义 proof、执行回执及冻结输入身份；当前项尚无准入候选时也保留合法前缀。预算预留在中断后仍计费，恢复不能退还额度或重置修复次数；预算终态不得自动继续。历史整批策略保留原来三轮 replacement 上限及 incumbent 规则，仅供对应旧 run 恢复；缺少 hash-bound 准入证据的旧选定结果不能晋级。页面再次点击始终创建新 run。
+
+Selection recovery also requires a hash-bound `selection-receipt.json`: its runner description and no-tools model receipt must match the selection output and immutable selection-input identity. Receipt drift is treated as an execution failure, not as a new semantic candidate.
+
+Runtime entrypoints follow the selected Capability journeys and their actual system boundaries, not the number of Task IDs. Task references can represent test/review provenance without imposing runtime APIs. The planner passes flow handoffs and implementation paths to the entrypoint stage, rejects test/contract files as runtime entrypoints, and preserves multiple boundaries owned by one Task. Independent semantic review still checks actual boundary completeness.
+
+Capability review incumbent rule: the topology entrypoint freezes a valid committed
+`docs/planning/semantic-topology/capabilities.v1.json` during `prepare` and exposes it
+to the independent reviewer as `D`. It is not included in the three new candidate
+generation sessions. The reviewer may retain `D` when no new proposal is demonstrably
+better. When no valid current file exists, the entrypoint uses the original A/B/C-only
+review and does not synthesize an incumbent.
 
 Registered closure producers use the unified Chapter Knowledge refresh hook rather than writing Project Health/KCP state ad hoc.
 
@@ -131,6 +158,14 @@ CLI：`py -3 scripts/python/project_health_runtime.py --godot-bin "$env:GODOT_BI
 
 任务表支持跨分页多选。`Select page` 选择当前页，`Clear selection` 清空全部选择，`Verify selected` 只验证已选且具备运行资格的任务。顶部 `Verify eligible runtime tasks` 遍历已有任务级 Godot 证据线索的任务；`Audit all gameplay tasks` 遍历 `tasks_gameplay.json` 中所有能映射到主任务的任务。有任务级 GdUnit 引用时执行测试，否则写入 `runtime_unverified` 证据并保留静态或 candidate 状态。任务运行、扫描或查询期间，服务公开只读 operation 状态，页面据此锁定全部交互；其他已打开页面也会通过轮询进入锁定状态。
 
+## B 路线页面触发与全入口一致门禁
+
+当仓库存在 B 路线规划/绑定产物或治理标记时，页面触发与运行时执行必须与 `cli`/`direct`/`resume`/`route` 共用同一实时门禁、动态 `InputSet`、任务与传递依赖资格及业务 scope 锁（详见 `docs/workflows/b-route-entrypoint-parity.md`）：
+
+- `POST /api/knowledge/b-route`（受与 `/api/knowledge/runtime` 相同的 loopback `Host`、`Origin`、`X-Project-Health-Token` 与单飞 `operation` 锁保护）复用 `handle_page_b_route_trigger`，支持 `gate`/`execute`/`resume`/`route`，拒绝凭页面摘要、`latest.json`、前端缓存或旧 `readiness` 授权；`preview=true`、`recommendation_only=true` 与 `mode=workspace` 严格零推进 `docs/knowledge/published/current.json`、`last-known-good.json`、`logs/ci/project-health-knowledge/latest.json`、`runtime/latest.json` 与 `refs/heads/main`。
+- `project_health_runtime.py` 在准备快照或启动 Godot 前执行 `enforce_runtime_task_gate` 与业务 scope 租约；`POST /api/knowledge/mvg-run` 在调用 `run-mvg-acceptance` 前执行 `enforce_mvg_manifest_gate`。无 B 路线痕迹的纯 A 仓库保持原有向后兼容行为。
+- 完整 B 路线 Knowledge 进度页与选择性 `VerificationScope` runner 属 Epic 4 能力，不在本阶段提前交付。
+
 全量脚本入口：`py -3 scripts/python/project_health_runtime.py --repo-root . --godot-bin "$env:GODOT_BIN" --all-gameplay`。
 
 ## 配置与来源
@@ -164,6 +199,8 @@ GDD 配置真正参与补充检索，但不会悄悄改变 KCP consumer policy�
 当前不推断任意 C# 调用链、动态 GDScript 调度、运行时创建 Node、autoload 可达性、继承场景覆盖或资源反射；也不因 `status=done`、同名词、契约引用或测试通过就认定已实装。若要提高覆盖率，应逐任务补经过审查的映射；运行验证需另接带 main SHA 的实际 Godot 执行证据。
 
 ## 查询与正式交接的边界
+
+MVG Knowledge 的本地 selected proposal 与正式 trace 视图仅在绑定实际 manifest/path/hash 后附加同一 `planning_completion` 报告，检查报告自身内容 hash、proposal 投影、checkpoint/audit 身份及 manifest 内容。报告分开展示通过项、冲突、planned 义务、Requirement 记账、证据缺口与 runtime `not_verified`；不会使用 apply-summary 的缓存布尔值宣布完成。历史无报告 trace 继续展示描述性记账，完成状态为 `unavailable`，不自动补判成功。`with_runtime_evidence` 仍独立匹配正式 `mode=run`、revision、manifest 和通过回执，规划报告不参与或提升该判定。
 
 前置查询复用知识 builder/locator、Impact target resolver 与分析规则，从同一选定内容集构造探索视图，不创建正式 immutable index。页面结果采用单独 preview schema，`handoff_eligible=false`。不会自动 accept/freeze、publish、restore 或调用 codex exec。
 
@@ -201,6 +238,51 @@ It reads already-available Project Health/resource evidence when present and wri
 
 The legacy `--write-task-refs` flag is rejected. If a maintainer explicitly wants to rebuild resource links/catalog or publish global Knowledge, run those commands separately outside Chapter 6 and record that maintenance action as explicit/manual.
 
+Optional `chapter6-knowledge --semantic` generates `semantic-candidate.json` in the same task-local directory. It binds the candidate to source content hashes and the resource mapping captured before generation, and rejects input drift before marking the candidate verified. Its coverage is **partial**: it consumes structured static evidence, not every source file in full. The candidate records available/supplied/described resource counts, omitted paths, and truncated field/node evidence. These notes are not runtime Acceptance evidence and are never published automatically.
+
+After reviewing the candidate's meanings and coverage, a maintainer may explicitly publish that exact candidate outside Chapter 6:
+
+```powershell
+$candidateHash = 'sha256:' + (Get-FileHash -Algorithm SHA256 logs/ci/chapter6-knowledge/task-18/semantic-candidate.json).Hash.ToLowerInvariant()
+py -3 scripts/python/dev_cli.py publish-chapter6-semantics --task-id 18 --candidate-sha256 $candidateHash --reviewed-by maintainer --review-note "Reviewed meanings against resource evidence"
+# Add --confirm to the same command only after reviewing the preview.
+```
+
+The default is preview-only. `--confirm` revalidates the task, exact candidate hash, source identity, resource mapping and field/node bindings, then atomically updates `docs/knowledge/generated/task-18-semantic.json` and writes a hash-bound publication receipt under `logs/ci/chapter6-knowledge/task-18/publications/`. This is a separate maintainer operation; it does not update Taskmaster files, rescan Project Health, rebuild the catalog or advance KCP publication.
+
+The `/knowledge/` task resource detail shows partial coverage, generation/publication times, reviewer and candidate identity. Freshness is checked against the displayed scan snapshot. Stale sources or missing/invalid publication receipts suppress model suggestions while preserving static navigation. Legacy notes without source binding remain visible with `legacy_unbound` and unknown freshness; they are not retrospectively treated as reviewed publications. This task-local note channel is separate from scene-page dictionary descriptions.
+
 ### Chapter 6 element capture
 
 `chapter6-knowledge` writes `logs/ci/chapter6-knowledge/task-<id>/knowledge-capture-candidate.json` plus task-local `documentation-gaps.md`. The capture records changed or previously linked Godot scenes, scripts, configs, and assets with `verified`, `inferred`, or `unmapped` status. Scene/static evidence remains evidence only; it must not be promoted to Acceptance proof or global Knowledge automatically.
+
+## B 路线派生规划、实施与运行身份投影
+
+`py -3 scripts/python/dev_cli.py b-route-knowledge-projection --mode workspace_preview|attempt|stable|stabilized|main` 与只读 HTTP `GET /api/knowledge/b-route-projection?mode=<mode>[&scope_id=&flow_id=&capability_id=&task_id=][&strict=1]` 共用 `_b_route_knowledge_projection.build_b_route_knowledge_projection`：
+
+- 从原始权威与已提交 `catalog.v1.json` 链派生来源、Requirement、Capability、Flow、四部分、Task、契约、场景、义务与影响十层关系；结构关系不等于实现，`implementation_state` 永不出现 `implemented`，Taskmaster 状态与 `resource_exists` 并列如实报告。
+- 每个节点分离 `planning_state`、`implementation_state`、`runtime_state` 与六类 `evidence_level`；`summary.json`、`coverage-receipt.json`、`runtime/*.json` 仅作为显式 `backlinks` 回链并保留原始 `original_executed_at`，仅当 revision、manifest 哈希与快照完全一致且非协议夹具时才记入运行状态。
+- `main` 模式从 `refs/heads/main` 已提交树读取，dirty 或 HEAD 不等于 main 时 `trusted_ref_eligible=false`；工作区模式恒 `is_main_fact=false`、`can_advance_canonical=false`；已提交前缀未完成时标 `partial_planning`。
+- 无 Task 正式 3B 采纳标 `3b_adopted_awaiting_3c`，合法非 Flow 标 `non_flow_governed`，`planned` 资源标 `planned_only=true`；损坏、未知 schema、摘要不符、pending 日志、epoch/reopen 撤销分别报 `blocked`/`stale`/`revoked` 与六字段 `Diagnostic` 及 `original_locator`。
+- 投影零写 `current.json`、`last-known-good.json`、`latest.json`、`runtime/latest.json`、`tasks.json` 与 `docs/planning/b-route/**`；`status` 与 `task` 动作仅附加只读 `b_route_identity`。默认 HTTP 返回 `200` 供检查，`strict=1` 在阻断时返回 `422`，未知 `mode` 返回 `400`。
+
+详见[派生知识投影 owner 说明](b-route-knowledge-projection.md)。
+
+## B 路线规划页面按真实阶段操作
+
+`py -3 scripts/python/dev_cli.py b-route-planning-page --action inspect|3a_sources|3b_capability|3b_mvg|3b_adoption|3c_task_preview|3c_task_compile|chapter6` 与 HTTP `GET /api/knowledge/b-route-planning`（只读，不取写锁）/ `POST /api/knowledge/b-route-planning`（令牌 + 同源 + 单飞锁）共用 `_b_route_planning_page.py`：
+
+- 无 Task、无 Chapter 5 readiness 时 3A 与 3B（`--input-stage 3b`）按真实来源与 3A 证据门控即可执行，禁 `draft`/`allow_unready`；3C 仅在 `catalog.v1.json` 存在已采纳 3B `plan` 且无 pending 时开放；Chapter 6 统一经 Story 3.12 门禁。
+- 展示已提交前缀（`partial_planning`，恒非 `planning_complete`、非 runtime PASS）、未提交候选（`adopted=false`）、预算耗尽与 epoch/撤销失效 run；`invocation_mode=new` 创建新 run，`resume` 沿用现有可恢复 run 且不重置预算。
+- 六字段诊断原样展示并附 `original_locator`，区分 `recommendation_only` 推荐与执行；身份与 Story 4.6 一致，预览零写发布指针，零隐式全局 refresh；页面只证交互合同，不充 Godot 玩法证据。
+
+详见[规划页面 owner 说明](b-route-planning-page.md)。
+
+## B 路线可追溯过程观测与统一诊断
+
+`py -3 -B scripts/python/dev_cli.py b-route-observability` 与只读 HTTP `GET /api/knowledge/b-route-observability`（不取写锁）共用 `_b_route_observability.py`，并在页面提供只读折叠区 `<details data-b-route-observability data-knowledge-readonly>`：
+
+- 五维（`operation_or_run_id`、`scope_or_flow_id`、`stage`、`attempt`、`event_id`）有界汇集 3A..7、Flow 与返工事件，同 `event_id` 计 1 次而重试分留，协调器预留 + worker 投影 + dispatch 关联为 1 笔，绝不对 `logs/ci/mvg-planning` 或 `logs/ci/capability-planning` 做递归扫描。
+- 分列实测活动耗时、暂停墙钟、预留预算、实际调用与 `"unknown"` 账单，不设提速/降成本/两小时/固定 Task 数/工时门槛；原样展示 `diagnostic_category` 与六字段 `Diagnostic`，三类复用分桶且不刷新 `original_executed_at`，命中五类质量底线退化时必判阻断。
+
+详见[过程观测 owner 说明](b-route-observability.md)。

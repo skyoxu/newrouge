@@ -18,8 +18,9 @@ from urllib.parse import parse_qs, urlsplit
 from project_health_knowledge import CONFIG, safe_file, write_json, validate_config, load_config, read_json, base_dir
 from _semantic_topology import load_workspace_topology
 from _project_health_mvg_versions import with_runtime_evidence
-from _project_health_planning import generated_view, planning_source, public_job, read_job, selected_result
-from _project_health_planning_http import start_planning
+from _project_health_planning import (generated_view, planning_source, public_job, read_job,
+                                      recover_stale_jobs, selected_result, mvg_progress)
+from _project_health_planning_http import start_planning, cancel_planning, clear_mvg
 
 
 def image_bytes(root, path, revision):
@@ -43,6 +44,30 @@ RUNTIME_HOST_TIMEOUT_SECONDS = 3690
 
 def run_mvg_manifest(root: Path, expected_revision: str, godot_bin: str,
                      manifest_path: str) -> tuple[int, dict]:
+    from _b_route_entrypoint_parity import acquire_runtime_scope_leases, enforce_mvg_manifest_gate
+    import _b_route_chapter6_gate as ch6_gate
+    import _b_route_codec as codec
+
+    try:
+        gate_res = enforce_mvg_manifest_gate(root, manifest_path, consumer='project_health_http_mvg')
+    except codec.CodecError as err:
+        d = err.diagnostic.to_dict()
+        return 422, {
+            'status': 'failed',
+            'ok': False,
+            'admitted': False,
+            'route': 'blocked',
+            'reason_code': d['reason_code'],
+            'public_reason_code': d['reason_code'],
+            'reason': f"invalid_manifest_gate:{d['reason_code']}",
+            'blocked_by': 'b_route_chapter6_gate',
+            'return_stage': '5',
+            'diagnostics': [d],
+            'runtime_verified': False,
+            'default_b_enabled': False,
+        }
+    if not gate_res.get('ok'):
+        return 422, {'status': 'failed', **gate_res}
     if not re.fullmatch(r'[0-9a-f]{40}', expected_revision):
         raise ValueError('Current main revision is unavailable; scan local main again')
     def git(*args: str) -> str:
@@ -71,8 +96,28 @@ def run_mvg_manifest(root: Path, expected_revision: str, godot_bin: str,
     if any(test.get('challenge') == 'disconnect-reward-input'
            for test in manifest.get('tests', [])):
         command.append('--challenge-input')
-    result = subprocess.run(command, cwd=root, capture_output=True, text=True,
-                            encoding='utf-8', timeout=RUNTIME_HOST_TIMEOUT_SECONDS)
+    try:
+        with acquire_runtime_scope_leases(root, gate_res, consumer='project_health_http_mvg'):
+            result = subprocess.run(command, cwd=root, capture_output=True, text=True,
+                                    encoding='utf-8', timeout=RUNTIME_HOST_TIMEOUT_SECONDS)
+    except ch6_gate.Chapter6GateBlockedError as err:
+        return 422, {'status': 'failed', **err.gate_result}
+    except codec.CodecError as err:
+        d = err.diagnostic.to_dict()
+        return 422, {
+            'status': 'failed',
+            'ok': False,
+            'admitted': False,
+            'route': 'blocked',
+            'reason_code': d['reason_code'],
+            'public_reason_code': d['reason_code'],
+            'reason': f"mvg_lease_blocked:{d['reason_code']}",
+            'blocked_by': 'b_route_chapter6_gate',
+            'return_stage': '5',
+            'diagnostics': [d],
+            'runtime_verified': False,
+            'default_b_enabled': False,
+        }
     try:
         payload = json.loads(result.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
@@ -91,7 +136,7 @@ def handler_factory(root: Path):
             pass
 
         def send(self, data, code=200, content_type='application/json; charset=utf-8'):
-            body = data if isinstance(data, bytes) else data.encode('utf-8') if isinstance(data, str) else json.dumps(data, ensure_ascii=False).encode('utf-8')
+            body = data if isinstance(data, bytes) else data.encode('utf-8') if isinstance(data, str) else json.dumps(data, ensure_ascii=False, allow_nan=False).encode('utf-8')
             self.send_response(code)
             self.send_header('Content-Type', content_type)
             self.send_header('Content-Length', str(len(body)))
@@ -180,6 +225,147 @@ def handler_factory(root: Path):
                             self.send(load_workspace_topology(root, workspace_view))
                     else:
                         self.send({'reason': 'Unknown topology identity'}, 400)
+                elif parsed.path == '/api/knowledge/b-route-projection':
+                    from _b_route_knowledge_projection import VALID_MODES, build_b_route_knowledge_projection
+                    from _b_route_codec import CodecError, Diagnostic, ReasonCode, Stage
+                    query = parse_qs(parsed.query, keep_blank_values=True)
+                    filter_keys = ('scope_id', 'flow_id', 'capability_id', 'task_id')
+                    allowed = {'mode', 'strict', *filter_keys}
+
+                    def invalid(name, expected, actual, code=422):
+                        self.send({'status': 'invalid_arguments', 'ok': False, 'diagnostics': [Diagnostic(
+                            ReasonCode.INVALID_ARGUMENT, Stage.TARGET, name, expected, actual, None).to_dict()]}, code)
+
+                    unknown = sorted(set(query) - allowed)
+                    duplicated = sorted(key for key, values in query.items() if len(values) > 1)
+                    mode = query.get('mode', ['main'])[0]
+                    strict_raw = query.get('strict', ['0'])[0]
+                    blank = sorted(key for key in filter_keys if key in query and not query[key][0].strip())
+                    if unknown:
+                        invalid(unknown[0], sorted(allowed), unknown)
+                    elif 'mode' in duplicated:
+                        invalid('mode', 'single mode value', query['mode'], 400)
+                    elif duplicated:
+                        invalid(duplicated[0], 'single query value', query[duplicated[0]])
+                    elif not mode or mode not in VALID_MODES:
+                        self.send({'reason': 'Unknown B-route projection mode', 'status': 'invalid_arguments',
+                                   'ok': False, 'diagnostics': [Diagnostic(
+                                       ReasonCode.INVALID_ARGUMENT, Stage.TARGET, 'mode', list(VALID_MODES), mode,
+                                       None).to_dict()]}, 400)
+                    elif blank:
+                        invalid(blank[0], 'nonblank filter value', '')
+                    elif strict_raw not in ('0', '1', 'true', 'false'):
+                        invalid('strict', ['0', '1', 'true', 'false'], strict_raw)
+                    else:
+                        filters = {key: query[key][0] for key in filter_keys if key in query}
+                        try:
+                            payload = build_b_route_knowledge_projection(root, mode=mode, **filters)
+                        except CodecError as exc:
+                            self.send({'status': 'invalid_arguments', 'ok': False,
+                                       'diagnostics': [exc.diagnostic.to_dict()]}, 422)
+                        else:
+                            strict = strict_raw in ('1', 'true')
+                            self.send(payload, 422 if strict and not payload.get('ok') else 200)
+                elif parsed.path == '/api/knowledge/b-route-planning':
+                    # Read-only state; never takes the operation lock so progress and
+                    # diagnostics stay readable while a planning job is running.
+                    from _b_route_planning_page import (INVARIANTS as PAGE_INVARIANTS, SCHEMA_VERSION as PAGE_SCHEMA,
+                                                        VALID_MODES as PAGE_MODES, inspect_planning_page_state)
+                    from _b_route_codec import CodecError, Diagnostic, ReasonCode, Stage
+                    query = parse_qs(parsed.query, keep_blank_values=True)
+                    filter_keys = ('scope_id', 'flow_id', 'capability_id', 'task_id', 'run_id', 'operation_id')
+                    allowed = {'mode', 'strict', *filter_keys}
+
+                    def invalid_page(name, expected, actual, code=422):
+                        self.send({'schema_version': PAGE_SCHEMA, 'status': 'invalid_arguments', 'ok': False,
+                                   'runtime_verified': False, 'ui_contract_only_not_godot_gameplay': True,
+                                   'invariants': dict(PAGE_INVARIANTS),
+                                   'diagnostics': [Diagnostic(ReasonCode.INVALID_ARGUMENT, Stage.TARGET, name,
+                                                              expected, actual, None).to_dict()]}, code)
+
+                    unknown = sorted(set(query) - allowed)
+                    duplicated = sorted(key for key, values in query.items() if len(values) > 1)
+                    mode = query.get('mode', ['workspace_preview'])[0]
+                    strict_raw = query.get('strict', ['0'])[0]
+                    blank = sorted(key for key in filter_keys if key in query and not query[key][0].strip())
+                    if unknown:
+                        invalid_page(unknown[0], sorted(allowed), unknown)
+                    elif 'mode' in duplicated:
+                        invalid_page('mode', 'single mode value', query['mode'], 400)
+                    elif duplicated:
+                        invalid_page(duplicated[0], 'single query value', query[duplicated[0]])
+                    elif not mode or mode not in PAGE_MODES:
+                        invalid_page('mode', list(PAGE_MODES), mode, 400)
+                    elif blank:
+                        invalid_page(blank[0], 'nonblank filter value', '')
+                    elif strict_raw not in ('0', '1', 'true', 'false'):
+                        invalid_page('strict', ['0', '1', 'true', 'false'], strict_raw)
+                    else:
+                        filters = {key: query[key][0] for key in filter_keys if key in query}
+                        try:
+                            payload = inspect_planning_page_state(root, mode=mode, **filters)
+                        except CodecError as exc:
+                            self.send({'schema_version': PAGE_SCHEMA, 'status': 'invalid_arguments', 'ok': False,
+                                       'runtime_verified': False, 'ui_contract_only_not_godot_gameplay': True,
+                                       'invariants': dict(PAGE_INVARIANTS),
+                                       'diagnostics': [exc.diagnostic.to_dict()]}, 422)
+                        else:
+                            strict = strict_raw in ('1', 'true')
+                            self.send(payload, 422 if strict and not payload.get('ok') else 200)
+                elif parsed.path == '/api/knowledge/b-route-observability':
+                    # Read-only process observability & unified diagnostics; never takes the operation lock.
+                    from _b_route_observability import (GOVERNANCE_THRESHOLDS as OBS_THRESHOLDS,
+                                                        INVARIANTS as OBS_INVARIANTS,
+                                                        SCHEMA_VERSION as OBS_SCHEMA,
+                                                        build_b_route_observability_report,
+                                                        normalize_unified_diagnostic)
+                    from _b_route_codec import CodecError, Diagnostic, ReasonCode, Stage
+                    query = parse_qs(parsed.query, keep_blank_values=True)
+                    filter_keys = ('operation_id', 'run_id', 'scope_id', 'flow_id', 'stage', 'task_id', 'baseline_ref')
+                    allowed = {'strict', *filter_keys}
+
+                    def invalid_obs(name, expected, actual, code=422):
+                        unified = normalize_unified_diagnostic(
+                            Diagnostic(ReasonCode.INVALID_ARGUMENT, Stage.TARGET, name, expected, actual, None).to_dict(),
+                        )
+                        self.send({'schema_version': OBS_SCHEMA, 'status': 'invalid_arguments', 'ok': False,
+                                   'reason_code': unified['reason_code'],
+                                   'governance_thresholds': dict(OBS_THRESHOLDS),
+                                   'implicit_global_refresh_performed': False,
+                                   'runtime_verified': False, 'default_b_enabled': False,
+                                   'invariants': dict(OBS_INVARIANTS),
+                                   'diagnostics': [unified],
+                                   'categories_present': [unified['diagnostic_category']]}, code)
+
+                    unknown = sorted(set(query) - allowed)
+                    duplicated = sorted(key for key, values in query.items() if len(values) > 1)
+                    strict_raw = query.get('strict', ['0'])[0]
+                    blank = sorted(key for key in filter_keys if key in query and not query[key][0].strip())
+                    if unknown:
+                        invalid_obs(unknown[0], sorted(allowed), unknown)
+                    elif duplicated:
+                        invalid_obs(duplicated[0], 'single query value', query[duplicated[0]])
+                    elif blank:
+                        invalid_obs(blank[0], 'nonblank filter value', '')
+                    elif strict_raw not in ('0', '1', 'true', 'false'):
+                        invalid_obs('strict', ['0', '1', 'true', 'false'], strict_raw)
+                    else:
+                        filters = {key: query[key][0] for key in filter_keys if key in query}
+                        try:
+                            payload = build_b_route_observability_report(root, **filters)
+                        except CodecError as exc:
+                            unified = normalize_unified_diagnostic(exc.diagnostic.to_dict())
+                            self.send({'schema_version': OBS_SCHEMA, 'status': 'invalid_arguments', 'ok': False,
+                                       'reason_code': unified['reason_code'],
+                                       'governance_thresholds': dict(OBS_THRESHOLDS),
+                                       'implicit_global_refresh_performed': False,
+                                       'runtime_verified': False, 'default_b_enabled': False,
+                                       'invariants': dict(OBS_INVARIANTS),
+                                       'diagnostics': [unified],
+                                       'categories_present': [unified['diagnostic_category']]}, 422)
+                        else:
+                            strict = strict_raw in ('1', 'true')
+                            self.send(payload, 422 if strict and not payload.get('ok') else 200)
                 elif parsed.path == '/api/knowledge/scene-graph':
                     snapshot = base_dir(root) / 'latest.json'
                     state = read_json(snapshot) if snapshot.exists() else {}
@@ -193,6 +379,8 @@ def handler_factory(root: Path):
                     # revision alongside graph data so refreshed pages can load
                     # previews without using a stale or empty token.
                     self.send({'revision': state.get('revision'), 'file_manifest': state.get('file_manifest', []), **graph})
+                elif parsed.path == '/api/knowledge/mvg-progress':
+                    self.send(mvg_progress(root))
                 elif parsed.path == '/api/knowledge/mvg-overview':
                     snapshot = base_dir(root) / 'latest.json'
                     state = read_json(snapshot) if snapshot.exists() else {}
@@ -296,20 +484,62 @@ def handler_factory(root: Path):
             origin = f'http://127.0.0.1:{self.server.server_port}'
             if (not self.allowed_host() or self.headers.get('Origin') != origin
                     or not secrets.compare_digest(self.headers.get('X-Project-Health-Token', ''), token)):
+                try:
+                    drain = int(self.headers.get('Content-Length', '0'))
+                except ValueError:
+                    drain = 0
+                if 0 < drain <= 65536:
+                    self.rfile.read(drain)
                 self.send({'reason': 'Same-origin session token required'}, 403)
                 return
             try:
                 size = int(self.headers.get('Content-Length', '0'))
                 if not 0 < size <= 65536 or self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
                     raise ValueError('Expected bounded JSON request')
-                request = json.loads(self.rfile.read(size))
+                import _b_route_codec as codec
+                raw_body = self.rfile.read(size)
+                path = urlsplit(self.path).path
+                try:
+                    request = codec.strict_json_loads(raw_body)
+                except codec.CodecError as err:
+                    if path == '/api/knowledge/b-route-planning':
+                        from _b_route_planning_page import INVARIANTS as PAGE_INVARIANTS, SCHEMA_VERSION as PAGE_SCHEMA
+                        d = err.diagnostic.to_dict()
+                        self.send({'schema_version': PAGE_SCHEMA, 'status': 'invalid_arguments', 'ok': False,
+                                   'reason_code': d['reason_code'], 'diagnostics': [d],
+                                   'recommendation_only': True, 'runtime_verified': False,
+                                   'ui_contract_only_not_godot_gameplay': True,
+                                   'invariants': dict(PAGE_INVARIANTS)}, 422)
+                        return
+                    if path == '/api/knowledge/b-route':
+                        d = err.diagnostic.to_dict()
+                        self.send({
+                            'schema_version': 'newrouge.b-route-page-trigger.v1',
+                            'status': 'failed',
+                            'ok': False,
+                            'admitted': False,
+                            'route': 'blocked',
+                            'reason_code': d['reason_code'],
+                            'public_reason_code': d['reason_code'],
+                            'reason': f"invalid_json_request:{d['reason_code']}",
+                            'blocked_by': 'b_route_chapter6_gate',
+                            'return_stage': '5',
+                            'diagnostics': [d],
+                            'runtime_verified': False,
+                            'default_b_enabled': False,
+                        }, 422)
+                        return
+                    raise ValueError(f"Invalid JSON request: {err.diagnostic.reason_code.value}") from err
                 if not isinstance(request, dict):
                     raise ValueError('Expected JSON object')
-                path = urlsplit(self.path).path
                 if path == '/api/knowledge/scan':
                     self.cli('scan')
                 elif path == '/api/knowledge/planning':
                     start_planning(self, root, request, operation, operation_guard, operation_state)
+                elif path == '/api/knowledge/planning-cancel':
+                    cancel_planning(self, root, request, operation_guard, operation_state)
+                elif path == '/api/knowledge/mvg-clear':
+                    clear_mvg(self, root, request, operation)
                 elif path == '/api/knowledge/mvg-run':
                     godot_bin = os.environ.get('GODOT_BIN')
                     if not godot_bin:
@@ -351,6 +581,60 @@ def handler_factory(root: Path):
                     elif request.get('task_id') is not None:
                         args.extend(['--task-id', str(request['task_id'])])
                     self.cli('runtime', args)
+                elif path == '/api/knowledge/b-route':
+                    if not operation.acquire(blocking=False):
+                        self.send({'reason': 'Another operation is running'}, 409)
+                        return
+                    try:
+                        req_tid = request.get('task_id')
+                        req_mode = str(request.get('mode') or 'main')
+                        with operation_guard:
+                            operation_state.update(
+                                active=True,
+                                action='b-route',
+                                task_ids=[str(req_tid)] if req_tid is not None else [],
+                                verification_mode=req_mode,
+                                started_at=datetime.now(timezone.utc).isoformat(),
+                            )
+                        from _b_route_entrypoint_parity import handle_page_b_route_trigger
+                        payload = handle_page_b_route_trigger(root, request)
+                        self.send(payload, 200 if payload.get('ok') else 422)
+                    finally:
+                        with operation_guard:
+                            operation_state.update(
+                                active=False,
+                                action=None,
+                                task_ids=[],
+                                verification_mode=None,
+                                started_at=None,
+                            )
+                        operation.release()
+                elif path == '/api/knowledge/b-route-planning':
+                    from _b_route_planning_page import execute_planning_page_action, is_read_only_request
+                    if is_read_only_request(root, request):
+                        payload = execute_planning_page_action(root, request)
+                        self.send(payload, 200 if payload.get('ok') else 422)
+                        return
+                    if not operation.acquire(blocking=False):
+                        self.send({'reason': 'Another operation is running'}, 409)
+                        return
+                    try:
+                        req_tid = request.get('task_id')
+                        with operation_guard:
+                            operation_state.update(
+                                active=True,
+                                action='b-route-planning:' + str(request.get('action')),
+                                task_ids=[str(req_tid)] if req_tid is not None else [],
+                                verification_mode=str(request.get('mode') or 'workspace_preview'),
+                                started_at=datetime.now(timezone.utc).isoformat(),
+                            )
+                        payload = execute_planning_page_action(root, request)
+                        self.send(payload, 200 if payload.get('ok') else 422)
+                    finally:
+                        with operation_guard:
+                            operation_state.update(active=False, action=None, task_ids=[],
+                                                   verification_mode=None, started_at=None)
+                        operation.release()
                 elif path == '/api/knowledge/query':
                     self.cli('query', request=request)
                 elif path == '/api/knowledge/config':
@@ -376,7 +660,9 @@ def main():
     parser.add_argument('--repo-root', type=Path, required=True)
     parser.add_argument('--port', type=int, required=True)
     args = parser.parse_args()
-    server = ThreadingHTTPServer(('127.0.0.1', args.port), handler_factory(args.repo_root.resolve()))
+    root = args.repo_root.resolve()
+    recover_stale_jobs(root)
+    server = ThreadingHTTPServer(('127.0.0.1', args.port), handler_factory(root))
     server.serve_forever()
 
 

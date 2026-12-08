@@ -1,0 +1,48 @@
+{
+  "schema_version": "newrouge.b-route-policy.v1",
+  "policy_id": "newrouge-b-route-policy",
+  "policy_revision": 2,
+  "switch_boundary": {
+    "default_route": "B",
+    "a_write_allowed": true,
+    "allowed_a_operations": [
+      "resume-task",
+      "chapter6-route",
+      "run-single-task-chapter6"
+    ],
+    "authority_refs": [
+      {
+        "owner": "adr",
+        "ref": "docs/adr/ADR-0040-b-route-stages-authority-and-activation.md",
+        "files": [
+          {
+            "path": "docs/adr/ADR-0040-b-route-stages-authority-and-activation.md",
+            "raw_digest": "sha256:d278528aed4e02d21e0abe0d19470d8cceccb728e9b97d4254400aa41a6ed027"
+          }
+        ]
+      },
+      {
+        "owner": "authority",
+        "ref": "docs/planning/b-route/reward-dual-path-evidence.v1.json",
+        "files": [
+          {
+            "path": "docs/planning/b-route/reward-dual-path-evidence.v1.json",
+            "raw_digest": "sha256:a13a3211af4526f5483434fbafe4d449c13c7ebce20dedcd3fbfabc83e4258f4"
+          }
+        ]
+      }
+    ]
+  },
+  "frozen_a_refs": [
+    {
+      "owner": "frozen_a_inventory",
+      "ref": "logs/ci/2026-11-26/b-route-protection/reward-52-prot/snapshot.json#/frozen_a/candidates",
+      "files": [
+        {
+          "path": "logs/ci/2026-11-26/b-route-protection/reward-52-prot/snapshot.json",
+          "raw_digest": "sha256:ded83f2cfeb0ca721d2c454b1b959008a83060a79865efdb893f14abe2142ffa"
+        }
+      ]
+    }
+  ]
+}

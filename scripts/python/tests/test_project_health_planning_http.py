@@ -84,6 +84,8 @@ class ProjectHealthPlanningHttpTests(unittest.TestCase):
                 self.assertEqual(result['job_id'], operation['planning_job_id'])
                 self.assertEqual(409, self.request('/api/knowledge/planning', {'action': 'mvg'})[0])
                 self.assertEqual(409, self.request('/api/knowledge/scan', {})[0])
+                self.assertEqual(409, self.request('/api/knowledge/mvg-clear', {})[0])
+                self.assertEqual(200, self.request('/api/knowledge/mvg-progress')[0])
                 self.assertEqual(200, self.request('/api/knowledge/planning?job_id=' + result['job_id'])[0])
                 release.set(); self.assertTrue(finished.wait(2))
                 code, result = self.request('/api/knowledge/planning?job_id=' + result['job_id'])
@@ -94,18 +96,98 @@ class ProjectHealthPlanningHttpTests(unittest.TestCase):
         finally:
             release.set()
 
-    def test_completed_click_reuses_validated_result_without_a_worker(self):
+    def test_completed_click_starts_new_worker(self):
         job = planning.create_job(self.root, 'capability')
         job.update(status='completed', stage='complete', count=2, message='Capability generated: 2 capabilities')
         atomic_json(planning.job_path(self.root, job['job_id']), job)
         with patch('_project_health_planning_http.generated_view', return_value={'available': True}) as view, \
              patch('_project_health_planning_http.run_job') as worker:
             code, payload = self.request('/api/knowledge/planning', {'action': 'capability'})
+        self.assertEqual(202, code)
+        self.assertNotEqual(job['job_id'], payload['job_id'])
+        view.assert_not_called()
+        worker.assert_called_once()
+
+    def test_clear_is_authenticated_persistent_and_does_not_remove_audit_or_baseline(self):
+        from _mvg_capability_recovery import registry, bind_epoch, assert_epoch
+        state = {'run_id': 'old'}
+        bind_epoch(self.root, state)
+        audit = self.root / 'logs/ci/mvg-planning/old/audit.json'
+        atomic_json(audit, {'charges': 9})
+        baseline = self.root / 'docs/testing/mvg/formal.json'
+        atomic_json(baseline, {'formal': True})
+        self.assertEqual(403, self.request('/api/knowledge/mvg-clear', {}, False)[0])
+        self.assertEqual(422, self.request('/api/knowledge/mvg-clear', {'run_id': 'old'})[0])
+        self.assertEqual(0, registry(self.root)['epoch'])
+        code, result = self.request('/api/knowledge/mvg-clear', {})
         self.assertEqual(200, code)
-        self.assertEqual(job['job_id'], payload['job_id'])
-        view.assert_called_once_with(self.root, 'capability')
-        worker.assert_not_called()
-        self.assertFalse(self.request('/api/knowledge/operation')[1]['active'])
+        self.assertEqual(1, result['epoch'])
+        self.assertEqual(0, result['completed'])
+        self.assertEqual(1, registry(self.root)['epoch'])
+        self.assertEqual(0, self.request('/api/knowledge/mvg-progress')[1]['completed'])
+        self.assertTrue(audit.is_file())
+        self.assertTrue(baseline.is_file())
+        with self.assertRaisesRegex(ValueError, 'epoch_invalidated'):
+            assert_epoch(self.root, state)
+
+    def test_each_click_is_fresh_even_with_identical_inputs(self):
+        finished = threading.Event()
+
+        def execute(root, job):
+            job.update(status='completed', stage='complete')
+            atomic_json(planning.job_path(root, job['job_id']), job)
+            finished.set()
+
+        with patch('_project_health_planning_http.run_job', side_effect=execute):
+            for action in ('capability', 'mvg'):
+                identifiers = []
+                for _ in range(2):
+                    finished.clear()
+                    code, result = self.request('/api/knowledge/planning', {'action': action})
+                    self.assertEqual(202, code)
+                    self.assertTrue(finished.wait(2))
+                    identifiers.append(result['job_id'])
+                    self.assertEqual(self.revision, result['revision'])
+                self.assertNotEqual(*identifiers)
+
+    def test_recoverable_alignment_result_is_reported_without_losing_the_job(self):
+        job = planning.create_job(self.root, 'capability')
+        job.update(status='recoverable', stage='align', recoverable_stage='align',
+                   message='Capability alignment needs retry: fixture rejection')
+        atomic_json(planning.job_path(self.root, job['job_id']), job)
+        code, payload = self.request('/api/knowledge/planning?job_id=' + job['job_id'])
+        self.assertEqual(200, code)
+        self.assertEqual('recoverable', payload['status'])
+        self.assertEqual('align', payload['recoverable_stage'])
+        self.assertIn('retry', payload['message'])
+
+    def test_active_planning_job_can_be_cancelled_without_releasing_operation_lock(self):
+        started, release = threading.Event(), threading.Event()
+
+        def execute(root, job):
+            started.set()
+            release.wait(5)
+
+        try:
+            with patch('_project_health_planning_http.run_job', side_effect=execute):
+                code, created = self.request('/api/knowledge/planning', {'action': 'capability'})
+                self.assertEqual(202, code)
+                self.assertTrue(started.wait(2))
+                code, cancelled = self.request('/api/knowledge/planning-cancel', {'job_id': created['job_id']})
+                self.assertEqual(202, code)
+                self.assertEqual('cancelling', cancelled['status'])
+                self.assertTrue(cancelled['cancel_requested'])
+                self.assertTrue(self.request('/api/knowledge/operation')[1]['active'])
+                self.assertEqual(409, self.request('/api/knowledge/planning', {'action': 'mvg'})[0])
+        finally:
+            release.set()
+
+    def test_cancel_rejects_completed_or_unknown_jobs(self):
+        self.assertEqual(422, self.request('/api/knowledge/planning-cancel', {'job_id': 'planning-' + 'f' * 32})[0])
+        job = planning.create_job(self.root, 'capability')
+        job.update(status='completed', stage='complete')
+        atomic_json(planning.job_path(self.root, job['job_id']), job)
+        self.assertEqual(422, self.request('/api/knowledge/planning-cancel', {'job_id': job['job_id']})[0])
 
     def test_generated_views_refresh_while_same_revision_gdd_navigation_is_retained(self):
         old_version = {'id': 'existing-version'}

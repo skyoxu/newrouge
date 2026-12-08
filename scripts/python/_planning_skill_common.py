@@ -4,13 +4,19 @@
 from __future__ import annotations
 
 import hashlib
+import base64
 import json
+import errno
 import os
+import stat
 import re
 import signal
 import shutil
 import subprocess
 import sys
+import threading
+import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -31,19 +37,63 @@ def load_json(path: Path, default: Any = None) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def atomic_json(path: Path, payload: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
+# Existing R52 Win32 capacity contract, including the terminating NUL.
+_ATOMIC_JSON_WIN32_UNITS = 259
+
+
+def atomic_json_temp_path(path: Path, nonce: str) -> Path:
+    """One fixed-size basename, independent of the destination's basename."""
+    if (type(nonce) is not str or len(nonce) != 32
+            or any(char not in '0123456789abcdef' for char in nonce)):
+        raise ValueError('Atomic JSON temporary nonce must be 32 lowercase hex digits')
+    return Path(path).absolute().with_name('.atomic-' + nonce + '.tmp')
+
+
+def atomic_json_win32_paths_fit(path: Path) -> bool:
+    """Check actual absolute final AND temporary UTF-16 paths, including NUL."""
+    path = Path(path).absolute()
+    temporary = atomic_json_temp_path(path, '0' * 32)
     try:
-        tmp.write_text(
-            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-            newline="\n",
-        )
+        return all(len(str(item).encode('utf-16-le')) // 2 + 1 <= _ATOMIC_JSON_WIN32_UNITS
+                   for item in (path, temporary))
+    except UnicodeError:
+        return False
+
+
+def atomic_json(path: Path, payload: Any) -> None:
+    path = Path(path).absolute()
+    if os.name == 'nt' and not atomic_json_win32_paths_fit(path):
+        raise OSError(errno.ENAMETOOLONG, 'Win32 atomic JSON path capacity exceeded', str(path))
+    tmp = atomic_json_temp_path(path, uuid.uuid4().hex)
+    if os.path.normcase(str(tmp)) == os.path.normcase(str(path)):
+        raise OSError(errno.EEXIST, 'Atomic JSON temporary path equals destination', str(path))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    owned, identity = False, None
+    try:
+        # Preserve exact existing JSON formatting/key order and LF bytes.
+        text = json.dumps(payload, ensure_ascii=False, indent=2) + '\n'
+        with tmp.open('x', encoding='utf-8', newline='\n') as stream:
+            owned = True  # Only a successful exclusive create grants cleanup.
+            info = os.fstat(stream.fileno())
+            if info.st_ino:
+                identity = (info.st_dev, info.st_ino)
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
         tmp.replace(path)
+        owned = False  # The old temporary name no longer belongs to this writer.
     finally:
-        if tmp.exists():
-            tmp.unlink(missing_ok=True)
+        if owned and identity is not None:
+            try:
+                current = tmp.lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                # A collision/foreign replacement is never ours to delete.
+                if (stat.S_ISREG(current.st_mode) and current.st_nlink == 1
+                        and not getattr(current, 'st_file_attributes', 0) & 0x400
+                        and (current.st_dev, current.st_ino) == identity):
+                    tmp.unlink()
 
 
 def canonical_sha(payload: Any) -> str:
@@ -261,6 +311,7 @@ def build_blinded_analysis_bundle(
     readiness_summary: dict[str, Any],
     model_batch_char_budget: int = 160000,
     repository_identity: dict[str, Any] | None = None,
+    capability_reference_path: Path | None = None,
 ) -> dict[str, Any]:
     manifest = load_json(source_manifest_path, {})
     ledger = load_json(ledger_path, {})
@@ -293,7 +344,7 @@ def build_blinded_analysis_bundle(
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
         files[f"sources/{value}"] = file_sha(target)
-        authority_inputs[value] = file_sha(source)
+        authority_inputs[value] = normalized_file_sha(source)
         classification[value] = source_classification_signal(
             source.read_text(encoding="utf-8", errors="replace")
         )
@@ -307,7 +358,7 @@ def build_blinded_analysis_bundle(
         scrubbed, removed = scrub_capability_answers_with_paths(payload)
         atomic_json(target, scrubbed)
         files[name] = file_sha(target)
-        authority_inputs[relative(root, source)] = file_sha(source)
+        authority_inputs[relative(root, source)] = normalized_file_sha(source)
         transformations.append({
             "source_path": relative(root, source),
             "analysis_path": name,
@@ -325,13 +376,54 @@ def build_blinded_analysis_bundle(
         atomic_json(target, scrubbed)
         analysis_name = f"task-views/{source.name}"
         files[analysis_name] = file_sha(target)
-        authority_inputs[relative(root, source)] = file_sha(source)
+        authority_inputs[relative(root, source)] = normalized_file_sha(source)
         transformations.append({
             "source_path": relative(root, source),
             "analysis_path": analysis_name,
             "source_sha256": file_sha(source),
             "analysis_sha256": files[analysis_name],
             "removed_fields": removed,
+        })
+
+    # Task views carry descriptive/acceptance evidence, but completion status
+    # is authoritative only in the master Taskmaster export. Include a compact
+    # copy in the prepared bundle so runners can filter retired views without
+    # treating a stale overlay status as the source of truth.
+    master_source = root / ".taskmaster/tasks/tasks.json"
+    if master_source.is_file():
+        master_payload = load_json(master_source, {})
+        master_rows = (master_payload.get("master") or {}).get("tasks") if isinstance(master_payload, dict) else None
+        if master_rows is None and isinstance(master_payload, dict):
+            master_rows = master_payload.get("tasks")
+        if not isinstance(master_rows, list):
+            raise ValueError("invalid master task export")
+        if any(not isinstance(row, dict) for row in master_rows):
+            raise ValueError("invalid master task export row")
+        task_rows = [
+                {
+                    "id": row.get("id", row.get("taskmaster_id")),
+                    "taskmaster_id": row.get("taskmaster_id", row.get("id")),
+                    "status": row.get("status", "active"),
+                }
+                for row in master_rows
+            ]
+        # Keep the Taskmaster container shape while using the canonical
+        # taskmaster_id/status projection. Consumers that understand the
+        # compact top-level form remain supported by the compatibility helper.
+        master_payload = {
+            "schema_version": "newrouge.task-master-statuses.v1",
+            "master": {"tasks": task_rows},
+        }
+        master_target = out_dir / "task-master.json"
+        atomic_json(master_target, master_payload)
+        files["task-master.json"] = file_sha(master_target)
+        authority_inputs[relative(root, master_source)] = normalized_file_sha(master_source)
+        transformations.append({
+            "source_path": relative(root, master_source),
+            "analysis_path": "task-master.json",
+            "source_sha256": file_sha(master_source),
+            "analysis_sha256": files["task-master.json"],
+            "removed_fields": [],
         })
 
     batch_index = _write_model_batches(
@@ -348,6 +440,31 @@ def build_blinded_analysis_bundle(
 
     atomic_json(out_dir / "readiness-summary.json", readiness_summary)
     files["readiness-summary.json"] = file_sha(out_dir / "readiness-summary.json")
+    if capability_reference_path is not None:
+        # Explicit diagnostics are retained for migration/research callers, but
+        # the normal Capability workflow deliberately omits this input so a
+        # previous project's grouping cannot anchor a new project's model.
+        reference = load_json(capability_reference_path, {})
+        if reference.get("schema_version") != "newrouge.capabilities.v1":
+            raise ValueError("invalid capability reference")
+        target = out_dir / "capability-reference.v1.json"
+        # Keep only granularity signals. Full historical descriptions and
+        # source mappings consume model context and invite copying stale IDs.
+        compact = {
+            "schema_version": "newrouge.capability-reference.v1",
+            "reference_capabilities": [
+                {
+                    "capability_id": row.get("capability_id"),
+                    "title": row.get("title"),
+                    "requirement_ids": row.get("requirement_ids", []),
+                }
+                for row in reference.get("capabilities", [])
+                if isinstance(row, dict)
+            ],
+        }
+        atomic_json(target, compact)
+        files["capability-reference.v1.json"] = file_sha(target)
+        authority_inputs[relative(root, capability_reference_path)] = normalized_file_sha(capability_reference_path)
     for row in readiness_summary.get("tasks", []):
         if not isinstance(row, dict):
             continue
@@ -356,10 +473,25 @@ def build_blinded_analysis_bundle(
             continue
         path = repo_path(root, rel_path)
         if path.is_file():
-            authority_inputs[rel_path] = file_sha(path)
+            authority_inputs[rel_path] = normalized_file_sha(path)
+    from _capability_task_evidence import CATALOG, encoding_mode, freeze_reference_catalog
+    task_encoding = encoding_mode()
+    if task_encoding == "lossless-v1":
+        reference_rows = [row for path in task_view_paths for row in load_json(out_dir / "task-views" / path.name, [])]
+        reference_rows.extend(load_json(out_dir / "semantic-requirements.v1.json", {}).get("requirements", []))
+        catalog = freeze_reference_catalog(root.resolve(), reference_rows)
+        atomic_json(out_dir / CATALOG, catalog)
+        files[CATALOG] = file_sha(out_dir / CATALOG)
+        for entries in catalog.values():
+            for target in entries.values():
+                if target["status"] == "valid":
+                    authority_inputs[target["path"]] = normalized_file_sha(repo_path(root, target["path"]))
     index = {
         "schema_version": "newrouge.planning-analysis-input.v1",
         "source_revision": ledger.get("source_revision") or manifest.get("source_revision"),
+        # Commit/dirty-worktree metadata is provenance only. It is deliberately
+        # excluded from the content identity below so advancing local main does
+        # not invalidate an otherwise identical planning input bundle.
         "repository_identity": dict(repository_identity or {}),
         "source_manifest_sha256": ledger.get("source_manifest_sha256") or manifest.get("manifest_sha256"),
         "files": files,
@@ -369,7 +501,11 @@ def build_blinded_analysis_bundle(
         "model_batch_index": batch_index,
         "source_declared_classification": classification,
     }
-    index["analysis_identity_sha256"] = canonical_sha(index)
+    if task_encoding != "raw":
+        index["task_view_encoding"] = task_encoding
+    identity_content = dict(index)
+    identity_content.pop("repository_identity", None)
+    index["analysis_identity_sha256"] = canonical_sha(identity_content)
     atomic_json(out_dir / "analysis-index.json", index)
     return index
 
@@ -383,21 +519,45 @@ def parse_model_json(path: Path) -> dict[str, Any]:
         if lines and (lines[-1].strip().startswith("~~~") or lines[-1].strip().startswith("```")):
             lines = lines[:-1]
         text = "\n".join(lines).strip()
-    payload = json.loads(text)
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError as exc:
+        preview = " ".join(text.split())[:240]
+        raise ValueError(
+            f"model output is not valid JSON at line {exc.lineno}, column {exc.colno}: {preview}"
+        ) from exc
     if not isinstance(payload, dict):
         raise ValueError("model output must be a JSON object")
     return payload
 
 
-def _runner_prefix(executable: Path) -> list[str]:
+def validate_output_schema(output_path: Path, schema_path: Path) -> None:
+    """Reject a runner response that does not satisfy its host-supplied schema."""
+    payload = json.loads(output_path.read_text(encoding="utf-8"))
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    try:
+        import jsonschema  # type: ignore
+    except ImportError:
+        required = schema.get("required", []) if isinstance(schema, dict) else []
+        if not isinstance(payload, dict) or any(key not in payload for key in required):
+            raise ValueError("model output does not satisfy required JSON schema fields")
+        return
+    errors = sorted(jsonschema.Draft202012Validator(schema).iter_errors(payload),
+                    key=lambda error: list(error.absolute_path))
+    if errors:
+        details = "; ".join(error.message for error in errors[:8])
+        raise ValueError(f"model output does not satisfy JSON schema: {details}")
+
+
+def _runner_prefix(executable: Path, *, suppress_bytecode: bool = False) -> list[str]:
     if executable.suffix.casefold() == ".py":
-        return [sys.executable, str(executable)]
+        return [sys.executable, *(["-B"] if suppress_bytecode else []), str(executable)]
     return [str(executable)]
 
 
-def inspect_isolated_runner(executable: Path) -> dict[str, Any]:
+def inspect_isolated_runner(executable: Path, *, suppress_bytecode: bool = False) -> dict[str, Any]:
     proc = subprocess.run(
-        [*_runner_prefix(executable), "--describe"],
+        [*_runner_prefix(executable, suppress_bytecode=suppress_bytecode), "--describe"],
         text=True,
         encoding="utf-8",
         errors="replace",
@@ -415,8 +575,8 @@ def inspect_isolated_runner(executable: Path) -> dict[str, Any]:
 def validate_runner_description(payload: dict[str, Any]) -> None:
     if payload.get("schema_version") != RUNNER_SCHEMA:
         raise ValueError("unsupported isolation runner schema")
-    if payload.get("filesystem_scope") != "workspace_only":
-        raise ValueError("formal Capability generation requires workspace-only filesystem reads")
+    if payload.get("filesystem_scope") not in {"workspace_only", "prompt_only"}:
+        raise ValueError("formal Capability generation requires workspace-only or prompt-only input")
     if payload.get("fresh_session_per_invocation") is not True:
         raise ValueError("formal Capability generation requires a fresh model session per invocation")
     if payload.get("can_read_outside_workspace") is not False:
@@ -425,6 +585,119 @@ def validate_runner_description(payload: dict[str, Any]) -> None:
         raise ValueError("isolation runner must report the model identity")
     if payload.get("model_tools") != []:
         raise ValueError("formal Capability generation requires a no-tools model session")
+
+
+def _cancel_owned_pipe_io(workers: list[threading.Thread]) -> None:
+    """Cancel blocking Windows pipe IO only on this process's recorded workers."""
+    if os.name != "nt":
+        return
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel.OpenThread.restype = wintypes.HANDLE
+    kernel.GetProcessIdOfThread.argtypes = [wintypes.HANDLE]
+    kernel.GetProcessIdOfThread.restype = wintypes.DWORD
+    kernel.CancelSynchronousIo.argtypes = [wintypes.HANDLE]
+    kernel.CancelSynchronousIo.restype = wintypes.BOOL
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel.CloseHandle.restype = wintypes.BOOL
+    for worker in workers:
+        if not worker.is_alive() or worker.native_id is None:
+            continue
+        # THREAD_TERMINATE permits IO cancellation, not thread termination here.
+        handle = kernel.OpenThread(0x0001 | 0x0800, False, worker.native_id)
+        if not handle:
+            continue
+        try:
+            if worker.is_alive() and kernel.GetProcessIdOfThread(handle) == os.getpid():
+                kernel.CancelSynchronousIo(handle)
+        finally:
+            kernel.CloseHandle(handle)
+
+
+def _stop_owned_pipe_workers(workers, stopping, *, timeout=0.5):
+    """Stop only recorded workers; close the check/read cancellation race.
+
+    A cancellation with no pending read is harmless but does not stop a later
+    read. Publish stop first, then cancel/join repeatedly within one fixed
+    cleanup window. Stream owners alone close their active buffered streams.
+    """
+    stopping.set()
+    deadline = time.monotonic() + timeout
+    failures = []
+    while any(worker.is_alive() for worker in workers):
+        try:
+            _cancel_owned_pipe_io(workers)
+        except BaseException as error:
+            # Still attempt the exit handshake if cancellation itself fails.
+            failures.append(type(error).__name__ + ": " + str(error))
+        for worker in workers:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            if worker.is_alive():
+                worker.join(timeout=min(0.01, remaining))
+        if time.monotonic() >= deadline:
+            break
+    if any(worker.is_alive() for worker in workers):
+        raise RuntimeError("host pipe cleanup incomplete: owned worker did not acknowledge stop")
+    if failures:
+        raise RuntimeError("host pipe cancellation failed: " + "; ".join(failures))
+
+
+class _WindowsRunnerOutput:
+    """Own one merged stdout reader so timeout cleanup never closes its active IO."""
+    def __init__(self, proc):
+        self.proc = proc
+        self.output = None
+        self.error = None
+        self.parts = []
+        self.done = threading.Event()
+        self.stopping = threading.Event()
+        self.worker = threading.Thread(target=self._read, daemon=True, name="planning-runner-output")
+        self.worker.start()
+
+    def _read(self):
+        text_mode = getattr(self.proc.stdout, "encoding", None) is not None
+        stream = self.proc.stdout.buffer if text_mode else self.proc.stdout
+        try:
+            # read1 returns each available successful OS read; a later cancelled
+            # read must not discard bytes already delivered before the timeout.
+            while not self.stopping.is_set():
+                part = stream.read1(65536)
+                if not part:
+                    break
+                self.parts.append(part)
+        except (OSError, ValueError) as error:
+            self.error = error
+        finally:
+            try:
+                raw = b"".join(self.parts)
+                self.output = (raw.decode(self.proc.stdout.encoding, errors=self.proc.stdout.errors)
+                    .replace("\r\n", "\n").replace("\r", "\n")) if text_mode else raw
+            finally:
+                try:
+                    self.proc.stdout.close()
+                finally:
+                    self.done.set()
+
+    def communicate(self, timeout):
+        deadline = time.monotonic() + timeout
+        if not self.done.wait(timeout):
+            raise subprocess.TimeoutExpired(self.proc.args, timeout)
+        if self.error is not None:
+            raise self.error
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(self.proc.args, timeout, output=self.output)
+        self.proc.wait(timeout=remaining)
+        return self.output, None
+
+    def cancel(self):
+        _stop_owned_pipe_workers([self.worker], self.stopping)
+        self.proc.wait(timeout=0.5)
+        return self.output
 
 
 def _terminate_process_tree(proc: subprocess.Popen[str]) -> None:
@@ -459,14 +732,27 @@ def run_isolated_model(
     prompt_path: Path,
     output_path: Path,
     timeout_sec: int,
+    synthesis_timeout_sec: int | None = None,
+    output_schema: Path | None = None,
+    model_request_budget: int | None = None,
+    execution_log: Path | None = None,
+    wall_timeout_sec: int | None = None,
+    suppress_bytecode: bool = False,
+    reasoning_effort: str | None = None,
 ) -> dict[str, Any]:
     cmd = [
-        *_runner_prefix(executable),
+        *_runner_prefix(executable, suppress_bytecode=suppress_bytecode),
         "--workspace", str(workspace),
         "--prompt-file", str(prompt_path),
         "--output", str(output_path),
         "--timeout-sec", str(timeout_sec),
     ]
+    if synthesis_timeout_sec is not None:
+        cmd.extend(["--synthesis-timeout-sec", str(max(1, int(synthesis_timeout_sec)))])
+    if output_schema is not None:
+        cmd.extend(["--output-schema", str(output_schema)])
+    if model_request_budget is not None:
+        cmd.extend(["--model-request-budget", str(max(0, int(model_request_budget)))])
     kwargs: dict[str, Any] = {
         "text": True,
         "encoding": "utf-8",
@@ -474,27 +760,102 @@ def run_isolated_model(
         "stdout": subprocess.PIPE,
         "stderr": subprocess.STDOUT,
     }
+    if reasoning_effort is not None:
+        if reasoning_effort != 'high':raise ValueError('isolated_runner_requires_high')
+        kwargs['env']={**os.environ,'NEWROGUE_CODEX_REASONING_EFFORT':reasoning_effort}
     if os.name == "nt":
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     else:
         kwargs["start_new_session"] = True
-    proc = subprocess.Popen(cmd, **kwargs)
+    if execution_log is not None:
+        # The audit must retain exact OS output bytes, even for malformed UTF-8.
+        kwargs["text"] = False
+        kwargs.pop("encoding")
+        kwargs.pop("errors")
+    started = time.monotonic()
     try:
-        stdout, _stderr = proc.communicate(timeout=max(timeout_sec + 30, 60))
-    except subprocess.TimeoutExpired as exc:
-        _terminate_process_tree(proc)
-        stdout, _stderr = proc.communicate()
-        raise TimeoutError(
-            f"isolated model runner timed out after {timeout_sec}s: {stdout[-2000:]}"
-        ) from exc
-    except BaseException:
-        _terminate_process_tree(proc)
-        proc.communicate(timeout=15)
+        proc = subprocess.Popen(cmd, **kwargs)
+    except OSError as error:
+        if execution_log is not None:
+            try:
+                atomic_json(execution_log, {"command": cmd, "returncode": None, "status": "launch_failed",
+                    "runner_dispatch_count": 0, "active_elapsed_seconds": time.monotonic() - started,
+                    "stdout_base64": "", "stdout": ""})
+            except BaseException as log_error:
+                BaseException.add_note(error, "host_execution_log_failed: " + type(log_error).__name__ + ": " + str(log_error))
         raise
+    def persist_execution(stdout: str | bytes, status: str, *, original_error=None, cleanup_errors=()) -> None:
+        if execution_log is not None:
+            raw = stdout if isinstance(stdout, bytes) else stdout.encode("utf-8")
+            atomic_json(execution_log, {"command": cmd, "returncode": proc.returncode,
+                "status": status, "runner_dispatch_count": 1,
+                "active_elapsed_seconds": time.monotonic() - started,
+                "stdout_base64": base64.b64encode(raw).decode("ascii"),
+                "stdout": raw.decode("utf-8", errors="replace"),
+                **({"original_error": {"type": type(original_error).__name__, "detail": str(original_error)},
+                    "cleanup_errors": cleanup_errors} if original_error is not None else {})})
+    def cleanup_after_error(error, status):
+        # Cleanup is best effort, but every failure and every byte already read
+        # must survive it. In particular cancel() may itself time out or raise.
+        failures = []
+        stdout = (getattr(error, "output", None) or (b"" if execution_log is not None else ""))
+        try:
+            _terminate_process_tree(proc)
+        except BaseException as cleanup_error:
+            failures.append({"stage": "terminate", "type": type(cleanup_error).__name__, "detail": str(cleanup_error)})
+        try:
+            if capture is not None:
+                stdout = capture.cancel()
+            else:
+                stdout, _ = proc.communicate(timeout=15)
+        except BaseException as cleanup_error:
+            failures.append({"stage": "capture", "type": type(cleanup_error).__name__, "detail": str(cleanup_error)})
+            # The reader appends only completed reads. Take one immutable snapshot
+            # even if it has not reached EOF; never wait on its buffered lock.
+            if capture is not None:
+                stdout = b"".join(tuple(capture.parts))
+            elif getattr(cleanup_error, "output", None) is not None:
+                stdout = cleanup_error.output
+        finally:
+            try:
+                proc.wait(timeout=0.5)
+            except BaseException as cleanup_error:
+                failures.append({"stage": "reap", "type": type(cleanup_error).__name__, "detail": str(cleanup_error)})
+            try:
+                persist_execution(stdout or (b"" if execution_log is not None else ""), status,
+                    original_error=error, cleanup_errors=failures)
+            except BaseException as log_error:
+                failures.append({"stage": "execution_log", "type": type(log_error).__name__, "detail": str(log_error)})
+            if failures:
+                BaseException.add_note(error, "host_cleanup: " + json.dumps(failures, ensure_ascii=False))
+        return stdout or (b"" if execution_log is not None else "")
+    capture = None
+    try:
+        effective_timeout = (max(timeout_sec + max(0, synthesis_timeout_sec or 0) + 30, 60)
+                             if wall_timeout_sec is None else max(1, wall_timeout_sec))
+        capture = _WindowsRunnerOutput(proc) if os.name == "nt" else None
+        stdout, _stderr = (capture.communicate(effective_timeout) if capture is not None else
+                           proc.communicate(timeout=effective_timeout))
+    except subprocess.TimeoutExpired as exc:
+        stdout = cleanup_after_error(exc, "timeout")
+        error = TimeoutError(
+            f"isolated model runner timed out after {effective_timeout}s: {stdout[-2000:]}"
+        )
+        for note in getattr(exc, "__notes__", ()):
+            BaseException.add_note(error, note)
+        raise error from exc
+    except BaseException as exc:
+        cleanup_after_error(exc, "interrupted")
+        raise
+    persist_execution(stdout, "completed" if proc.returncode == 0 else "failed")
+    if isinstance(stdout, bytes):
+        stdout = stdout.decode("utf-8", errors="strict")
     if proc.returncode != 0:
         raise RuntimeError(f"isolated model runner failed: {stdout.strip()}")
     if not output_path.is_file():
         raise RuntimeError("isolated model runner produced no output")
+    if output_schema is not None:
+        validate_output_schema(output_path, output_schema)
     receipt = {}
     for line in reversed(stdout.splitlines()):
         line = line.strip()

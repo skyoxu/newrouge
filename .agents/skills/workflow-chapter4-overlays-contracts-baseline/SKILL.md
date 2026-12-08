@@ -78,7 +78,7 @@ Refresh optional evidence after new business-repo logs are generated:
 ```powershell
 py -3 scripts/python/update_workflow_chapter_skills.py <business-repo>
 py -3 scripts/python/update_workflow_chapter_skills.py <business-repo-a>,<business-repo-b>
-```\n
+```
 
 ## Milestone incremental scope
 
@@ -86,3 +86,9 @@ py -3 scripts/python/update_workflow_chapter_skills.py <business-repo-a>,<busine
 - Per-page generation reads complete primary/companion sources and the current page. If the combined source context exceeds 180000 characters, narrow the selected page/source scope before model execution; do not proceed with truncated requirements.
 - Restrict `sync_task_overlay_refs.py` to the affected task ids. `--skip-done` is not an impact-analysis substitute.
 - Shared contract changes must name producer/consumer impact and an implementation owner before Chapter 6.
+
+## B 路线 Stage-4 绑定边界（Epic 5 Story 5.8 已切新增需求默认走 B，冻结存量 A 有界保留）
+
+- 统一 Task 来源解析（纯只读零落盘）：`py -3 -B scripts/python/dev_cli.py b-route-task-origin --task-id <id>`（`docs/workflows/b-route-task-origin-resolution.md`）按实时 `policy.v1.json`（Story 5.8 经 `OP-b-route-default-switch-58` 已将新增需求 `default_route` 切为 `"B"`，冻结存量 A 仍保持 `a_write_allowed: true`、`a_write_compatibility_retired=false`）将任务归类为 `B`、有界冻结 `A`、`explicit_not_enabled_a` 或 `blocked`，并汇总共享 Task 的适用计划集合与 `applicable_set_digest`。
+- Stage-4 绑定细化：`py -3 -B scripts/python/dev_cli.py b-route-chapter4-binding`（`docs/workflows/b-route-chapter4-binding.md`）在 3C 编译后细化生产契约与四部分定义（`domain_rules`、`csharp_adapter`、`binding`、`scene`），保持 3A/3B/3C 规划阶段与 Chapter 4–7 绑定实施阶段边界清晰。
+- journal 恢复（`public-sync-journal` 原始字节与后编辑保留）严格区分于模型 resume；Task 局部绑定不等同于 Flow 完成或累计 `full-MVG` 里程碑完成；`workspace_preview`/`attempt`/`stable`/`stabilized` 绝不推进 `knowledge/indexes/current.json`、`last-known-good.json` 或 `refs/heads/main`；已采纳 ADR（`docs/adr/ADR-0038-semantic-delivery-topology.md`、`docs/adr/ADR-0038-mvg-candidate-admission.md`、`docs/adr/ADR-0040-b-route-stages-authority-and-activation.md`）与 `Proposed` ADR 严格分离；Stage-4 绑定不授予 `runtime_verified=true` 或 A 退役。

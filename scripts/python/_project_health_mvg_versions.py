@@ -1,10 +1,36 @@
 """Read-only, provenance-limited GDD version and cumulative MVG projection."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
+from _b_route_codec import strict_json_loads
+from _b_route_knowledge_projection import (normalize_evidence_level, verify_receipt_seal,
+    _receipt_scope_kind as receipt_scope_kind)
 from _mvg_manifest import manifest_sha256
+from _mvg_requirement_routes import FIELD, memberships, trace_errors, authority_ids
+from _mvg_requirement_accounting import (VERIFICATION, EVIDENCE, verification_rows,
+    evidence_rows, accounting_summary, trace_evidence_validation)
+
+
+def attach_planning_routes(manifest: dict, proposal: dict, source: dict, *, requirement_ids, applied_manifest,
+                           read_source=None) -> bool:
+    """Attach descriptive routes only after the caller binds this exact manifest."""
+    if trace_errors(proposal, applied_manifest, requirement_ids):
+        return False
+    manifest[FIELD] = memberships(proposal)
+    manifest['coverage_table'] = proposal.get('coverage_table', [])
+    manifest['requirement_routes_source'] = source
+    manifest[VERIFICATION] = verification_rows(proposal)
+    manifest[EVIDENCE] = evidence_rows(proposal)
+    errors, valid = trace_evidence_validation(proposal, read_source=read_source)
+    manifest['requirement_accounting'] = accounting_summary(proposal, valid_evidence_keys=valid)
+    manifest['requirement_accounting']['evidence_errors'] = errors
+    from _mvg_planning_completion import FIELD as COMPLETION_FIELD, bound_report, unavailable
+    manifest[COMPLETION_FIELD] = (unavailable('Current Requirement evidence is missing or has changed.') if errors
+        else bound_report(proposal, applied_manifest, manifest.get('path')))
+    return True
 
 
 def build_overview(snapshot, details: list[dict], topology: dict, graph: dict) -> dict:
@@ -19,7 +45,14 @@ def build_overview(snapshot, details: list[dict], topology: dict, graph: dict) -
         registered.update(path for path in ('_bmad-output/gdd.md',) if path in paths)
     gdds = sorted(path for path in registered if path in paths and
                   (path.startswith('docs/gdd/') or path == '_bmad-output/gdd.md'))
-    trustworthy = topology.get('available') is True and topology.get('fresh') is True and topology.get('identity', {}).get('revision') == snapshot.commit
+    identity = topology.get('identity') if isinstance(topology.get('identity'), dict) else {}
+    trustworthy = (
+        topology.get('available') is True and topology.get('fresh') is True
+        and (
+            (identity.get('kind') == 'workspace' and identity.get('authority_ref') == 'local-workspace')
+            or identity.get('revision') == snapshot.commit
+        )
+    )
     blocks = {}
     if trustworthy:
         for block in topology.get('nodes', {}).get('source_blocks', []):
@@ -96,9 +129,32 @@ def build_overview(snapshot, details: list[dict], topology: dict, graph: dict) -
                           'task_ids': sorted(ids), 'test_ids': flow.get('test_ids', []),
                           'handoffs': flow.get('handoffs', []),
                           'version_ids': [version['id'] for version in versions if ids.intersection(version['task_ids'])]})
-        manifests.append({'path': path, 'sha256': manifest_sha256(data),
+        item = {'path': path, 'sha256': manifest_sha256(data),
                           'mvg_id': manifest.get('mvg_id'), 'coverage': manifest.get('coverage', {}),
-                          'flows': flows, 'tests': manifest.get('tests', [])})
+                          'flows': flows, 'tests': manifest.get('tests', []),
+                          FIELD: [], 'requirement_routes_source': None}
+        from _mvg_planning_completion import FIELD as COMPLETION_FIELD, unavailable
+        item[COMPLETION_FIELD] = unavailable()
+        traces = []
+        for trace_path in sorted(p for p in paths if p.startswith('docs/testing/mvg/planning/') and p.endswith('.json')):
+            try:
+                trace = json.loads(snapshot.read_text(trace_path))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(trace, dict):
+                continue
+            if (trace.get('applied_manifest_path') == path
+                    and trace.get('applied_manifest_sha256') == item['sha256']
+                    and trace.get('applied_manifest_candidate', trace.get('manifest_candidate')) == manifest):
+                traces.append((str(trace.get('applied_at_utc') or ''), trace_path, trace))
+        for _, trace_path, trace in sorted(traces, key=lambda row: (row[0], row[1]), reverse=True):
+            if attach_planning_routes(item, trace, {'kind': 'formal_planning_trace',
+                    'path': trace_path, 'sha256': snapshot.digest(trace_path)},
+                    requirement_ids=authority_ids({'requirements': topology.get('nodes', {}).get('requirements', [])})
+                    if trustworthy else set(), applied_manifest=manifest,
+                    read_source=lambda ref: snapshot.read_bytes(ref) if ref in paths else None):
+                break
+        manifests.append(item)
     return {'schema_version': 'newrouge.knowledge-mvg-overview.v1', 'revision': snapshot.commit,
             'topology_fresh': trustworthy, 'versions': versions, 'manifests': manifests,
             'limitations': 'GDD source-set registration and static scene reachability do not prove Chapter 3 consumption or playability. Historical GDD revisions require separately published provenance.'}
@@ -118,16 +174,66 @@ def with_runtime_evidence(overview: dict, root: Path) -> dict:
             continue
         for path in runs:
             try:
-                summary = json.loads(path.read_text(encoding='utf-8'))
+                summary = strict_json_loads(path.read_bytes())
             except (OSError, ValueError):
+                continue
+            if not isinstance(summary, dict):
                 continue
             if (summary.get('manifest') != manifest['path'] or summary.get('manifest_sha256') != manifest['sha256']
                     or summary.get('mode') != 'run' or summary.get('source_revision') != overview.get('revision')
                     or summary.get('base_commit') != overview.get('revision')):
                 continue
-            copy['evidence'] = {'status': 'passed' if summary.get('status') == 'passed' and summary.get('runtime_verified') is True else 'failed',
-                                'run_id': summary.get('run_id'), 'reason': summary.get('reason', ''),
-                                'runtime_verified': summary.get('runtime_verified') is True}
+            fixture_only = summary.get('protocol_fixture_only') is True
+            receipt_path = path.parent / 'coverage-receipt.json'
+            receipt = None
+            receipt_bytes = b''
+            receipt_invalid = False
+            if receipt_path.is_file():
+                try:
+                    receipt_bytes = receipt_path.read_bytes()
+                    receipt = strict_json_loads(receipt_bytes)
+                except (OSError, ValueError):
+                    receipt = None
+                # A present receipt must be sealed; a corrupt or tampered receipt never
+                # falls back to crediting summary.json.
+                receipt_invalid = not (isinstance(receipt, dict) and verify_receipt_seal(receipt))
+                if isinstance(receipt, dict):
+                    fixture_only = fixture_only or (receipt.get('environment') or {}).get('protocol_fixture_only') is True
+            verified = summary.get('runtime_verified') is True and not fixture_only and not receipt_invalid
+            status = 'passed' if summary.get('status') == 'passed' and verified else 'failed'
+            reason = summary.get('reason', '')
+            scope_kind = None
+            if status == 'passed' and summary.get('workspace_dirty'):
+                status, reason = 'not_verified', 'Run executed on a dirty workspace; not a main fact.'
+            if status == 'passed' and isinstance(receipt, dict):
+                scope_kind = receipt_scope_kind(receipt)
+                coverage = manifest.get('coverage') if isinstance(manifest.get('coverage'), dict) else {}
+                if scope_kind != 'cumulative' and coverage.get('mode', 'full') == 'full':
+                    status, reason = 'partial', 'Scoped receipt does not verify the cumulative full manifest.'
+            if receipt_invalid:
+                reason = 'coverage-receipt.json is corrupt, unsealed or tampered.'
+            copy['evidence'] = {'status': status, 'run_id': summary.get('run_id'), 'reason': reason,
+                                'runtime_verified': verified and status == 'passed'}
+            if fixture_only:
+                copy['evidence']['protocol_fixture_only'] = True
+            if receipt_path.is_file():
+                copy['evidence'].update({
+                    'coverage_receipt_path': receipt_path.relative_to(root).as_posix() if receipt_path.is_relative_to(root) else str(receipt_path),
+                    'coverage_receipt_sha256': 'sha256:' + hashlib.sha256(receipt_bytes).hexdigest(),
+                    'coverage_receipt_valid': not receipt_invalid,
+                })
+            if isinstance(receipt, dict) and not receipt_invalid:
+                tiers = receipt.get('evidence_tiers') if isinstance(receipt.get('evidence_tiers'), dict) else {}
+                levels = {normalize_evidence_level(name) for name, bucket in tiers.items()
+                          if isinstance(bucket, dict) and bucket.get('passed')}
+                levels.discard('unverified')
+                copy['evidence'].update({
+                    'verified_scope': scope_kind or receipt_scope_kind(receipt),
+                    'verified_scope_id': receipt.get('scope_id'),
+                    'evidence_levels': sorted(levels),
+                    'protocol_fixture_only': fixture_only,
+                    'original_executed_at': receipt.get('original_executed_at') or receipt.get('finished_at') or summary.get('finished_at'),
+                })
             break
         result['manifests'].append(copy)
     return result

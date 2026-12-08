@@ -1,5 +1,6 @@
 /* Main navigation and explicit planning actions; use textContent for repository text. */
 (() => {
+  window.installKnowledgeOperationLock({root: document.querySelector('main')});
   const get = id => document.getElementById(id);
   const item = (tag, content, parent) => { const node = document.createElement(tag); node.textContent = String(content ?? ''); parent.append(node); return node; };
   const source = (path, parent) => { const link = item('a', path, parent); link.href = '/api/knowledge/source?path=' + encodeURIComponent(path); link.target = '_blank'; link.rel = 'noopener'; return link; };
@@ -11,6 +12,94 @@
   };
   let overview;
   let runInProgress = false;
+  let progressEpoch = -1;
+  let progressRequest = 0;
+  let progressLoading = null;
+  let progressContent = null;
+  async function loadProgress() {
+    if (progressLoading) return progressLoading;
+    const request = ++progressRequest;
+    progressLoading = renderProgress(request);
+    try { await progressLoading; }
+    finally { progressLoading = null; }
+  }
+  async function renderProgress(request) {
+    const response = await fetch('/api/knowledge/mvg-progress', {cache: 'no-store'});
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.reason || 'Unable to load completed Capabilities');
+    if (request !== progressRequest || payload.epoch < progressEpoch) return;
+    const sameEpoch = payload.epoch === progressEpoch;
+    progressEpoch = payload.epoch;
+    get('mvg-progress-status').textContent = `${payload.completed}/${payload.total} completed Capabilities · ${payload.status} · current: ${payload.current || 'none'} · runtime not verified${payload.reason ? ' · ' + payload.reason : ''}`;
+    const content = JSON.stringify({epoch: payload.epoch, run_id: payload.run_id,
+      items: payload.items || [], proposal: payload.proposal,
+      candidate_states: payload.candidate_states || [], budget_exhausted: Boolean(payload.budget_exhausted),
+      selection_block_reason: payload.selection_block_reason || null,
+      revoked: Boolean(payload.revoked), diagnostics: payload.diagnostics || []});
+    if (content === progressContent) return;
+    const display = get('mvg-progress-items');
+    const opened = new Set(sameEpoch ? Array.from(display.children)
+      .filter(row => row.tagName === 'DETAILS' && row.open).map(row => row.dataset.progressKey) : []);
+    display.replaceChildren();
+    progressContent = content;
+    for (const row of payload.items || []) item('p', `${row.capability_id} · ${row.provenance}`, display);
+    // Optional committed/candidate boundary, budget and six-field diagnostics.
+    for (const candidate of payload.candidate_states || []) item('p', `${candidate.status || 'candidate_in_progress'} · not adopted · ${candidate.candidate_id || ''}`, display);
+    if (payload.budget_exhausted) item('p', `budget exhausted · not recoverable${payload.selection_block_reason ? ' · ' + payload.selection_block_reason : ''}`, display);
+    if (payload.revoked) item('p', 'revoked · not recoverable', display);
+    for (const diag of payload.diagnostics || []) {
+      if (window.formatBRouteDiagnostic) display.append(window.formatBRouteDiagnostic(diag));
+      else item('p', JSON.stringify(diag), display);
+    }
+    if (payload.proposal) {
+      const manifest = payload.proposal.manifest_candidate || {};
+      for (const flow of manifest.flows || []) {
+        const row = document.createElement('details');
+        row.dataset.progressKey = 'flow:' + flow.id;
+        row.open = opened.has(row.dataset.progressKey);
+        item('summary', flow.id, row);
+        item('p', flow.outcome, row);
+        item('p', 'Tasks: ' + (flow.task_ids || []).join(', '), row);
+        for (const handoff of flow.handoffs || []) item('p', `${handoff.producer_task} → ${handoff.consumer_task} · owner ${handoff.owner_task} · ${handoff.behavior} · ${handoff.contract_ref}`, row);
+        display.append(row);
+      }
+      const complete = document.createElement('details');
+      complete.dataset.progressKey = 'complete';
+      complete.open = opened.has(complete.dataset.progressKey);
+      item('summary', 'Complete committed planning scope', complete);
+      item('pre', JSON.stringify(payload.proposal, null, 2), complete);
+      display.append(complete);
+    }
+  }
+  window.refreshMvgProgress = loadProgress;
+  const progressTimer = window.setInterval(() => {
+    loadProgress().catch(error => { get('mvg-progress-status').textContent = error.message; });
+    loadBRouteProgress();
+  }, 2000);
+  window.addEventListener('pagehide', () => window.clearInterval(progressTimer), {once: true});
+  get('mvg-clear').addEventListener('click', async () => {
+    if (runInProgress) return;
+    const button = get('mvg-clear'); button.disabled = true;
+    try {
+      const sessionResponse = await fetch('/api/knowledge/session', {cache: 'no-store'});
+      if (!sessionResponse.ok) throw new Error('Unable to start a verified session');
+      const session = await sessionResponse.json();
+      const response = await fetch('/api/knowledge/mvg-clear', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-Project-Health-Token': session.token},
+        body: JSON.stringify({})});
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.reason || 'Unable to clear generated MVG');
+      progressEpoch = payload.epoch;
+      ++progressRequest;
+      progressContent = null;
+      get('mvg-progress-items').replaceChildren();
+      get('mvg-progress-status').textContent = '0 completed Capabilities · generated MVG cleared · runtime not verified';
+      await load();
+      await loadProgress();
+      await loadBRouteProgress();
+    } catch (error) { get('mvg-progress-status').textContent = error.message; }
+    finally { button.disabled = false; }
+  });
   const selectedManifest = () => overview?.manifests.find(row => row.path === get('mvg-manifest-select').value);
   function updateRunButton() {
     const manifest = selectedManifest();
@@ -154,5 +243,20 @@
       updateRunButton();
     }
   });
+  async function loadBRouteProgress() {
+    const panel = document.querySelector('#b-route-planning-progress');
+    if (!panel || !window.loadBRoutePlanningState) return;
+    const status = get('b-route-progress-status'); const detail = get('b-route-progress-detail');
+    try {
+      const state = await window.loadBRoutePlanningState({mode: 'main'});
+      detail.replaceChildren();
+      const summary = window.renderBRouteProgressSummary(state, detail);
+      for (const diag of state.diagnostics || []) detail.append(window.formatBRouteDiagnostic(diag));
+      item('p', window.B_ROUTE_HONEST_NOTICE, detail);
+      status.textContent = `B-route ${state.status || 'unknown'} · ${state.planning_completeness || 'unknown'} · ${summary.partial ? 'partial_planning (committed prefix only)' : 'no partial prefix'} · ${summary.candidates} uncommitted candidate(s) · runtime not verified`;
+    } catch (error) { status.textContent = error.message; }
+  }
   load().catch(error => { get('mvg-status').textContent = error.message; });
+  loadProgress().catch(error => { get('mvg-progress-status').textContent = error.message; });
+  loadBRouteProgress();
 })();

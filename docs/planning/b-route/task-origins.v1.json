@@ -1,0 +1,113 @@
+{
+  "schema_version": "newrouge.b-route-origins.v1",
+  "origins_id": "task-origins",
+  "revision": 6,
+  "tasks": [
+    {
+      "task_id": 134,
+      "source_refs": [
+        {
+          "owner": "source_manifest",
+          "ref": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-manifest.json",
+          "files": [
+            {
+              "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-manifest.json",
+              "raw_digest": "sha256:b88a9623cffe777721411d54f93cad84370bb5711c95769a820c425ead7f24ee"
+            }
+          ]
+        },
+        {
+          "owner": "source_ledger",
+          "ref": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-blocks.json",
+          "files": [
+            {
+              "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-blocks.json",
+              "raw_digest": "sha256:2daf768fe0e5bfcd0b5103ad5d0ec6194320a6ff22a8df61fe69b5e289f385ca"
+            }
+          ]
+        }
+      ],
+      "plan_refs": [
+        {
+          "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+          "schema_version": "newrouge.b-route-plan.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 1,
+          "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 5,
+          "digest": "sha256:27bb230702dc431e34c5b750f0015627be9e2087e0acdf27a4ca389d61bc9865",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ]
+    },
+    {
+      "task_id": 135,
+      "source_refs": [
+        {
+          "owner": "source_manifest",
+          "ref": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-manifest.json",
+          "files": [
+            {
+              "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-manifest.json",
+              "raw_digest": "sha256:b88a9623cffe777721411d54f93cad84370bb5711c95769a820c425ead7f24ee"
+            }
+          ]
+        },
+        {
+          "owner": "source_ledger",
+          "ref": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-blocks.json",
+          "files": [
+            {
+              "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-blocks.json",
+              "raw_digest": "sha256:2daf768fe0e5bfcd0b5103ad5d0ec6194320a6ff22a8df61fe69b5e289f385ca"
+            }
+          ]
+        }
+      ],
+      "plan_refs": [
+        {
+          "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+          "schema_version": "newrouge.b-route-plan.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 1,
+          "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ],
+      "binding_refs": [
+        {
+          "path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json",
+          "schema_version": "newrouge.b-route-binding.v1",
+          "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+          "revision": 5,
+          "digest": "sha256:27bb230702dc431e34c5b750f0015627be9e2087e0acdf27a4ca389d61bc9865",
+          "verification_mode": "raw",
+          "codec_version": null
+        }
+      ]
+    }
+  ],
+  "frozen_legacy_refs": [
+    {
+      "owner": "frozen_a_inventory",
+      "ref": "logs/ci/2026-11-26/b-route-protection/reward-52-prot/snapshot.json#/tasks",
+      "files": [
+        {
+          "path": "logs/ci/2026-11-26/b-route-protection/reward-52-prot/snapshot.json",
+          "raw_digest": "sha256:ded83f2cfeb0ca721d2c454b1b959008a83060a79865efdb893f14abe2142ffa"
+        }
+      ]
+    }
+  ]
+}

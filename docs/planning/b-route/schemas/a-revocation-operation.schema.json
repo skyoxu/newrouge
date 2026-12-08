@@ -1,0 +1,394 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "newrouge.b-route-a-revocation-operation.v1",
+  "title": "Auxiliary governed Story 5.10 conditional A-write revocation or policy-only compensation operation; not a formal record and never a source-code deleter",
+  "$defs": {
+    "Digest": {
+      "$ref": "newrouge.b-route-common.v1#/$defs/Digest"
+    },
+    "String": {
+      "$ref": "newrouge.b-route-adoption-operation.v1#/$defs/String"
+    },
+    "Reference": {
+      "$ref": "newrouge.b-route-adoption-operation.v1#/$defs/Reference"
+    },
+    "References": {
+      "$ref": "newrouge.b-route-adoption-operation.v1#/$defs/References"
+    },
+    "ScopeIds": {
+      "$ref": "newrouge.b-route-adoption-operation.v1#/$defs/ScopeIds"
+    },
+    "TaskIdList": {
+      "type": "array",
+      "items": {
+        "$ref": "newrouge.b-route-common.v1#/$defs/PositiveInteger"
+      },
+      "uniqueItems": true
+    },
+    "ExpectedBefore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy_raw_digest",
+        "origins_raw_digest",
+        "catalog_raw_digest"
+      ],
+      "properties": {
+        "policy_raw_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "origins_raw_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "catalog_raw_digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      }
+    },
+    "GateBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eligibility_status",
+        "authority_digest",
+        "prior_eligibility_ref",
+        "prior_eligibility_digest"
+      ],
+      "properties": {
+        "eligibility_status": {
+          "enum": [
+            "allowed",
+            "compensation_reviewed"
+          ]
+        },
+        "authority_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "prior_eligibility_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/String"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prior_eligibility_digest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "CompensatesRelation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation_id",
+        "frozen_digest",
+        "request_raw_digest",
+        "effects_digest"
+      ],
+      "properties": {
+        "operation_id": {
+          "$ref": "newrouge.b-route-common.v1#/$defs/FileId"
+        },
+        "frozen_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "request_raw_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "effects_digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      }
+    },
+    "Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "producer",
+        "operation_id",
+        "action",
+        "target_scope",
+        "contract_version",
+        "candidate_policy",
+        "candidate_policy_digest",
+        "expected_before",
+        "gate_binding"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "newrouge.b-route-a-revocation-request.v1"
+        },
+        "producer": {
+          "const": "a_revocation"
+        },
+        "operation_id": {
+          "$ref": "newrouge.b-route-common.v1#/$defs/FileId"
+        },
+        "action": {
+          "enum": [
+            "revoke_a_write_compatibility",
+            "compensate_a_revocation"
+          ]
+        },
+        "target_scope": {
+          "const": "policy:default"
+        },
+        "contract_version": {
+          "const": "newrouge.b-route-policy.v1"
+        },
+        "candidate_policy": {
+          "$ref": "newrouge.b-route-policy.v1"
+        },
+        "candidate_policy_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "expected_before": {
+          "$ref": "#/$defs/ExpectedBefore"
+        },
+        "gate_binding": {
+          "$ref": "#/$defs/GateBinding"
+        },
+        "compensates": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CompensatesRelation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Allocations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy_id",
+        "policy_revision",
+        "target_scope",
+        "contract_version",
+        "preserved_b_task_ids",
+        "task_definitions"
+      ],
+      "properties": {
+        "policy_id": {
+          "$ref": "#/$defs/String"
+        },
+        "policy_revision": {
+          "$ref": "newrouge.b-route-common.v1#/$defs/PositiveInteger"
+        },
+        "target_scope": {
+          "const": "policy:default"
+        },
+        "contract_version": {
+          "const": "newrouge.b-route-policy.v1"
+        },
+        "preserved_b_task_ids": {
+          "$ref": "#/$defs/TaskIdList"
+        },
+        "task_definitions": {
+          "type": "object",
+          "patternProperties": {
+            "^[0-9]+$": {
+              "$ref": "#/$defs/Digest"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "Target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "schema_version",
+        "before_raw_digest",
+        "after_payload",
+        "after_raw_digest",
+        "verification_mode"
+      ],
+      "properties": {
+        "path": {
+          "const": "docs/planning/b-route/policy.v1.json"
+        },
+        "schema_version": {
+          "const": "newrouge.b-route-policy.v1"
+        },
+        "before_raw_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "after_payload": {
+          "$ref": "newrouge.b-route-policy.v1"
+        },
+        "after_raw_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "verification_mode": {
+          "const": "immutable_bytes"
+        }
+      }
+    },
+    "RevocationMeta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "target_scope",
+        "contract_version",
+        "candidate_policy_digest",
+        "policy_before_digest",
+        "policy_after_digest",
+        "origins_digest",
+        "catalog_before_digest",
+        "gate_authority_digest",
+        "applicable_lease_scopes",
+        "preserved_b_task_ids",
+        "journal_deletes_source_code",
+        "automatic_source_code_restoration"
+      ],
+      "properties": {
+        "action": {
+          "enum": [
+            "revoke_a_write_compatibility",
+            "compensate_a_revocation"
+          ]
+        },
+        "target_scope": {
+          "const": "policy:default"
+        },
+        "contract_version": {
+          "const": "newrouge.b-route-policy.v1"
+        },
+        "candidate_policy_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "policy_before_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "policy_after_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "origins_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "catalog_before_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "gate_authority_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "applicable_lease_scopes": {
+          "$ref": "#/$defs/ScopeIds"
+        },
+        "preserved_b_task_ids": {
+          "$ref": "#/$defs/TaskIdList"
+        },
+        "journal_deletes_source_code": {
+          "const": false
+        },
+        "automatic_source_code_restoration": {
+          "const": false
+        }
+      }
+    },
+    "Frozen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "producer",
+        "request",
+        "allocations",
+        "scope_ids",
+        "authority_refs",
+        "targets",
+        "revocation_meta"
+      ],
+      "properties": {
+        "producer": {
+          "const": "a_revocation"
+        },
+        "request": {
+          "$ref": "#/$defs/Request"
+        },
+        "allocations": {
+          "$ref": "#/$defs/Allocations"
+        },
+        "scope_ids": {
+          "$ref": "#/$defs/ScopeIds"
+        },
+        "authority_refs": {
+          "$ref": "#/$defs/References"
+        },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "$ref": "#/$defs/Target"
+          }
+        },
+        "revocation_meta": {
+          "$ref": "#/$defs/RevocationMeta"
+        }
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "codec_version",
+    "operation_id",
+    "state",
+    "request_raw_base64",
+    "request_raw_digest",
+    "request_digest",
+    "frozen",
+    "frozen_digest"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "newrouge.b-route-a-revocation-operation.v1"
+    },
+    "codec_version": {
+      "type": "string"
+    },
+    "operation_id": {
+      "$ref": "newrouge.b-route-common.v1#/$defs/FileId"
+    },
+    "state": {
+      "enum": [
+        "prepared",
+        "reserved"
+      ]
+    },
+    "request_raw_base64": {
+      "type": "string"
+    },
+    "request_raw_digest": {
+      "$ref": "#/$defs/Digest"
+    },
+    "request_digest": {
+      "$ref": "#/$defs/Digest"
+    },
+    "frozen": {
+      "$ref": "#/$defs/Frozen"
+    },
+    "frozen_digest": {
+      "$ref": "#/$defs/Digest"
+    }
+  }
+}

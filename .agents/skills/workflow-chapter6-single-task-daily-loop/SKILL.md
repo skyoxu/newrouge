@@ -38,9 +38,9 @@ Use the top-level Chapter 6 orchestrator unless active-task or chapter6-route al
 
 ## Evidence Rule
 
-Start recovery with the compact `resume-task --recommendation-only` and `chapter6-route --recommendation-only` projections. Expand only the artifacts needed for the selected decision: open summary/repair/review sidecars when their fields are insufficient, and read `run-events.jsonl` only when event ordering or turn history matters. Historical logs are evidence, not current instructions.
+Start recovery with the compact `resume-task --recommendation-only` and `chapter6-route --recommendation-only` projections. Both `--recommendation-only` entrypoints are strictly read-only (zero disk writes: never repairing active-task sidecars, never writing `docs/technical-debt.md`, and never writing summary files) and revalidate live B-route InputSet, Chapter 5 readiness, Stage-5 obligations, pending/post-edit journals, Story 2.9 epoch/reopen revocations, and real-time Task/dependency eligibility before returning any recommendation. Never trust cached `ready`/`ok` flags in `summary.json`, `latest.json`, or `active-task` to bypass live revalidation. Expand only the artifacts needed for the selected decision: open summary/repair/review sidecars when their fields are insufficient, and read `run-events.jsonl` only when event ordering or turn history matters. Historical logs are evidence, not current instructions.
 
-A `logs/ci/knowledge-context/**` file is a separate shadow routing artifact. It is not part of `summary.json`, `execution-context.json`, `latest.json`, or the review sidecar protocol.
+A `logs/ci/knowledge-context/**` file is a separate shadow routing artifact. It is not part of `summary.json`, `execution-context.json`, `latest.json`, or the review sidecar protocol. Deleting `active-task` or `latest.json`, opening a new `run_id`, switching entrypoints, or rebuilding Knowledge never clears durable `rerun_guard`, stop-loss, failure budgets, or Story 2.9 epoch/reopen revocations.
 
 ## Required Reading
 
@@ -79,7 +79,7 @@ Refresh optional evidence after new business-repo logs are generated:
 ```powershell
 py -3 scripts/python/update_workflow_chapter_skills.py <business-repo>
 py -3 scripts/python/update_workflow_chapter_skills.py <business-repo-a>,<business-repo-b>
-```\n
+```
 
 ## Milestone incremental consumption
 
@@ -88,3 +88,9 @@ py -3 scripts/python/update_workflow_chapter_skills.py <business-repo-a>,<busine
 - A stale readiness binding, unresolved change, or task mismatch blocks before RED.
 - If task/contract scope changes during implementation, stop and regenerate Chapter 5 readiness/handoff instead of widening the current RED/GREEN context.
 - Task-local success is not milestone acceptance; cumulative MVG closure remains a separate same-revision run.
+- Page triggers (`POST /api/knowledge/b-route`, `project_health_runtime.py`, and `/api/knowledge/mvg-run`) must enforce the exact same live Chapter 6 gate, dynamic `InputSet`, eligibility, and business-scope leases as `cli`/`direct`/`resume`/`route`; `preview` and `workspace` triggers must never advance `current.json`, `last-known-good.json`, `latest.json`, or `refs/heads/main`. Verify five-entrypoint parity and Epic 3 -> Epic 4 handoff via `py -3 -B scripts/python/dev_cli.py b-route-entrypoint-parity` (`docs/workflows/b-route-entrypoint-parity.md`).
+
+## B 路线门禁、恢复、缺陷路由与完成裁决边界（Epic 5 Story 5.8 已切新增需求默认走 B，冻结存量 A 有界保留）
+
+- 统一实施门禁（CLI、直接通道、`_mvg_obligations.py` 与页面触发共用）：`py -3 -B scripts/python/dev_cli.py b-route-chapter6-gate`（`docs/workflows/b-route-chapter6-gate.md`）配合实时恢复/路由重验（`docs/workflows/b-route-chapter6-recovery.md`）与缺陷分类路由 `py -3 -B scripts/python/dev_cli.py b-route-defect-routing`（`docs/workflows/b-route-defect-routing.md`）。Story 5.8 经 `OP-b-route-default-switch-58` 切换后新增需求全入口默认走 B 且缺证拒绝，冻结存量 A 仅在 `allowed_a_operations` 边界内运行（`a_write_compatibility_retired=false`）。Stage 3A/3B/3C 规划与 Chapter 4–7 实施严格分离，模型 resume 绝不旁路持久化 journal 恢复与后编辑保留。
+- 范围验证与证据复用：经 `py -3 -B scripts/python/dev_cli.py b-route-verification-scope`（`docs/workflows/b-route-verification-scope.md`）合成三类义务 `VerificationScope`，由 `py -3 -B scripts/python/dev_cli.py run-mvg-acceptance --verification-scope <scope.json>`（`docs/workflows/b-route-scope-runner.md`、`docs/workflows/b-route-evidence-reuse.md`）执行，再经 `py -3 -B scripts/python/dev_cli.py b-route-completion-verdict`（`docs/workflows/b-route-completion-verdict.md`）分别核对 Task 局部、目标 Flow、累计 `full-MVG` 里程碑与合法非 Flow 完成。Task 局部通过绝不等同于 Flow 或累计里程碑完成，`workspace_preview`/`workspace` 运行绝不推进 `main`，且门禁本身不授予 `runtime_verified=true`。

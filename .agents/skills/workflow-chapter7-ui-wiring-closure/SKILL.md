@@ -32,7 +32,9 @@ Start with self-check, then write-doc, then create-tasks only after the candidat
 
 ## Primary Command Or Action
 
-`py -3 scripts/python/dev_cli.py run-chapter7-ui-wiring --delivery-profile <profile> --self-check`
+- Legacy / full-repo self-check: `py -3 scripts/python/dev_cli.py run-chapter7-ui-wiring --delivery-profile <profile> --self-check`
+- B-route target-slice read-only UI closure (zero-write default, no whole-game wait, no global Knowledge refresh): `py -3 -B scripts/python/dev_cli.py b-route-chapter7-slice [--flow-id <flow-id>] [--slice <bucket>] [--task-id <id>] [--root <root>] [--profile <json>] [--evidence-dir <dir>] [--ui-evidence <json>] [--gap-input <json>] [--operation <op>] [--report <logs/ci/.../*.json>]`
+- Target-slice Chapter 7 orchestrator / backlog-gap options: pass `--slice <bucket>` (repeatable) and/or `--flow-id <flow-id>` (plus `--chapter7-profile-path <path>` and `--ui-evidence <json>` on `run-chapter7-backlog-gap`) to `dev_cli.py run-chapter7-ui-wiring` and `dev_cli.py run-chapter7-backlog-gap` (on active B-route repos, `--create-tasks` emits a read-only Story 3.1/3.2 governed delta candidate with `operations` instead of writing `.taskmaster/tasks/*.json`, and `dev_cli.py apply-chapter7-status-patch --patch <path> [--repo-root <root>]` preserves mature `done` status across all triplet views). See `docs/workflows/b-route-chapter7-slice.md`.
 
 ## Evidence Rule
 
@@ -73,3 +75,8 @@ Refresh optional evidence after new business-repo logs are generated:
 py -3 scripts/python/update_workflow_chapter_skills.py <business-repo>
 py -3 scripts/python/update_workflow_chapter_skills.py <business-repo-a>,<business-repo-b>
 ```
+
+## B 路线验证、缺陷路由与完成裁决边界（Epic 5 Story 5.8 已切新增需求默认走 B，冻结存量 A 有界保留）
+
+- Chapter 7 目标 slice 收口（`py -3 -B scripts/python/dev_cli.py b-route-chapter7-slice`、`docs/workflows/b-route-chapter7-slice.md`）共用实时 Chapter 6 门禁（`py -3 -B scripts/python/dev_cli.py b-route-chapter6-gate`、`docs/workflows/b-route-chapter6-gate.md`）、恢复边界（`docs/workflows/b-route-chapter6-recovery.md`）与缺陷返回阶段路由（`py -3 -B scripts/python/dev_cli.py b-route-defect-routing`、`docs/workflows/b-route-defect-routing.md`）。Story 5.8 经 `OP-b-route-default-switch-58` 切换后新增需求默认走 B，存量冻结 A 仍有界保留（`a_write_compatibility_retired=false`）。持久化 journal 恢复严格区分于模型 resume，Stage 3A/3B/3C 规划严格区分于 Chapter 4–7 实施与 UI 收口。
+- 端到端 UI 与 Flow 验证消费已封存 `VerificationScope`（`py -3 -B scripts/python/dev_cli.py b-route-verification-scope`、`docs/workflows/b-route-verification-scope.md`），经 `py -3 -B scripts/python/dev_cli.py run-mvg-acceptance --verification-scope <scope.json>`（`docs/workflows/b-route-scope-runner.md`、`docs/workflows/b-route-evidence-reuse.md`）执行，再经 `py -3 -B scripts/python/dev_cli.py b-route-completion-verdict`（`docs/workflows/b-route-completion-verdict.md`）分别裁决 Task 局部、目标 Flow 与累计 `full-MVG` 里程碑完成。Chapter 7 slice 收口绝不触发全局 Knowledge 刷新，绝不将 `workspace_preview`/`workspace` 状态发布至 `knowledge/indexes/current.json`、`last-known-good.json` 或 `refs/heads/main`，且不授予 `runtime_verified=true` 或整游戏已验收声明。

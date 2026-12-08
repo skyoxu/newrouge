@@ -40,7 +40,7 @@ Read the closeout contract through the repository root path `docs/workflows/chap
 ## Required Reading
 
 1. Read the Chapter 3 section in `workflow.md`.
-2. Read `docs/planning/semantic-topology/README.md` and ADR-0038.
+2. Read `docs/planning/semantic-topology/README.md`, `docs/adr/ADR-0038-semantic-delivery-topology.md`, and `docs/adr/ADR-0038-mvg-candidate-admission.md`.
 3. Read `.agents/skills/maintain-knowledge-base/SKILL.md` before any refresh/publication action.
 4. Optional business-repo reference files are regression evidence only and never define generation rules.
 
@@ -122,7 +122,7 @@ Read the closeout contract through the repository root path `docs/workflows/chap
 
 ## Maintenance
 
-Refresh optional business evidence with `py -3 scripts/python/update_workflow_chapter_skills.py <repo>` only after production rules above are updated in the template source.\n
+Refresh optional business evidence with `py -3 scripts/python/update_workflow_chapter_skills.py <repo>` only after production rules above are updated in the template source.
 
 ## Milestone incremental add mode
 
@@ -130,3 +130,9 @@ Refresh optional business evidence with `py -3 scripts/python/update_workflow_ch
 - Reuse intent ids only by stable `intent_key`; reserve every existing string task id.
 - Treat triplet generation as a reviewed create/update/reuse/retire patch. Never let generated defaults overwrite mature status, Acceptance, refs or metadata.
 - Export the reviewed affected ids explicitly and preserve master-native fields.
+
+## B 路线 3A 与 3C 入口（Epic 5 Story 5.8 已切新增需求默认走 B，冻结存量 A 有界保留）
+
+- 新增需求默认走 B（Story 5.8 经 `OP-b-route-default-switch-58` 提交 `policy_revision: 2`、`default_route: "B"`、`a_write_allowed: true`、`a_write_compatibility_retired=false`，存量冻结 A 在 `allowed_a_operations` 边界内保持活跃，A 退出留待 Story 5.9/5.10）。
+- Stage 3A 前置来源记账与独立审计：`py -3 -B scripts/python/dev_cli.py b-route-sources --stage prepare|account|audit|verify`（详见 `docs/workflows/b-route-source-accounting.md` 与 `docs/workflows/b-route-source-audit.md`）。Stage 3A 不创建 Task，严格区分于无 Task 3B 正式采纳（`py -3 -B scripts/python/dev_cli.py b-route-adoption`、`docs/workflows/b-route-adoption.md`）与 3C 三联编译。
+- Stage 3C 只读变更预览与受治理三联编译：`py -3 -B scripts/python/dev_cli.py b-route-task-preview`（`docs/workflows/b-route-task-preview.md`）与 `py -3 -B scripts/python/dev_cli.py b-route-task-compile`（`docs/workflows/b-route-task-compilation.md`）。Stage 3C 保留实时 `.taskmaster/tasks/tasks.json` 状态、支持共享 Task 多 scope 绑定、区分 journal 恢复（`public-sync-journal` / `apply-journal.json`）与模型 resume、区分 `workspace_preview`/`attempt`/`stable`/`stabilized` 与 `main` 发布，且遵循 `docs/adr/ADR-0038-semantic-delivery-topology.md`、`docs/adr/ADR-0038-mvg-candidate-admission.md` 与 `docs/adr/ADR-0040-b-route-stages-authority-and-activation.md`，末推 `catalog.v1.json` 而不授予 Chapter 5 readiness、Flow/里程碑完成或 A 退役。

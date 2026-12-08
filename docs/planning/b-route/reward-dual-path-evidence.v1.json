@@ -1,0 +1,1076 @@
+{
+  "schema_version": "newrouge.b-route-reward-dual-path-evidence.v1",
+  "story_key": "5-7-以windows真实输入完成奖励双路径取证",
+  "generated_at": "2026-12-01T07:13:13Z",
+  "environment_and_snapshot": {
+    "os_platform": "Windows-11-10.0.22621-SP0",
+    "windows_version": "Windows-10.0.22621",
+    "python_version": "3.12.11",
+    "dotnet_version": "8.0.415",
+    "dotnet_resolved_bin": "C:\\Program Files\\dotnet\\dotnet.exe",
+    "dotnet_genuine": true,
+    "godot_version": "4.5.1.stable.mono.official.f62fdbde1",
+    "godot_resolved_bin": "C:\\Godot\\Godot_v4.5.1-stable_mono_win64_console.exe",
+    "godot_bin_kind": "real_godot",
+    "godot_genuine": true,
+    "git_head_commit": "bdb044e2312a27353eba36ffc7fc3722bdba09f4",
+    "source_revision": "workspace:c698688b52c453504a764159306d58ca36e5c4add97a8ddbcca831c3a2823dd8",
+    "snapshot_digest": "c698688b52c453504a764159306d58ca36e5c4add97a8ddbcca831c3a2823dd8",
+    "workspace_dirty": true,
+    "scope_id": "sha256:3b2e5a265ff3aa59a101989f4bd8e0adc22ebbe891678ef0545849a52b8751d5",
+    "scope_input_set_digest": "sha256:c539c5b0c4165596b516a7e1a8e20e32aae2a447874d8c3b906e46aca42b5620",
+    "task_134_input_set_digest": "sha256:46edb21cf9aa641b42e866d39e06832d06af06a7d982a0e283e80e79f5594482",
+    "task_135_input_set_digest": "sha256:a961382bc187ec36908462c32b4ecfcdeb78110418d956b3b8988fc1d3288710",
+    "run1_id": "20261201T065250Z-d15c03e3",
+    "run1_manifest": "docs/testing/mvg/m1-critical.json",
+    "run1_receipt_path": "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json",
+    "run1_receipt_id": "sha256:96110c8ada6b2259f278e244b9953f4064cbbf5b8489ae8e1dfe50e349bf5e69",
+    "run1_automated_scope_passed": true,
+    "run1_runtime_verified": true,
+    "run1_challenge_input_passed": true,
+    "run2_id": "20261201T065732Z-3864a79d",
+    "run2_manifest": "docs/testing/mvg/reward-pilot.json",
+    "run2_receipt_path": "logs/ci/mvg-acceptance/20261201T065732Z-3864a79d/coverage-receipt.json",
+    "run2_receipt_id": "sha256:b46564dcce49e6eafe41f150a068f46ac89e579723be4999374d74f0aa893add",
+    "run2_automated_scope_passed": true,
+    "run2_runtime_verified": true,
+    "same_snapshot_digest_across_runs": true,
+    "run2_build_reuse_count": 0,
+    "run2_reused_test_count": 3,
+    "run2_reuse_rejection_count": 0,
+    "run2_per_test_dirs_isolated": true,
+    "run2_pollution_detected": false,
+    "run2_executed_tests_timestamps": [
+      {
+        "test_id": "static-wiring:scoped",
+        "reused": false,
+        "freshly_executed": true,
+        "original_executed_at": "2026-12-01T06:59:03.241020+00:00",
+        "reused_from_run_id": null,
+        "evidence_level": "static-wiring"
+      },
+      {
+        "test_id": "binding_obligation:PLAN-4ce0846fa35f4e91a84e2e32d8817285:obl:other:RQ-6e256744b6e642c1881e7e4f29ac147c",
+        "reused": false,
+        "freshly_executed": true,
+        "original_executed_at": "2026-12-01T06:59:04.558211+00:00",
+        "reused_from_run_id": null,
+        "evidence_level": "other-verification"
+      },
+      {
+        "test_id": "binding_obligation:PLAN-4ce0846fa35f4e91a84e2e32d8817285:obl:other:RQ-9f626520531f469baf53297cc6943a95",
+        "reused": false,
+        "freshly_executed": true,
+        "original_executed_at": "2026-12-01T06:59:07.031096+00:00",
+        "reused_from_run_id": null,
+        "evidence_level": "other-verification"
+      },
+      {
+        "test_id": "reward-core",
+        "reused": true,
+        "freshly_executed": false,
+        "original_executed_at": "2026-12-01T06:55:29.002377+00:00",
+        "reused_from_run_id": "20261201T065250Z-d15c03e3",
+        "evidence_level": "domain-xunit"
+      },
+      {
+        "test_id": "reward-idempotency",
+        "reused": true,
+        "freshly_executed": false,
+        "original_executed_at": "2026-12-01T06:56:36.228474+00:00",
+        "reused_from_run_id": "20261201T065250Z-d15c03e3",
+        "evidence_level": "scene-method"
+      },
+      {
+        "test_id": "reward-input",
+        "reused": true,
+        "freshly_executed": false,
+        "original_executed_at": "2026-12-01T06:56:42.305391+00:00",
+        "reused_from_run_id": "20261201T065250Z-d15c03e3",
+        "evidence_level": "engine-input"
+      }
+    ],
+    "tracked_file_digests": {
+      "Game.Core/Services/Reward/RewardProductionStateOwner.cs": "sha256:7c31a1673b3efa14d873e2ac015fb65f4b13331293d6d912db5f0417b24907bd",
+      "Game.Core/Services/Reward/RewardPresentationSnapshot.cs": "sha256:3742fef809208d24eae0481fdde8d05b9e1b9b6be9180d4b653e5b1f77e44d29",
+      "Game.Core/Services/Reward/RewardProductionCommandService.cs": "sha256:028c7d601de29363c6b25ae1021c96c2f45ed768a73a789a580198b7654ab40a",
+      "Game.Godot/Scenes/Reward.tscn": "sha256:182d5fd751460f448a120286d2ebba72c187fd00bbdceb03844d1c5cf549f6c0",
+      "Game.Godot/Scripts/Reward/RewardSceneThinAdapter.cs": "sha256:4c615f70777e56eab8fddb139f4540478d58a59e3a96d838e0ef74d100198dfe",
+      "Game.Godot/Scripts/Reward/RewardProductionSessionBridge.cs": "sha256:cb481da3c17377c9817c97264b7f5e5c49e1f23b9d820d26bc9beef762159ef9",
+      "Game.Godot/Scripts/RewardScene.gd": "sha256:a2047ea3dedc8feabc7014b0de7195e09807fe1004718a80cd358dc0d790deb7",
+      "Game.Godot/Scripts/Main.gd": "sha256:7cc1efc398672f91e80697a6a7eb04a98f460a5a506b0714bc80ab0eeb1d42aa",
+      "Game.Godot/Scripts/UI/MainMenu.cs": "sha256:0cca476f7ba3eaec257d1ef6c4e0a04f92a64ff3effb3146f8da4a3dbdfdd0de",
+      "Game.Core/Contracts/Offers/OfferItem.cs": "sha256:66a0f669f78470990475de3db13b8e4e35781df23b906f70079acd42f5c6243f",
+      "Game.Core/Contracts/Offers/OfferLockSnapshot.cs": "sha256:64fba974c434630051ecbdb2611d58c9c0d3977b8b54b0a9fa6a27c44f69b7cd",
+      "Game.Core/Contracts/Offers/OfferProvenance.cs": "sha256:9406baf70a264483e6375dc20ad41cb8088bf55a9e08ffe62a0e8ec9da0c15cd",
+      "Game.Core/Contracts/Offers/OfferSourceType.cs": "sha256:7ab30ba05edf75ca6520a2d73968ef9ca323e9d4535bbcc0c687b3e50cdc6b1a",
+      "Game.Core/Contracts/Interfaces/IOfferService.cs": "sha256:e55eaf2d13520f8042a4f2f76a4302f8d9c9cad8d28ea6da6f6911ce3166165d",
+      "Game.Core/Contracts/Events/RewardOfferLockedEvent.cs": "sha256:fcb45259bafd03d8cf03a645755e08c38fa99cd86ff04833dabc955aa48160c5",
+      "Game.Core/Contracts/Events/RewardOfferPresentedEvent.cs": "sha256:42fc1b4a57c4987477d55a076e168619c6b08b79c3e8020e069a8f0f61487b56",
+      "Game.Core/Contracts/Events/RewardOfferSelectedEvent.cs": "sha256:9c0edb85d32d1ffe6319437cb8310c5dbf5e0a20129d7b3c0a59c1d22a881d17",
+      "Game.Core/Contracts/Events/RewardOfferSkippedEvent.cs": "sha256:d62cfe090757e4982375a9b078151a911e36b573e8359d6eb413a44f56bd110c",
+      "Game.Core/Contracts/Save/AutosaveSnapshot.cs": "sha256:30d73ddc8738a41d1e48a23432f51aca10d6cbdc4adc6a43a3ef68b55ed7f0bf",
+      "Game.Core/Contracts/Save/ContinueMetadata.cs": "sha256:4e6672f7683d5b7a529c65ec6a2a804c191a6d19fc181140bc55ab753b1f0f1b",
+      "Tests.Godot/tests/Integration/Mvg/test_reward_input_journey.gd": "sha256:27bceda028e0c2a8b0d48c156e8efa4c889fe7c6ec488c40ba502621d80fca50",
+      "Tests.Godot/tests/Integration/Mvg/test_reward_claim_idempotency.gd": "sha256:e8a386581d8dab97806033c85f107e43374a1043e0afffc5bf870375e02cbba6",
+      "Tests.Godot/tests/Scenes/Reward/test_reward_thin_adapter_production_flow.gd": "sha256:aba72a5343a4f4e0163f825129360c2e5f027352b0e53f5c7d698c71a9e4bfca",
+      "Tests.Godot/tests/Scenes/Reward/test_reward_continue_and_reentry_boundary.gd": "sha256:9b7665619361327d431775383f0e5383d316e3f1476265f1fc7704af49e260e1",
+      "Tests.Godot/tests/Scenes/Reward/test_reward_scene_route_roundtrip.gd": "sha256:6ceec700031c5f4e58d4bfa1693f81c6fe968bb3fc20471530a2d983cad876f2",
+      "Game.Core.Tests/Services/Reward/RewardProductionCommandServiceTests.cs": "sha256:2a6ee7a09d626d1f0b5d439a292289a6f43d97a6eb182596314d161746c44e65",
+      "Game.Core.Tests/Services/Reward/RewardContinueBoundaryRecoveryTests.cs": "sha256:8e1d6eac5acc622fa202c9e566e3a6d72cd027fd95551ccbc9417eb5ae668496",
+      "Game.Core.Tests/Integration/MvgRewardOfferIntegrationTests.cs": "sha256:2ddad4196fbbcff5363e3c70469e60b1369c39810fc22759bd59cea47503677e",
+      "docs/testing/mvg/m1-critical.json": "sha256:9cdf22eb5a57381af037471252602c7cabf512137925d9c3fc1d6f7154e7de7a",
+      "docs/testing/mvg/m1-full.json": "sha256:c4c76893daed9cc1d3283d3e70ff0a82b87b1440f73049339142e75f69f524ef",
+      "docs/testing/mvg/reward-pilot.json": "sha256:1b16b9e3a4cbfc43097be8aeabcdc026a8867f238f4be42978deeb09b23700c4",
+      "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+      "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json": "sha256:da62f01d17d52607f1441c8da03201e64145df2ffce8005539f2bc4ef32fb11f",
+      "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/2.json": "sha256:7afcc4ce107881d84f94e39b49867daef04d4ac2d3408f72dd78eefd6995954f",
+      "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json": "sha256:fc00d13e724ab59ae9fa1f6347b842c66ddc99ec61891dbacc59c85e3fb1f24d",
+      "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/4.json": "sha256:b2845e7cd15bb8a3711715a15d3acdd2ffc3ecec766d1155997034f8d5eccb6a",
+      "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json": "sha256:27bb230702dc431e34c5b750f0015627be9e2087e0acdf27a4ca389d61bc9865",
+      "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462",
+      "docs/planning/b-route/commits/OP-reward-53-3c-20261128.json": "sha256:95fcd10657ffc58944a97219be49d17435773d5790b1a2b4719c6035116bbcc1",
+      "docs/planning/b-route/commits/OP-reward-53-ch4-20261128.json": "sha256:b3dd8595c65e007d8047a3f50a007edafe9ef77a8f674b57501b0f3ac915ac93",
+      "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json": "sha256:b89c2fe5bd80c2a9754eb24781974baee6ac5f6b4e01b80ba64ca031936b7d82",
+      "docs/planning/b-route/commits/OP-reward-57-ch4-20261130.json": "sha256:c0611227cac9d9bdcf29ece1d04f875342c5f810ec76cbe3d2a0c7040f72165a",
+      "docs/planning/b-route/commits/OP-reward-57-s5-20261130.json": "sha256:69f343cdb029b128fee848a47b1a9825a04936a385f96a49a75b747ed189a899"
+    },
+    "protocol_fixture_only": false,
+    "evidence_authenticity": "real_runtime",
+    "windows_os_proves_os_mouse_input": false
+  },
+  "dual_path_lineage": {
+    "plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+    "single_flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+    "logical_flow_key": "combat-reward-return",
+    "standalone_scene": {
+      "path": "Game.Godot/Scenes/Reward.tscn",
+      "raw_digest": "sha256:182d5fd751460f448a120286d2ebba72c187fd00bbdceb03844d1c5cf549f6c0"
+    },
+    "preserved_legacy_reference_task_ids": [
+      61,
+      83,
+      84,
+      85,
+      114,
+      115,
+      128
+    ],
+    "governed_b_task_ids": [
+      134,
+      135
+    ],
+    "old_done_covers_new_obligations": false,
+    "synonymous_duplicate_tasks_created": false,
+    "duplicate_apply_used_to_prove_two_paths": false,
+    "path_1_zero_task_formal_adoption": {
+      "story": "5.2",
+      "operation_id": "OP-reward-52-adopt-20261126",
+      "commit_receipt": {
+        "path": "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "raw_digest": "sha256:7295b58bf73a42ac2d30d2133cc1773786c1734dc43afcb5de46a0d96fe84462"
+      },
+      "adopted_plan": {
+        "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "raw_digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7"
+      },
+      "source_accounting_report": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/account-03/account/report.json",
+      "independent_source_audit_report": "logs/ci/2026-11-26/b-route-source-audit/reward-52-audit-r10/audit-01/report.json",
+      "admission_review_ref": "logs/ci/mvg-planning/reward-52-mvg-r9/accepted-chain/admission-review.json",
+      "change_tasks_present_at_adoption": 0,
+      "change_readiness_present_at_adoption": false,
+      "fake_witness_tasks_created": false
+    },
+    "path_2_mature_flow_incremental_undertaking": {
+      "stories": [
+        "5.3",
+        "5.4",
+        "5.5",
+        "5.6",
+        "5.7"
+      ],
+      "governed_operations": [
+        {
+          "operation_id": "OP-reward-53-3c-20261128",
+          "stage": "3C",
+          "commit_receipt": "docs/planning/b-route/commits/OP-reward-53-3c-20261128.json",
+          "binding_path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+          "outcome": "Compiled Task 134 (Producer NG-0090/GM-0234) and Task 135 (Consumer GM-0235) preserving 133 legacy tasks."
+        },
+        {
+          "operation_id": "OP-reward-53-ch4-20261128",
+          "stage": "4",
+          "commit_receipt": "docs/planning/b-route/commits/OP-reward-53-ch4-20261128.json",
+          "binding_path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/2.json",
+          "outcome": "Bound M1 BCL-only contract reuse, single owner RewardProductionStateOwner, and initial planned units."
+        },
+        {
+          "operation_id": "OP-reward-53-s5-20261128",
+          "stage": "5",
+          "commit_receipt": "docs/planning/b-route/commits/OP-reward-53-s5-20261128.json",
+          "binding_path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+          "outcome": "Bound cumulative MVG manifests (m1-critical, m1-full, reward-pilot) and non-Flow sinks."
+        },
+        {
+          "operation_id": "OP-reward-57-ch4-20261130",
+          "stage": "4",
+          "commit_receipt": "docs/planning/b-route/commits/OP-reward-57-ch4-20261130.json",
+          "binding_path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/4.json",
+          "outcome": "Promoted RewardProductionCommandService, RewardPresentationSnapshot, and RewardSceneThinAdapter to existing with verified implementation_reference raw_digests."
+        },
+        {
+          "operation_id": "OP-reward-57-s5-20261130",
+          "stage": "5",
+          "commit_receipt": "docs/planning/b-route/commits/OP-reward-57-s5-20261130.json",
+          "binding_path": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json",
+          "outcome": "Published active Stage-5 binding with executable inventory_b_route_reward_scope.py other_verification_ref and MVG obligations."
+        }
+      ],
+      "stage_chain_artifacts": {
+        "triplet_files": [
+          ".taskmaster/tasks/tasks.json",
+          ".taskmaster/tasks/tasks_back.json",
+          ".taskmaster/tasks/tasks_gameplay.json"
+        ],
+        "active_binding": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json",
+        "catalog": "docs/planning/b-route/catalog.v1.json",
+        "task_origins": "docs/planning/b-route/task-origins.v1.json",
+        "chapter5_readiness": [
+          "logs/ci/chapter5/readiness/task-134.json",
+          "logs/ci/chapter5/readiness/task-135.json"
+        ],
+        "chapter6_local_reports": [
+          "logs/ci/2026-11-30/story-5-7/xunit-reward-54-56.trx",
+          "logs/ci/2026-11-30/story-5-7/gdunit-reward-55-56/report_132/results.xml"
+        ],
+        "chapter7_slice_report": "logs/ci/2026-11-30/story-5-7/chapter7-slice.json",
+        "verification_scope": "logs/ci/2026-11-30/story-5-7/verification-scope.json",
+        "mvg_receipts": [
+          "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json",
+          "logs/ci/mvg-acceptance/20261201T065732Z-3864a79d/coverage-receipt.json"
+        ]
+      }
+    }
+  },
+  "seven_dimension_evidence_matrix": {
+    "dimensions_schema": [
+      "preparation_mode",
+      "input_mode",
+      "production_command_and_observed_outcome",
+      "runtime_environment",
+      "relevant_inputs_and_snapshot",
+      "raw_reports",
+      "stability_and_tier_classification"
+    ],
+    "windows_os_does_not_prove_os_mouse_input": {
+      "windows_host_verified": true,
+      "os_platform": "Windows-11-10.0.22621-SP0",
+      "os_mouse_input_proven": false,
+      "new_os_mouse_automation_added": false,
+      "rationale": "Executing headless/console Godot 4.5.1 Mono on Windows 11 proves Windows .NET/Godot runtime and InputEventAction dispatch, NOT OS-level cursor hit-testing, DPI scaling geometry, or window focus events."
+    },
+    "three_stability_classes": {
+      "planning_stability": {
+        "definition": "Deterministic 3A source accounting/audit identity and 3B formal adoption replay without Task/readiness drift.",
+        "evidence_refs": [
+          "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+          "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+          "scripts/python/_b_route_reward_no_task_adoption.py"
+        ]
+      },
+      "apply_idempotency": {
+        "definition": "Journaled two-phase commit/public-sync replay produces deterministic no-op without reallocating Task IDs, duplicating deltas, or overwriting live status/post-edits.",
+        "evidence_refs": [
+          "docs/planning/b-route/commits/OP-reward-53-3c-20261128.json",
+          "docs/planning/b-route/commits/OP-reward-57-ch4-20261130.json",
+          "docs/planning/b-route/commits/OP-reward-57-s5-20261130.json",
+          "logs/ci/2026-11-30/story-5-7/verify-b-route-reward-binding-verify.json"
+        ]
+      },
+      "reward_business_idempotency": {
+        "definition": "ADR-0032 first-display offer lock stability across re-entry/Continue and duplicate-submit guard (== 1 writeback on first confirm/skip, 0 duplicate writebacks, == 1 route transition, 0 RNG advancement on pure UI display/focus).",
+        "evidence_refs": [
+          "Game.Core/Services/Reward/RewardProductionStateOwner.cs",
+          "Game.Core/Services/Reward/RewardProductionCommandService.cs",
+          "Game.Godot/Scripts/Reward/RewardSceneThinAdapter.cs",
+          "logs/ci/2026-11-30/story-5-7/xunit-reward-54-56.trx",
+          "logs/ci/2026-11-30/story-5-7/gdunit-reward-55-56/report_132/results.xml",
+          "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json"
+        ]
+      }
+    },
+    "six_evidence_and_input_classes": {
+      "fixture_setup": {
+        "covered": true,
+        "satisfies_flow_handoff_alone": false,
+        "items": [
+          "Tests.Godot/tests/Integration/Mvg/reward_fixture.gd"
+        ],
+        "note": "Prepares deterministic post-combat Reward entry state; never substitutes for required Flow/manifest handoffs or real engine input."
+      },
+      "static_wiring_and_compile": {
+        "covered": true,
+        "satisfies_runtime_alone": false,
+        "items": [
+          "Game.Godot/Scenes/Reward.tscn",
+          "Game.Godot/Scripts/Reward/RewardSceneThinAdapter.cs",
+          "logs/ci/2026-11-30/story-5-7/chapter7-slice.json"
+        ],
+        "note": "Verifies C# compilation, BCL purity, node paths, signal bindings, and protected Reward.tscn human zones; never counted as runtime execution."
+      },
+      "scene_method": {
+        "covered": true,
+        "satisfies_engine_input": false,
+        "items": [
+          "Tests.Godot/tests/Scenes/Combat/test_combat_scene_ui_bindings.gd",
+          "Tests.Godot/tests/Integration/Mvg/test_reward_claim_idempotency.gd",
+          "Tests.Godot/tests/Scenes/Reward/test_reward_scene_route_roundtrip.gd",
+          "Tests.Godot/tests/Integration/test_headless_resume_repeatability.gd",
+          "Tests.Godot/tests/UI/test_main_menu_continue_blocked_message.gd"
+        ],
+        "note": "Exercises Godot scene/bridge methods inside real Godot 4.5.1 Mono; strictly separated from engine_action_input."
+      },
+      "engine_action_input": {
+        "covered": true,
+        "disconnected_binding_negative_proof": true,
+        "items": [
+          "Tests.Godot/tests/Integration/Mvg/test_reward_input_journey.gd",
+          "Tests.Godot/tests/Scenes/Reward/test_reward_thin_adapter_production_flow.gd",
+          "Tests.Godot/tests/Scenes/Reward/test_reward_continue_and_reentry_boundary.gd"
+        ],
+        "note": "Dispatches real Godot InputEventAction / button press signals through Reward.tscn -> RewardSceneThinAdapter -> RewardProductionCommandService -> Map return, plus --challenge-input disconnect failure proof."
+      },
+      "os_mouse_uncovered": {
+        "covered": false,
+        "windows_os_proves_os_mouse_input": false,
+        "items": [],
+        "note": "OS-native mouse cursor coordinates, window hit-testing, and hardware device focus navigation are explicitly uncovered; no unified OS mouse automation was added."
+      },
+      "human_visual_and_feel_pending": {
+        "covered": false,
+        "status": "manual_pending",
+        "items": [
+          "manual:reward-visual-and-feel-signoff",
+          "manual:flow:FLOW-52ab5bfcaf7946d99fa3b303b262a8a8"
+        ],
+        "note": "3-card layout occlusion, ZH/EN localization rendering, and animation/feel clarity require independent human signoff and block flow_completed."
+      }
+    },
+    "entries": [
+      {
+        "entry_id": "reward-domain-commands-and-continue-xunit",
+        "preparation_mode": "Pure C# deterministic domain state & temp-dir atomic save fixtures (zero Godot dependency)",
+        "input_mode": "Direct C# governed command invocations (EnterOrRestore, SelectCandidate, ConfirmSelection, SkipReward, ResolveRouteReturn, LoadAndValidateContinue)",
+        "production_command_and_observed_outcome": "RewardProductionCommandService + RewardProductionStateOwner + ContinueLoadValidationService: 1st valid confirm/skip commits exact 1 writeback at ADR-0032 boundary 2; invalid/duplicate submits reject with 0 writebacks; Corrupt/VersionIncompatible/ValidationFailed saves block Continue fail-closed without mutating disk",
+        "runtime_environment": "Windows-11-10.0.22621-SP0 | .NET SDK 8.0.415",
+        "relevant_inputs_and_snapshot": {
+          "snapshot_digest": "c698688b52c453504a764159306d58ca36e5c4add97a8ddbcca831c3a2823dd8",
+          "source_files": [
+            "Game.Core/Services/Reward/RewardProductionStateOwner.cs",
+            "Game.Core/Services/Reward/RewardPresentationSnapshot.cs",
+            "Game.Core/Services/Reward/RewardProductionCommandService.cs",
+            "Game.Core.Tests/Integration/MvgRewardOfferIntegrationTests.cs",
+            "Game.Core.Tests/Services/Reward/RewardProductionCommandServiceTests.cs",
+            "Game.Core.Tests/Services/Reward/RewardContinueBoundaryRecoveryTests.cs"
+          ]
+        },
+        "raw_reports": [
+          "logs/ci/2026-11-30/story-5-7/xunit-reward-54-56.trx",
+          "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json"
+        ],
+        "stability_and_tier_classification": {
+          "evidence_tier": "domain-xunit",
+          "input_class": "domain_command_unit_and_integration",
+          "stability_class": "reward_business_idempotency"
+        }
+      },
+      {
+        "entry_id": "reward-real-engine-input-and-thin-adapter-gdunit",
+        "preparation_mode": "Isolated snapshot + reward_fixture.gd post-combat session setup into standalone route-owned Game.Godot/Scenes/Reward.tscn",
+        "input_mode": "Real Godot InputEventAction dispatch & native Button pressed signal routing (plus --challenge-input disconnected-binding negative run)",
+        "production_command_and_observed_outcome": "Reward.tscn -> RewardScene.gd -> RewardSceneThinAdapter -> RewardProductionSessionBridge -> RewardProductionCommandService -> RewardRouteOwnershipService -> Map / Boss Settlement; zero production *ForTest calls; disconnected UI binding fails --challenge-input deterministically",
+        "runtime_environment": "Windows-11-10.0.22621-SP0 | Godot 4.5.1.stable.mono.official.f62fdbde1 | .NET 8.0.415",
+        "relevant_inputs_and_snapshot": {
+          "snapshot_digest": "c698688b52c453504a764159306d58ca36e5c4add97a8ddbcca831c3a2823dd8",
+          "scope_id": "sha256:3b2e5a265ff3aa59a101989f4bd8e0adc22ebbe891678ef0545849a52b8751d5",
+          "source_files": [
+            "Game.Godot/Scenes/Reward.tscn",
+            "Game.Godot/Scripts/Reward/RewardSceneThinAdapter.cs",
+            "Game.Godot/Scripts/Reward/RewardProductionSessionBridge.cs",
+            "Game.Godot/Scripts/RewardScene.gd",
+            "Game.Godot/Scripts/Main.gd",
+            "Tests.Godot/tests/Integration/Mvg/test_reward_input_journey.gd",
+            "Tests.Godot/tests/Scenes/Reward/test_reward_thin_adapter_production_flow.gd",
+            "Tests.Godot/tests/Scenes/Reward/test_reward_continue_and_reentry_boundary.gd"
+          ]
+        },
+        "raw_reports": [
+          "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json",
+          "logs/ci/mvg-acceptance/20261201T065732Z-3864a79d/coverage-receipt.json",
+          "logs/ci/2026-11-30/story-5-7/gdunit-reward-55-56/report_132/results.xml",
+          "logs/ci/2026-11-30/story-5-7/chapter7-slice.json"
+        ],
+        "stability_and_tier_classification": {
+          "evidence_tier": "engine-input",
+          "input_class": "engine_action_input",
+          "stability_class": "reward_business_idempotency"
+        }
+      },
+      {
+        "entry_id": "reward-scene-method-and-critical-regressions",
+        "preparation_mode": "Isolated snapshot + per-test isolated USERPROFILE/APPDATA/TEMP directories",
+        "input_mode": "Godot scene-method invocations across Combat, Reward route roundtrip/idempotency, and MainMenu Continue recovery",
+        "production_command_and_observed_outcome": "All existing_required regressions in m1-critical (combat-core, combat-scene, reward-idempotency, reward-route, resume-domain, resume-repeatability, continue-blocked) passed on the identical snapshot; Run 2 reused Run 1 same-snapshot dotnet_build/godot_prewarm artifact(s) (build_reuse_count=0, build_reuse_implies_test_pass=false) and reused 3 same-snapshot shared test(s) (reward-core, reward-idempotency, reward-input) with Run 1 original_executed_at preserved and freshly executed 3 remaining test(s) (rejection_count=0)",
+        "runtime_environment": "Windows-11-10.0.22621-SP0 | Godot 4.5.1.stable.mono.official.f62fdbde1 | .NET 8.0.415",
+        "relevant_inputs_and_snapshot": {
+          "snapshot_digest": "c698688b52c453504a764159306d58ca36e5c4add97a8ddbcca831c3a2823dd8",
+          "manifests": [
+            "docs/testing/mvg/m1-critical.json",
+            "docs/testing/mvg/reward-pilot.json"
+          ]
+        },
+        "raw_reports": [
+          "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json",
+          "logs/ci/mvg-acceptance/20261201T065732Z-3864a79d/coverage-receipt.json"
+        ],
+        "stability_and_tier_classification": {
+          "evidence_tier": "scene-method",
+          "input_class": "scene_method",
+          "stability_class": "reward_business_idempotency"
+        }
+      },
+      {
+        "entry_id": "reward-static-wiring-and-manual-boundary",
+        "preparation_mode": "Deterministic AST/TSCN static inspection + Chapter 7 target-slice evaluation; no OS mouse or fake human signoff",
+        "input_mode": "Static .tscn/.cs/.gd wiring inspection; OS mouse uncovered; human visual/feel inspection pending",
+        "production_command_and_observed_outcome": "inspect_scene_and_adapter_wiring verified all Reward.tscn controls/signals/types and preserved human layout/art/animation zones; manual:reward-visual-and-feel-signoff kept manual_pending, holding flow_completed=false",
+        "runtime_environment": "Windows-11-10.0.22621-SP0 | Python 3.12.11",
+        "relevant_inputs_and_snapshot": {
+          "snapshot_digest": "c698688b52c453504a764159306d58ca36e5c4add97a8ddbcca831c3a2823dd8",
+          "scene_raw_digest": "sha256:182d5fd751460f448a120286d2ebba72c187fd00bbdceb03844d1c5cf549f6c0"
+        },
+        "raw_reports": [
+          "logs/ci/2026-11-30/story-5-7/chapter7-slice.json",
+          "logs/ci/2026-11-30/story-5-7/verdict-flow-reward.json",
+          "logs/ci/2026-11-30/story-5-7/verdict-flow-plan-id.json"
+        ],
+        "stability_and_tier_classification": {
+          "evidence_tier": "static-wiring_and_manual_boundary",
+          "input_class": "static_wiring_and_compile_plus_human_visual_and_feel_pending",
+          "stability_class": "planning_stability_and_apply_idempotency"
+        }
+      }
+    ]
+  },
+  "ac_br_audit": [
+    {
+      "ac_id": "AC-BR-01",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L87",
+      "requirement_statement": "零 Task／readiness 时完成正式规划采纳，随后生成真实 Task；无假对象",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "docs/planning/b-route/commits/OP-reward-52-adopt-20261126.json",
+        "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "docs/planning/b-route/commits/OP-reward-53-3c-20261128.json",
+        "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "scripts/python/_b_route_reward_no_task_adoption.py",
+        "logs/ci/2026-11-30/story-5-7/verify-b-route-reward-binding-verify.json"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "docs/planning/b-route/reward-scope-baseline.v1.json",
+        "scripts/python/tests/test_b_route_reward_no_task_adoption.py",
+        "scripts/python/tests/test_b_route_planning_page.py"
+      ],
+      "observed_evidence_summary": "Story 5.2 formally adopted PLAN-4ce0846fa35f4e91a84e2e32d8817285 via OP-reward-52-adopt-20261126 while zero change Tasks or Chapter 5 readiness existed and zero fake witness Tasks were created; Story 5.3 subsequently compiled governed B-origin Tasks 134 (NG-0090/GM-0234) and 135 (GM-0235) via OP-reward-53-3c-20261128.",
+      "limitations": "Pre-Task adoption authorizes plan/policy/catalog records only and never grants Chapter 6 execution or runtime_verified status before 3C/4/5 completion.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-02",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L88",
+      "requirement_statement": "独立审计发现首轮投影遗漏的交接，不因未被 Task／Flow 引用而跳过来源块",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/account-03/account/report.json",
+        "logs/ci/2026-11-26/b-route-source-audit/reward-52-audit-r10/audit-01/report.json",
+        "logs/ci/2026-11-26/b-route-source-audit/reward-52-audit-r10/verify-01/report.json",
+        "scripts/python/_b_route_source_audit.py"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_sources.py",
+        "scripts/python/tests/test_b_route_audit_recovery.py"
+      ],
+      "observed_evidence_summary": "3A source accounting (reward-52-src-r5) accounted 100% of active source blocks without Task/Flow filtering, and two-step independent audit (reward-52-audit-r10) audited the full cumulative source ledger independently of first-pass projection.",
+      "limitations": "3A audit proof is bound to exact source-manifest, ledger, and tool identities; tool edits require governed proof revalidation or committed 3B adoption proof chain.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-03",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L89",
+      "requirement_statement": "Flow 起终点、分支、所有权及四部分可解析回链；合法循环和有理由的不适用不误拒",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/4.json",
+        "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json",
+        "docs/planning/b-route/schemas/flow-graph.schema.json"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_candidate.py",
+        "scripts/python/tests/test_b_route_knowledge_projection.py"
+      ],
+      "observed_evidence_summary": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8 (combat-reward-return) declares explicit entry/return nodes, confirm/skip/reject/preview/Continue-recovery branches, RewardProductionStateOwner single-owner rules, and all four parts (domain_rules, csharp_adapter, binding, scene); legal cycles and substantive non-applicable rationale are validated by flow-graph.schema.json and candidate/projection checks.",
+      "limitations": "Blank or placeholder non-applicable rationales remain fail-closed.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-04",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L90",
+      "requirement_statement": "前置 Flow 到 Task／契约／测试绑定身份不变；planned 合法但不展示为落地或运行通过",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/2.json",
+        "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/3.json",
+        "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/4.json",
+        "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json",
+        "scripts/python/_b_route_knowledge_projection.py"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_knowledge_projection.py",
+        "scripts/python/tests/test_b_route_chapter4_binding.py"
+      ],
+      "observed_evidence_summary": "Flow ID FLOW-52ab5bfcaf7946d99fa3b303b262a8a8, Tasks 134/135, M1 contracts, and MVG test IDs remained invariant from Story 5.2 through Story 5.7; bindings 2.json/3.json kept unimplemented units as availability='planned' (projected as planned_only, never landed/passed) until 4.json/5.json promoted them with verified implementation digests.",
+      "limitations": "Any remaining planned unit in another Flow continues to block runtime completion claims.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-05",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L91",
+      "requirement_statement": "共享 Task 可支撑两个 Flow，不固定四拆；共享引用不重复 Requirement 覆盖归属",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+        "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json",
+        "logs/ci/mvg-acceptance/20261201T065732Z-3864a79d/coverage-receipt.json",
+        "scripts/python/_b_route_task_compilation.py"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_e2e_fault_matrix.py",
+        "scripts/python/tests/test_b_route_impact_closure.py"
+      ],
+      "observed_evidence_summary": "Reward incremental compilation created exactly 2 real-gap Tasks (134 Producer + 135 Consumer) instead of a mechanical 4-part split while reusing mature shared Tasks [61,83,84,85,114,115,128]; Story 4.10 multi-Flow shared-Task probes and Run 1/Run 2 flow_count_inflation_prevented=true verify shared tasks/tests support multiple Flows without duplicating unique Requirement or test counts.",
+      "limitations": "Shared Task modifications conservatively expand impact across all referencing Flows.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-06",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L92",
+      "requirement_statement": "同输入恢复／应用保身份、复用结果，不重复建任务或施加 delta；重规划有差异",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "logs/ci/2026-11-30/story-5-7/verify-b-route-reward-binding-verify.json",
+        "scripts/python/_b_route_reward_no_task_adoption.py",
+        "scripts/python/_b_route_reward_incremental_binding.py"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_task_compilation.py",
+        "scripts/python/tests/test_b_route_reward_incremental_binding.py"
+      ],
+      "observed_evidence_summary": "Story 5.2 verify-b-route-reward-adoption-verify and Story 5.3 verify-b-route-reward-binding-verify execute isolated idempotent replay probes confirming identical inputs produce idempotent_noop without reallocating Task IDs or re-applying deltas, while explicit replanning records distinct lineage diffs.",
+      "limitations": "Same-operation-ID replay with mutated request payload fails closed with ReasonCode.CONFLICT.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-07",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L93",
+      "requirement_statement": "多产物中断可辨识已写结果并恢复；后编辑或同操作异内容不被覆盖或伪报成功",
+      "applicability": "governed_mechanism_verified_in_epic1_4_and_bounded_in_reward_pilot",
+      "positive_evidence_refs": [
+        "scripts/python/_b_route_commit.py",
+        "scripts/python/_b_route_e2e_fault_matrix.py",
+        "logs/ci/2026-11-30/story-5-7/verify-b-route-reward-binding-verify.json"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_commit_recovery.py",
+        "scripts/python/tests/test_b_route_e2e_fault_matrix.py"
+      ],
+      "observed_evidence_summary": "Shared _b_route_commit and public-sync-journal two-phase commits seal pre-images and catalog-last publication; Story 4.10 6-stage child-process crash/recovery matrix and Story 5.3 post-edit preservation probes prove interrupted multi-target writes recover deterministically and never clobber human post-edits or live Task statuses.",
+      "limitations": "Hardware power loss without disk-controller flush and kernel bugcheck remain outside user-mode file-journal guarantees.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-08",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L94",
+      "requirement_statement": "B 无效来源／依据／readiness／义务在 CLI、直接、恢复和页面入口均拒绝；删 manifest 或无依据 N/A 不绕过",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "scripts/python/_b_route_chapter6_gate.py",
+        "scripts/python/_b_route_entrypoint_parity.py",
+        "logs/ci/chapter5/readiness/task-134.json",
+        "logs/ci/chapter5/readiness/task-135.json"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_entrypoint_parity.py",
+        "scripts/python/tests/test_b_route_stage5_obligations.py",
+        "scripts/python/tests/test_b_route_defect_routing.py"
+      ],
+      "observed_evidence_summary": "All entrypoints (CLI, direct Chapter 6, resume-task/chapter6-route, runtime, MVG runner, and POST /api/knowledge/b-route) share _b_route_chapter6_gate (3.3->3.5->3.6->3.7) and anti-weakening checks, blocking missing manifests, stale readiness, or ungrounded N/A claims across every surface.",
+      "limitations": "Read-only --recommendation-only diagnostics report blocking reasons without mutating state.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-09",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L95",
+      "requirement_statement": "无关变化复用证据；相关来源／契约／规则变化使受影响证据失效；损坏不视为未变化",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "logs/ci/2026-11-30/story-5-7/verification-scope.json",
+        "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json",
+        "logs/ci/mvg-acceptance/20261201T065732Z-3864a79d/coverage-receipt.json",
+        "scripts/python/_b_route_input_set.py"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_evidence_reuse.py",
+        "scripts/python/tests/test_b_route_verification_scope.py"
+      ],
+      "observed_evidence_summary": "Run 2 (reward-pilot.json) reused Run 1 same-snapshot dotnet_build/godot_prewarm artifact(s) (build_reuse_count=0, build_reuse_implies_test_pass=false) and reused 3 same-snapshot shared test(s) (reward-core, reward-idempotency, reward-input) with Run 1 original_executed_at preserved and freshly executed 3 remaining test(s) (rejection_count=0); relevant contract/overlay/binding changes alter input_set_digest and scope_id, invalidating stale evidence, and corrupt JSON/XML/TRX reports fail closed (also verified in test_b_route_evidence_reuse.py).",
+      "limitations": "Cross-snapshot evidence splicing is unconditionally rejected even when individual test files appear unchanged.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-10",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L96",
+      "requirement_statement": "Task 局部自检独立执行，小节点不触发全 MVG；Flow 收尾全必需义务满足",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "scripts/python/_b_route_completion_verdict.py",
+        "Game.Core.Tests/Services/Reward/RewardProductionCommandServiceTests.cs",
+        "logs/ci/2026-11-30/story-5-7/verdict-task-134.json",
+        "logs/ci/2026-11-30/story-5-7/verdict-task-135.json",
+        "logs/ci/2026-11-30/story-5-7/verdict-flow-reward.json",
+        "logs/ci/2026-11-30/story-5-7/verdict-flow-plan-id.json",
+        "logs/ci/2026-11-30/story-5-7/xunit-reward-54-56.trx",
+        "logs/ci/2026-11-30/story-5-7/gdunit-reward-55-56/report_132/results.xml"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_completion_verdict.py"
+      ],
+      "observed_evidence_summary": "verdict-task-134.json proves Task 134 local C# domain obligations pass independently (task_local_satisfied=true) while keeping flow_completed=false; Flow-level verdicts (verdict-flow-reward.json and verdict-flow-plan-id.json) enforce all required automated + Chapter 7 + manual obligations before allowing Flow completion.",
+      "limitations": "Target Flow remains manual_pending (flow_completed=false) until human signoff of manual:reward-visual-and-feel-signoff.",
+      "unmet_or_pending_items": [
+        "manual:reward-visual-and-feel-signoff"
+      ]
+    },
+    {
+      "ac_id": "AC-BR-11",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L97",
+      "requirement_statement": "全影响登记，既有回归、本次新增、未来范围义务分开；未知扩大仍三分类，不将范围外 planned 当可执行回归；声明与实际证据一致",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "logs/ci/2026-11-30/story-5-7/verification-scope.json",
+        "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json",
+        "logs/ci/mvg-acceptance/20261201T065732Z-3864a79d/coverage-receipt.json",
+        "scripts/python/_b_route_verification_scope.py"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_verification_scope.py",
+        "scripts/python/tests/test_b_route_impact_closure.py"
+      ],
+      "observed_evidence_summary": "verification-scope.json classifies every impacted obligation into existing_required, current_new, and out_of_scope_future across m1-critical, m1-full, and reward-pilot, keeping out-of-scope future items non-executable with claimed_passed=false and reconciling requested_tests vs executed_tests in coverage-receipt.json.",
+      "limitations": "Conservative superset execution never promotes out_of_scope_future or planned items to passed.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-12",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L98",
+      "requirement_statement": "关键 UI 真实引擎输入被验证；断开必要绑定使检查失败；空报告、跳过和静态连接不冒运行通过",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json",
+        "logs/ci/2026-11-30/story-5-7/gdunit-reward-55-56/report_132/results.xml",
+        "Tests.Godot/tests/Integration/Mvg/test_reward_input_journey.gd",
+        "Tests.Godot/tests/Scenes/Reward/test_reward_thin_adapter_production_flow.gd"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_scope_runner.py",
+        "scripts/python/tests/test_b_route_reward_thin_adapter.py"
+      ],
+      "observed_evidence_summary": "Run 1 executed real Godot 4.5.1 Mono engine-input suite test_reward_input_journey.gd AND passed --challenge-input (proving disconnected Reward UI binding causes a deterministic test failure); static-wiring, scene-method, empty reports, and skipped tests are strictly rejected from satisfying engine-input obligations.",
+      "limitations": "Engine InputEventAction dispatch does not cover OS-level physical mouse cursor geometry or window manager hit-testing.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-13",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L99",
+      "requirement_statement": "Chapter7 复用 Chapter6 已验证 UI，不创建同义任务；真缺口按受治理路径补齐",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "logs/ci/2026-11-30/story-5-7/chapter7-slice.json",
+        "logs/ci/2026-11-30/story-5-7/ui-evidence-task-135.json",
+        "scripts/python/_b_route_chapter7_slice.py"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_chapter7_slice.py"
+      ],
+      "observed_evidence_summary": "chapter7-slice.json matched Task 135 real-engine-input GdUnit4 suites against Task 135 live input_set_digest and test SHA-256, reusing verified UI obligations with proposed_governed_deltas=null, zero synonymous duplicate Tasks, static wiring OK, and native Reward.tscn human zones preserved.",
+      "limitations": "Chapter 7 UI slice closure keeps runtime_verified=false on its own report and defers manual visual/feel items to human signoff.",
+      "unmet_or_pending_items": [
+        "manual:reward-visual-and-feel-signoff"
+      ]
+    },
+    {
+      "ac_id": "AC-BR-14",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L100",
+      "requirement_statement": "旧 ID／状态、无关定义及累计测试保留；无依据移除 Flow／test 或降义务的 delta 被拒绝",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "docs/planning/b-route/reward-scope-baseline.v1.json",
+        "logs/ci/2026-11-30/story-5-7/verify-b-route-reward-binding-verify.json",
+        "docs/testing/mvg/m1-critical.json",
+        "docs/testing/mvg/m1-full.json",
+        "docs/testing/mvg/reward-pilot.json"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_stage5_obligations.py",
+        "scripts/python/tests/test_b_route_verification_scope.py"
+      ],
+      "observed_evidence_summary": "All 133 legacy master Tasks (including Reward reference Tasks [61,83,84,85,114,115,128]), unrelated definitions, and all three cumulative MVG manifests (m1-critical, m1-full, reward-pilot) are preserved intact; unreviewed Flow/test removal or tier-downgrading deltas are rejected by Stage-5 and VerificationScope anti-weakening checks.",
+      "limitations": "Retiring any legacy Flow or test requires an explicit reviewed anti-weakening scope_delta.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-15",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L101",
+      "requirement_statement": "历史 done 不证明新义务已过；旧 A 适用范围与 B 必需绑定可区分",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "docs/planning/b-route/task-origins.v1.json",
+        "logs/ci/chapter5/readiness/task-134.json",
+        "logs/ci/chapter5/readiness/task-135.json",
+        "logs/ci/2026-11-30/story-5-7/verdict-flow-reward.json"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_task_resolver.py",
+        "scripts/python/tests/test_b_route_chapter5_readiness.py"
+      ],
+      "observed_evidence_summary": "b-route-task-origin classifies Tasks 1..133 as A and Tasks 134..135 as B via task-origins.v1.json and policy.v1.json; historical done status on [61,83,84,85,114,115,128] and Tasks 134/135 sets old_done_covers_new_obligations=false and never waives current_new obligations or pending human signoff.",
+      "limitations": "default_route in policy.v1.json remains 'A' until Story 5.8 controlled switch.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-16",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L102",
+      "requirement_statement": "页面、CLI、Skill、文档和实际入口一致；Knowledge 分证据等级、分支与预览，不污染发布视图",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "scripts/python/_b_route_consumer_alignment.py",
+        "scripts/python/_b_route_knowledge_projection.py",
+        "scripts/python/_b_route_planning_page.py",
+        "knowledge/policies/source-exclusions.v1.json"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_consumer_alignment.py",
+        "scripts/python/tests/test_b_route_planning_page.py"
+      ],
+      "observed_evidence_summary": "Story 4.9 consumer alignment audit, Story 4.6 Knowledge projection, Story 4.7 planning page, and Story 5.2 three-surface parity checks verify CLI/HTTP/Skill/doc parity, six-tier evidence separation, workspace_preview isolation, logs/** exclusion from global search, and zero mutation of knowledge/current or knowledge/last-known-good.",
+      "limitations": "Story 5.7 adds new dual-path verifier wiring in Story 5.7B to extend consumer alignment coverage to reward-dual-path-evidence.v1.json.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-17",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L103",
+      "requirement_statement": "同条件共享构建／预热与测试证据，测试可变状态隔离；不拼跨快照累计通过",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "scripts/python/_b_route_evidence_reuse.py",
+        "scripts/python/_b_route_scope_runner.py",
+        "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json",
+        "logs/ci/mvg-acceptance/20261201T065732Z-3864a79d/coverage-receipt.json",
+        "logs/ci/2026-11-30/story-5-7/verdict-milestone-critical.json",
+        "logs/ci/2026-11-30/story-5-7/verdict-milestone-full.json"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_evidence_reuse.py",
+        "scripts/python/tests/test_b_route_completion_verdict.py"
+      ],
+      "observed_evidence_summary": "Run 2 reused Run 1 same-snapshot dotnet_build/godot_prewarm artifact(s) (build_reuse_count=0, build_reuse_implies_test_pass=false) and reused 3 same-snapshot shared test(s) (reward-core, reward-idempotency, reward-input) with Run 1 original_executed_at preserved and freshly executed 3 remaining test(s) (rejection_count=0), enforced per-test isolated USERPROFILE/APPDATA/TEMP directories with post-test snapshot hash verification (per_test_dirs_isolated=true, pollution_detected=false), and test_b_route_evidence_reuse.py + test_b_route_completion_verdict.py prove shared test reuse with original_executed_at and unconditional cross-snapshot splicing rejection.",
+      "limitations": "Build/prewarm reuse never implies test pass without verified test execution or valid same-snapshot test evidence.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-18",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L104",
+      "requirement_statement": "真实奖励变更走通 B 全链路，并验证旧 Flow 增量承接；有对应 Windows／Godot／C# 原始证据",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "Game.Core/Services/Reward/RewardProductionStateOwner.cs",
+        "Game.Core/Services/Reward/RewardPresentationSnapshot.cs",
+        "Game.Core/Services/Reward/RewardProductionCommandService.cs",
+        "Game.Godot/Scripts/Reward/RewardSceneThinAdapter.cs",
+        "Game.Godot/Scripts/Reward/RewardProductionSessionBridge.cs",
+        "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json",
+        "logs/ci/mvg-acceptance/20261201T065732Z-3864a79d/coverage-receipt.json",
+        "logs/ci/2026-11-30/story-5-7/xunit-reward-54-56.trx",
+        "logs/ci/2026-11-30/story-5-7/gdunit-reward-55-56/report_132/results.xml"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_reward_thin_adapter.py",
+        "scripts/python/tests/test_b_route_reward_continue_recovery.py",
+        "logs/ci/2026-11-30/story-5-7/verdict-flow-reward.json",
+        "logs/ci/2026-11-30/story-5-7/verdict-milestone-full.json"
+      ],
+      "observed_evidence_summary": "The real Reward production adapter change decoupled RewardScene.gd and Main.gd from *ForTest/mutable-dictionary hooks, progressed end-to-end through 3A->3B->3C(134,135)->Stage-4/5(4.json,5.json)->Ch5 readiness->Ch6->Ch7->MVG Run 1 & Run 2 on Windows 11 + .NET 8.0.415 + Godot 4.5.1.stable.mono, and produced raw .trx and GdUnit4 results.xml artifacts.",
+      "limitations": "Automated runtime verification is complete (automated_flow_passed=true, runtime_verified=true), while human visual/feel signoff remains honestly pending (flow_completed=false).",
+      "unmet_or_pending_items": [
+        "manual:reward-visual-and-feel-signoff"
+      ]
+    },
+    {
+      "ac_id": "AC-BR-19",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L105",
+      "requirement_statement": "新旧格式、合法缺失、损坏和未知版本行为可验；兼容不绕过 B 必需义务",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "Game.Core.Tests/Services/Reward/RewardContinueBoundaryRecoveryTests.cs",
+        "Tests.Godot/tests/Scenes/Reward/test_reward_continue_and_reentry_boundary.gd",
+        "logs/ci/2026-11-30/story-5-7/xunit-reward-54-56.trx",
+        "logs/ci/2026-11-30/story-5-7/gdunit-reward-55-56/report_132/results.xml",
+        "scripts/python/_b_route_consumer_alignment.py"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_reward_continue_recovery.py",
+        "scripts/python/tests/test_b_route_consumer_alignment.py"
+      ],
+      "observed_evidence_summary": "Both B-route governance schemas (5-state version/corrupt/missing probes in _b_route_consumer_alignment.py) and gameplay ADR-0032 Continue save recovery (Corrupt, VersionIncompatible, ValidationFailed fail-closed checks in RewardContinueBoundaryRecoveryTests and test_reward_continue_and_reentry_boundary.gd) deterministically distinguish valid legacy/new formats from corrupt or unknown versions without bypassing B obligations.",
+      "limitations": "Corrupt or incompatible saves block Continue fail-closed without mutating on-disk save files.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-20",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L106",
+      "requirement_statement": "对可比切片记录阶段耗时、调用、复用、重复测试及修复成本，能够判断返工变化",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "scripts/python/_b_route_observability.py",
+        "scripts/python/query_b_route_observability.py",
+        "logs/ci/2026-11-30/story-5-7/observability-report.json",
+        "logs/ci/2026-11-30/story-5-7/events.jsonl",
+        "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json",
+        "logs/ci/mvg-acceptance/20261201T065732Z-3864a79d/coverage-receipt.json"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_observability.py"
+      ],
+      "observed_evidence_summary": "observability-report.json aggregates deduplicated 5-axis events across 3A..7, separating observed_active_elapsed_seconds, paused wall-clock, reserved budget, actual dispatches, three disjoint reuse classes (planning_adoption_reuse, apply_idempotent_noop, runtime_build_and_test_reuse), duplicate-test detection, rework_returns, and billed_cost='unknown' with zero speed/cost gates.",
+      "limitations": "Historical pre-B baseline comparison reports status='unknown' unless a schema-valid comparable baseline_ref is supplied.",
+      "unmet_or_pending_items": []
+    },
+    {
+      "ac_id": "AC-BR-21",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L107",
+      "requirement_statement": "有效合法非 Flow Task 无 MVG 义务时可入实施而不造 Flow；删适用性或其他验证依据各入口拒绝；真实 Flow 影响仍绑定回归",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "logs/ci/2026-11-30/story-5-7/verdict-non-flow.json",
+        "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json",
+        "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_stage5_obligations.py",
+        "scripts/python/tests/test_b_route_e2e_fault_matrix.py"
+      ],
+      "observed_evidence_summary": "Automated other_verification script inventory_b_route_reward_scope.py passed in Run 1/Run 2 for non-Flow requirements RQ-9f626520531f469baf53297cc6943a95 and RQ-6e256744b6e642c1881e7e4f29ac147c without fabricating synthetic Flows, while manual requirement RQ-5dd6dfcf1478454fb8223dacacb31b02 (manual:reward-visual-and-feel-signoff) remains manual_pending (holding verdict-non-flow.json at verdict_status='blocked', non_flow_completed=false, never claiming human signoff passed) and real combat-reward-return Flow impacts remain bound to MVG regressions.",
+      "limitations": "Manual non-Flow item RQ-5dd6dfcf1478454fb8223dacacb31b02 (manual:reward-visual-and-feel-signoff) stays manual_pending until independent human signoff.",
+      "unmet_or_pending_items": [
+        "manual:reward-visual-and-feel-signoff"
+      ]
+    },
+    {
+      "ac_id": "AC-BR-22",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L108",
+      "requirement_statement": "共享改动影响旧 Flow A 和范围外未实现 B：A 坏了也须修后完整回归；B 留影响和后续责任不宣通过；B 入本范围则未完阻断；不重分类绕过",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "scripts/python/_b_route_verification_scope.py",
+        "docs/testing/mvg/m1-critical.json",
+        "docs/testing/mvg/m1-full.json",
+        "logs/ci/2026-11-30/story-5-7/verification-scope.json",
+        "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json",
+        "logs/ci/2026-11-30/story-5-7/verdict-milestone-critical.json",
+        "logs/ci/2026-11-30/story-5-7/verdict-milestone-full.json"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_e2e_fault_matrix.py",
+        "scripts/python/tests/test_b_route_completion_verdict.py"
+      ],
+      "observed_evidence_summary": "Run 1 conservative_superset executed shared Continue/Combat/Reward regressions (continue-resume-recovery + combat-reward-return in m1-critical all passed), while broader m1-full Flows (new-run-entry-to-map, map-node-owned-flow with non-done Tasks 59/60) retain tracked follow-up obligations without premature forced implementation and block cumulative_full_mvg_completed (false); Story 4.10 Flow A/B fault matrix proves failing Flow A cannot be reclassified to planned/future.",
+      "limitations": "Cumulative full-MVG milestone remains incomplete until all m1-full Flows, Tasks 59/60, and human signoffs pass on a clean committed HEAD snapshot.",
+      "unmet_or_pending_items": [
+        "m1-full:new-run-entry-to-map_and_map-node-owned-flow"
+      ]
+    },
+    {
+      "ac_id": "AC-BR-23",
+      "source_ref": "_bmad-output/planning-artifacts/prds/prd-newrouge-b-route-2026-11-03/addendum.md#L109",
+      "requirement_statement": "纯实现缺陷复用有效规划，经必要 Task／readiness／自检／回归完成，不全重跑3A／3B；触定义或契约返所属阶段",
+      "applicability": "directly_exercised_in_reward_pilot",
+      "positive_evidence_refs": [
+        "docs/planning/b-route/commits/OP-reward-57-ch4-20261130.json",
+        "docs/planning/b-route/commits/OP-reward-57-s5-20261130.json",
+        "logs/ci/chapter5/readiness/task-134.json",
+        "logs/ci/chapter5/readiness/task-135.json",
+        "scripts/python/_b_route_defect_routing.py"
+      ],
+      "negative_or_boundary_evidence_refs": [
+        "scripts/python/tests/test_b_route_defect_routing.py",
+        "scripts/python/tests/test_b_route_chapter5_readiness.py"
+      ],
+      "observed_evidence_summary": "Stories 5.4-5.7 reused committed 3A/3B plan PLAN-4ce0846fa35f4e91a84e2e32d8817285 (model_invocation_count=0, zero 3A/3B rerun), routing post-implementation binding promotion cleanly to Stage 4/5 (OP-reward-57-ch4-20261130, OP-reward-57-s5-20261130) and Chapter 5 readiness reconciliation before MVG regression; _b_route_defect_routing enforces exact 3A..5 return_stage on definition/contract/ownership changes.",
+      "limitations": "Any defect altering public DTOs, single-owner invariants, or Flow definitions must return to its owning stage (3A..5) rather than patching only C#/GDScript code.",
+      "unmet_or_pending_items": []
+    }
+  ],
+  "completion_verdicts_summary": {
+    "task_134": {
+      "report_path": "logs/ci/2026-11-30/story-5-7/verdict-task-134.json",
+      "verdict_status": "task_local_passed",
+      "task_local_satisfied": true,
+      "manual_pending": false,
+      "flow_completed": false
+    },
+    "task_135": {
+      "report_path": "logs/ci/2026-11-30/story-5-7/verdict-task-135.json",
+      "verdict_status": "manual_pending",
+      "task_local_satisfied": false,
+      "manual_pending": true,
+      "flow_completed": false
+    },
+    "flow_combat_reward_return": {
+      "report_path": "logs/ci/2026-11-30/story-5-7/verdict-flow-reward.json",
+      "verdict_status": "manual_pending",
+      "reason": "manual_obligations_pending_human_signoff",
+      "automated_flow_passed": true,
+      "runtime_verified": true,
+      "manual_pending": true,
+      "flow_completed": false
+    },
+    "flow_plan_id": {
+      "report_path": "logs/ci/2026-11-30/story-5-7/verdict-flow-plan-id.json",
+      "verdict_status": "manual_pending",
+      "reason": "manual_obligations_pending_human_signoff",
+      "automated_flow_passed": true,
+      "runtime_verified": true,
+      "manual_pending": true,
+      "flow_completed": false
+    },
+    "milestone_m1_critical": {
+      "report_path": "logs/ci/2026-11-30/story-5-7/verdict-milestone-critical.json",
+      "verified_scope": "critical",
+      "verdict_status": "partial_scope_only",
+      "reason": "partial_or_non_full_manifest_cannot_claim_cumulative_full_mvg:critical",
+      "cumulative_full_mvg_completed": false,
+      "milestone_completed": false
+    },
+    "milestone_m1_full": {
+      "report_path": "logs/ci/2026-11-30/story-5-7/verdict-milestone-full.json",
+      "verified_scope": "partial",
+      "verdict_status": "blocked",
+      "reason": "workspace_dirty_cannot_claim_formal_cumulative_full_mvg",
+      "cumulative_full_mvg_completed": false,
+      "milestone_completed": false
+    },
+    "non_flow": {
+      "report_path": "logs/ci/2026-11-30/story-5-7/verdict-non-flow.json",
+      "verdict_status": "blocked",
+      "reason": "non_flow_impacted_mvg_regressions_failed",
+      "manual_pending": false
+    }
+  },
+  "pre_switch_review_summary": {
+    "observability_report_path": "logs/ci/2026-11-30/story-5-7/observability-report.json",
+    "timing_and_dispatches": {
+      "run1_elapsed_seconds": 282.562,
+      "run1_observed_test_elapsed_seconds": 97.142,
+      "run1_observed_dispatches": 12,
+      "run2_elapsed_seconds": 130.391,
+      "run2_observed_test_elapsed_seconds": 2.641,
+      "run2_observed_dispatches": 2,
+      "run2_reused_test_count": 3,
+      "run2_build_reuse_count": 0,
+      "observability_active_elapsed_seconds": "unknown",
+      "observability_actual_dispatches": 0,
+      "rework_returns_count": 0,
+      "billed_cost": "unknown",
+      "speed_or_cost_gate_used": false
+    },
+    "quality_and_verdict_gates": {
+      "quality_floor_violated": false,
+      "automated_flow_passed": true,
+      "runtime_verified": true,
+      "manual_pending": true,
+      "flow_completed": false,
+      "cumulative_full_mvg_completed": false,
+      "milestone_completed": false,
+      "publish_pointer_mutated": false,
+      "default_b_enabled": false,
+      "a_write_compatibility_retired": false,
+      "second_state_machine_created": false,
+      "speed_or_cost_gate_used": false
+    },
+    "remaining_obligations_before_flow_or_milestone_completion": [
+      {
+        "id": "manual:reward-visual-and-feel-signoff",
+        "owner": "human_reviewer",
+        "blocks": [
+          "flow_completed",
+          "cumulative_full_mvg_completed"
+        ],
+        "description": "Independent human visual, localization, and feel signoff on native Game.Godot/Scenes/Reward.tscn."
+      },
+      {
+        "id": "m1-full:cumulative-flows-and-non-done-tasks",
+        "owner": "cumulative_milestone_owner",
+        "blocks": [
+          "cumulative_full_mvg_completed",
+          "milestone_completed"
+        ],
+        "description": "m1-full Flows new-run-entry-to-map and map-node-owned-flow plus non-done legacy A Tasks 59/60 require clean committed HEAD full-manifest verification."
+      },
+      {
+        "id": "policy:default_route_switch_story_5_8",
+        "owner": "story_5_8",
+        "blocks": [
+          "default_b_enabled"
+        ],
+        "description": "Default route for new requirements remains 'A' in docs/planning/b-route/policy.v1.json until Story 5.8 rehearsal and governed switch."
+      }
+    ],
+    "recovery_locators": {
+      "policy": "docs/planning/b-route/policy.v1.json",
+      "catalog": "docs/planning/b-route/catalog.v1.json",
+      "task_origins": "docs/planning/b-route/task-origins.v1.json",
+      "active_plan": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+      "active_stage5_binding": "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/5.json",
+      "verification_scope": "logs/ci/2026-11-30/story-5-7/verification-scope.json",
+      "run1_receipt": "logs/ci/mvg-acceptance/20261201T065250Z-d15c03e3/coverage-receipt.json",
+      "run2_receipt": "logs/ci/mvg-acceptance/20261201T065732Z-3864a79d/coverage-receipt.json",
+      "chapter7_slice": "logs/ci/2026-11-30/story-5-7/chapter7-slice.json",
+      "flow_verdict": "logs/ci/2026-11-30/story-5-7/verdict-flow-reward.json",
+      "observability_report": "logs/ci/2026-11-30/story-5-7/observability-report.json"
+    }
+  },
+  "invariants": {
+    "protocol_fixture_only": false,
+    "windows_os_proves_os_mouse_input": false,
+    "automated_flow_passed": true,
+    "runtime_verified": true,
+    "manual_pending": true,
+    "flow_completed": false,
+    "cumulative_full_mvg_completed": false,
+    "publish_pointer_mutated": false,
+    "default_b_enabled": false,
+    "a_write_compatibility_retired": false,
+    "second_state_machine_created": false,
+    "speed_or_cost_gate_used": false
+  }
+}

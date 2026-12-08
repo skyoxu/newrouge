@@ -1,0 +1,378 @@
+{
+  "schema_version": "newrouge.b-route-binding.v1",
+  "plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+  "binding_revision": 1,
+  "plan_ref": {
+    "path": "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json",
+    "schema_version": "newrouge.b-route-plan.v1",
+    "entity_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+    "revision": 1,
+    "digest": "sha256:6d6a6d2d4307b671593fdd4e6bedf71523bf3998756a6d31869164e2d3d18ad7",
+    "verification_mode": "raw",
+    "codec_version": null
+  },
+  "stage": "3C",
+  "task_mappings": [
+    {
+      "task_id": 134,
+      "view_refs": [
+        {
+          "view": "gameplay",
+          "business_id": "GM-0234"
+        }
+      ],
+      "requirement_ids": [
+        "RQ-2e9059d66cb6412998562654864d72bb",
+        "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+        "RQ-7542d890ab244da18e4337b76bb7bfff",
+        "RQ-b023f383557a44c58cb257f2b6423191",
+        "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+      ],
+      "flow_ids": [
+        "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8"
+      ],
+      "part_kinds": [
+        "binding",
+        "csharp_adapter",
+        "domain_rules",
+        "scene"
+      ],
+      "roles": [
+        "producer"
+      ],
+      "obligation_ids": [
+        "obl:flow:FLOW-52ab5bfcaf7946d99fa3b303b262a8a8"
+      ]
+    },
+    {
+      "task_id": 135,
+      "view_refs": [
+        {
+          "view": "gameplay",
+          "business_id": "GM-0235"
+        }
+      ],
+      "requirement_ids": [
+        "RQ-2e9059d66cb6412998562654864d72bb",
+        "RQ-45e61ab3814642c3a22651bdc3471e35",
+        "RQ-5dd6dfcf1478454fb8223dacacb31b02",
+        "RQ-6e256744b6e642c1881e7e4f29ac147c",
+        "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+        "RQ-7542d890ab244da18e4337b76bb7bfff",
+        "RQ-9f626520531f469baf53297cc6943a95",
+        "RQ-b023f383557a44c58cb257f2b6423191",
+        "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+      ],
+      "flow_ids": [
+        "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8"
+      ],
+      "part_kinds": [
+        "binding",
+        "csharp_adapter",
+        "domain_rules",
+        "scene"
+      ],
+      "roles": [
+        "consumer"
+      ],
+      "obligation_ids": [
+        "obl:flow:FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+        "obl:other:RQ-5dd6dfcf1478454fb8223dacacb31b02",
+        "obl:other:RQ-6e256744b6e642c1881e7e4f29ac147c",
+        "obl:other:RQ-9f626520531f469baf53297cc6943a95"
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "kind": "domain_rules",
+      "applicability": "applicable",
+      "rationale": "Game.Core must provide pure C# BCL-only governed confirm, skip, route-return, offer-lock, and Continue-validation rules with zero Godot.* or non-BCL dependencies while reusing DeterministicOfferService.cs and RewardRouteOwnershipService.cs baselines.",
+      "responsibilities": [
+        "Expose governed production command entrypoints for confirm, skip, and route-return alongside an immutable read-only presentation snapshot in pure C# BCL-only Game.Core with zero Godot.* or non-BCL dependencies.",
+        "Enforce ADR-0032 first-display offer locking across re-entry and Continue load with zero resampling and zero RNG stream advancement during UI display, focus switching, locale refresh, or uncommitted preview.",
+        "Enforce all four interaction branches: valid unsettled confirm commits exact 1 claim writeback; missing/out-of-range or post-settlement confirm/skip deterministically rejects with zero mutation and zero transition; uncommitted highlight clear or exit preview leaves OfferLockSnapshot unchanged; unsettled skip forfeits permanently with exact 1 skipped writeback and zero card grant.",
+        "Enforce zero mid-combat saves, autosaves exclusively at initial post-combat OfferLockSnapshot lock and single valid confirm/skip settlement writeback before Map or Boss Settlement handoff, and fail-closed Continue blocking across corrupt, version-incompatible, and validation-failed saves without touching on-disk files."
+      ]
+    },
+    {
+      "kind": "csharp_adapter",
+      "applicability": "applicable",
+      "rationale": "A C# thin adapter must bridge standalone Game.Godot/Scenes/Reward.tscn to governed Game.Core commands and immutable snapshots while decoupling production GDScript from *ForTest and mutable state hooks.",
+      "responsibilities": [
+        "Render locked reward candidates and explicit rejection or recovery feedback onto native Reward.tscn controls exclusively from the immutable read-only presentation snapshot.",
+        "Enforce duplicate-submit guard protection so the first valid confirm or skip commits exact 1 writeback (== 1) and duplicate submissions produce 0 additional writebacks and exact 1 route transition.",
+        "Remove production invocations of ResolveRewardForTest, SkipRemainingRewardsForTest, UI *ForTest hooks, mutable GetRewardOfferSnapshotForScene dictionary reads, and direct _reward_selection_state_by_context access from Game.Godot/Scripts/RewardScene.gd and Game.Godot/Scripts/Main.gd while isolating *ForTest interfaces to tests."
+      ]
+    },
+    {
+      "kind": "binding",
+      "applicability": "applicable",
+      "rationale": "Stage 4 contract binding and Stage 4/6 implementation governance must adjudicate M1 contract reuse vs minimal BCL-only additions and select concrete internal naming without 3A/3B pre-freeze.",
+      "responsibilities": [
+        "Delegate bounded adequacy review of OfferItem, OfferLockSnapshot, OfferProvenance, OfferSourceType, IOfferService, RewardOfferLockedEvent, RewardOfferPresentedEvent, RewardOfferSelectedEvent, and RewardOfferSkippedEvent plus 08-Contracts-M1.md and 08-Feature-Slice-M1-Warrior.md to b-route-chapter4-binding, prioritizing direct reuse without mutable dictionary leakage or approving minimal pure C# BCL-only contract additions.",
+        "Require concrete evidence beyond *ForTest naming before asserting any flow-wide failure on combat-reward-return, and retain docs/testing/mvg/m1-critical.json, docs/testing/mvg/m1-full.json, and docs/testing/mvg/reward-pilot.json as cumulative MVG baselines.",
+        "Keep 3A/3B artifacts free of pre-frozen future internal C# class names, method signatures, or concrete Godot node paths, delegating concrete internal naming to Stage 4/6 owners within Game.Core and Game.Godot boundaries."
+      ]
+    },
+    {
+      "kind": "scene",
+      "applicability": "applicable",
+      "rationale": "Game.Godot/Scenes/Reward.tscn must remain a standalone route-owned scene preserving hand-authored visual zones, layout, assets, localization keys, and existing Map/Boss Settlement route owners.",
+      "responsibilities": [
+        "Maintain Game.Godot/Scenes/Reward.tscn as an independent route-owned scene loaded by navigation routing rather than an embedded Combat panel or test double.",
+        "Preserve existing 3-card-slot layout, card art asset references, manual visual/authoring zones, and ZH/EN localization keys without overwriting hand-authored regions or expanding into Combat/Map/Shop refactors, repository-wide GDScript migrations, or gameplay/balance/art redesigns.",
+        "Maintain idempotent return resolution to ordinary Map node completion and Boss Settlement under existing route owners."
+      ]
+    }
+  ],
+  "implementation_objects": [
+    {
+      "id": "command:reward-enter-and-lock-offers",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:command:reward-enter-and-lock-offers",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "command:reward-confirm-command",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:command:reward-confirm-command",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "command:reward-skip-command",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:command:reward-skip-command",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "command:reward-route-return-command",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:command:reward-route-return-command",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "command:reward-continue-load-validation-command",
+      "kind": "command",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:command:reward-continue-load-validation-command",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "state:reward-offer-lock-state",
+      "kind": "read_only_state",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:read_only_state:reward-offer-lock-state",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "state:reward-presentation-snapshot-state",
+      "kind": "read_only_state",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:read_only_state:reward-presentation-snapshot-state",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    },
+    {
+      "id": "state:reward-persistence-and-route-state",
+      "kind": "read_only_state",
+      "availability": "planned",
+      "responsible_task_ids": [
+        134,
+        135
+      ],
+      "expected_type": "planned:read_only_state:reward-persistence-and-route-state",
+      "lifecycle": "planned_for_chapter4_refinement",
+      "target_ref": null,
+      "later_checks": [
+        "type",
+        "compile",
+        "binding"
+      ]
+    }
+  ],
+  "obligations": [
+    {
+      "id": "obl:flow:FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "requirement_ids": [
+        "RQ-2e9059d66cb6412998562654864d72bb",
+        "RQ-45e61ab3814642c3a22651bdc3471e35",
+        "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+        "RQ-7542d890ab244da18e4337b76bb7bfff",
+        "RQ-b023f383557a44c58cb257f2b6423191",
+        "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+      ],
+      "flow_ids": [
+        "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8"
+      ],
+      "test_ids": [
+        "Cumulative MVG baseline retention across docs/testing/mvg/m1-critical.json, docs/testing/mvg/m1-full.json, and docs/testing/mvg/reward-pilot.json with anti-substitution enforcement protecting manual:reward-visual-and-feel-signoff.",
+        "Game.Core.Tests xUnit suite verifying pure C# governed confirm, skip, and route-return commands, immutable read-only snapshots, ADR-0032 first-display offer lock, RNG invariance, two legal autosave boundaries, and fail-closed Continue load categories.",
+        "Static .csproj, source-import, and production GDScript inspection confirming zero Godot.* or non-BCL dependencies in Game.Core and Game.Core/Contracts and zero production *ForTest or mutable dictionary/state couplings in RewardScene.gd and Main.gd.",
+        "Tests.Godot GdUnit4 suite verifying standalone native Reward.tscn C# thin-adapter wiring, real engine input, duplicate-submit guard (== 1 first valid writeback, 0 duplicate writebacks), intact layout/locale/manual zones, and idempotent single route transition to Map or Boss Settlement."
+      ],
+      "responsibility": "Standalone Reward.tscn locks post-combat offers once per ADR-0032, renders immutable read-only state via the C# thin adapter without *ForTest or mutable dictionary couplings, commits exact 1 claim or skip writeback (0 duplicates) at deterministic autosave boundaries with idempotent single route return to ordinary Map or Boss Settlement, deterministically rejects invalid or post-settlement submissions without mutation, and blocks Continue fail-closed on corrupt, version-incompatible, or validation-failed saves without touching disk files.",
+      "verification_refs": []
+    },
+    {
+      "id": "obl:other:RQ-5dd6dfcf1478454fb8223dacacb31b02",
+      "requirement_ids": [
+        "RQ-5dd6dfcf1478454fb8223dacacb31b02"
+      ],
+      "flow_ids": [],
+      "test_ids": [],
+      "responsibility": "Verified via independent human QA/operator receipt sink manual:reward-visual-and-feel-signoff evaluating all three fixed pass criteria (3-card-slot layout/art/manual zones, ZH/EN localization resolution, and clear stutter-free focus/claim/rejection/skip/return feedback), strictly rejecting automated, fixture, or static substitutes.",
+      "verification_refs": [
+        {
+          "owner": "other_verification",
+          "ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+          "files": [
+            {
+              "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+              "raw_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obl:other:RQ-6e256744b6e642c1881e7e4f29ac147c",
+      "requirement_ids": [
+        "RQ-6e256744b6e642c1881e7e4f29ac147c"
+      ],
+      "flow_ids": [],
+      "test_ids": [],
+      "responsibility": "Verified via governance sink governance:b-route-reward-scope-verify confirming that prior to prerequisite 3A/3B planning adoption .taskmaster/tasks/*.json remains untouched, mature Tasks are retained without deletion, and no fake Task, witness Task, or Chapter 5 readiness record is pre-created.",
+      "verification_refs": [
+        {
+          "owner": "other_verification",
+          "ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+          "files": [
+            {
+              "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+              "raw_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obl:other:RQ-9f626520531f469baf53297cc6943a95",
+      "requirement_ids": [
+        "RQ-9f626520531f469baf53297cc6943a95"
+      ],
+      "flow_ids": [],
+      "test_ids": [],
+      "responsibility": "Verified via governance sink governance:b-route-reward-scope-verify confirming docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md retention in the cumulative source set, confining incremental scope to combat-reward-return production boundary gaps without pre-creating Tasks or Chapter 5 readiness records, and keeping legacy tasks [61, 83, 84, 85, 114, 115, 128] strictly as reuse inventory baselines.",
+      "verification_refs": [
+        {
+          "owner": "other_verification",
+          "ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+          "files": [
+            {
+              "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+              "raw_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "manifest_refs": [
+    {
+      "owner": "manifest",
+      "ref": "docs/testing/mvg/m1-full.json",
+      "files": [
+        {
+          "path": "docs/testing/mvg/m1-full.json",
+          "raw_digest": "sha256:c4c76893daed9cc1d3283d3e70ff0a82b87b1440f73049339142e75f69f524ef"
+        }
+      ]
+    }
+  ],
+  "other_verification_refs": [
+    {
+      "owner": "other_verification",
+      "ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+      "files": [
+        {
+          "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+          "raw_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+        }
+      ]
+    }
+  ]
+}

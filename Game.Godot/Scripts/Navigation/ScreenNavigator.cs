@@ -52,9 +52,16 @@ public partial class ScreenNavigator : Node
         return new global::Godot.Collections.Array<string>(_routeHistory);
     }
 
-    public string GetCurrentScenePathForTest()
+    public string CurrentScenePath => _currentScenePath;
+
+    public string GetCurrentScenePath()
     {
         return _currentScenePath;
+    }
+
+    public string GetCurrentScenePathForTest()
+    {
+        return GetCurrentScenePath();
     }
 
     public void ClearRouteHistoryForTest()

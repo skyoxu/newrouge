@@ -1,0 +1,1740 @@
+{
+  "schema_version": "newrouge.b-route-plan.v1",
+  "plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+  "revision": 1,
+  "lineage": {
+    "previous_plan_ref": null,
+    "change_summary": "Pre-Task Story 5.2 formal adoption of combat-reward-return controlled production command, immutable read-only state, and thin C# scene adapter.",
+    "identity_alignment": []
+  },
+  "source_identity": {
+    "manifest_ref": {
+      "owner": "source_manifest",
+      "ref": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-manifest.json",
+      "files": [
+        {
+          "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-manifest.json",
+          "raw_digest": "sha256:b88a9623cffe777721411d54f93cad84370bb5711c95769a820c425ead7f24ee"
+        }
+      ]
+    },
+    "ledger_ref": {
+      "owner": "source_ledger",
+      "ref": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-blocks.json",
+      "files": [
+        {
+          "path": "logs/ci/2026-11-26/b-route-sources/reward-52-src-r5/prepare-01/prepare/source-blocks.json",
+          "raw_digest": "sha256:2daf768fe0e5bfcd0b5103ad5d0ec6194320a6ff22a8df61fe69b5e289f385ca"
+        }
+      ]
+    },
+    "source_revision": "source-set:42831406a9d1d060ef00e1e1",
+    "source_manifest_digest": "sha256:42831406a9d1d060ef00e1e17264da8e3fd9bc8c564cdc7ca89b71865b4732e8"
+  },
+  "requirements": [
+    {
+      "requirement_id": "RQ-9f626520531f469baf53297cc6943a95",
+      "source_block_ids": [
+        "SB-843B2A67A9154CA8"
+      ],
+      "acceptance_intent": "Verify that planning and adoption retain docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md in the cumulative source set, confine all incremental work to combat-reward-return production boundary gaps and legacy reuse without pre-creating any implementation Task or Chapter 5 readiness record, and classify legacy tasks [61, 83, 84, 85, 114, 115, 128] strictly as inventory reference and reuse baselines with no mandatory rebuild or rerun list.",
+      "non_task_sinks": [
+        "governance:b-route-reward-scope-verify"
+      ],
+      "prior_requirement_ids": [
+        "FR-T0061",
+        "FR-T0083",
+        "FR-T0084",
+        "FR-T0085",
+        "FR-T0114",
+        "FR-T0115",
+        "FR-T0128"
+      ]
+    },
+    {
+      "requirement_id": "RQ-b023f383557a44c58cb257f2b6423191",
+      "source_block_ids": [
+        "SB-EBA7209784526ED2"
+      ],
+      "acceptance_intent": "Verify that planning, downstream Stage 5, MVG alignment, and implementation: (a) preserve the existing Flow identity combat-reward-return without creating any second synonymous reward Flow and retain docs/testing/mvg/m1-critical.json, docs/testing/mvg/m1-full.json, and docs/testing/mvg/reward-pilot.json as cumulative MVG baselines; (b) start from DeterministicOfferService.cs, RewardRouteOwnershipService.cs, docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md, and 08-Feature-Slice-M1-Warrior.md as reuse starting points (reusing them directly where already adequate and extending them only where needed to close the production boundary gap without requiring unnecessary modification of adequate services or documents) and require evidence beyond ForTest naming before making any flow-wide failure claim on combat-reward-return; and (c) remain strictly bounded to reward production boundary gaps and the Reward.tscn C# thin adapter with zero full Combat/Map/Shop refactors, zero repository-wide GDScript migrations, and zero gameplay, numeric balance, or art redesigns.",
+      "non_task_sinks": [],
+      "prior_requirement_ids": [
+        "FR-T0061",
+        "FR-T0083",
+        "FR-T0084",
+        "FR-T0085",
+        "FR-T0114",
+        "FR-T0115",
+        "FR-T0128"
+      ]
+    },
+    {
+      "requirement_id": "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+      "source_block_ids": [
+        "SB-FE19E65C4E3FEE13"
+      ],
+      "acceptance_intent": "Verify via Game.Core.Tests xUnit tests, Tests.Godot GdUnit4 tests, .csproj and source-import dependency inspection on Game.Core and Game.Core/Contracts, and Stage 4/6 governance review that: (a) Game.Core exposes governed production command entrypoints for confirm, skip, and route-return alongside an immutable read-only presentation snapshot boundary, and neither Game.Core nor Game.Core/Contracts introduces any Godot.* reference or any non-BCL third-party package or external project dependency; (b) all four reward interaction branches and every selection precondition hold: (1) confirm on an unsettled reward context with a valid in-range candidate index commits exact 1 reward-claim writeback and returns via the existing route owner, (2) confirm with missing selection or an out-of-range candidate index, as well as repeated confirm or skip after single settlement has already completed, are deterministically rejected with zero mutation to reward state and complete player build state, zero route transition, and an explicit UI-visible rejection status, (3) no separate destructive or pool-resetting cancel command exists, and clearing an uncommitted UI highlight selection or performing an uncommitted exit/return preview prior to confirm or skip leaves OfferLockSnapshot candidate identities, order, and unsettled state completely unchanged with zero reward writeback and zero RNG stream advancement, and (4) skip on an unsettled reward context succeeds identically with no prior selection, with an existing local UI highlight, or with an incidental index argument (without claiming any candidate), permanently forfeiting the reward, committing exact 1 skipped-state writeback with zero card grant and zero mutation to complete player build state, and idempotently returning via the existing route owner to ordinary Map or Boss Settlement; (c) production reward execution in Game.Godot/Scripts/RewardScene.gd and Game.Godot/Scripts/Main.gd no longer invokes ResolveRewardForTest, SkipRemainingRewardsForTest, UI *ForTest helper hooks, mutable GetRewardOfferSnapshotForScene dictionary reads, or direct internal state access to _reward_selection_state_by_context via main.get, while keeping existing *ForTest interfaces isolated exclusively to tests; (d) the Stage 4 contract-binding owner (b-route-chapter4-binding) executes and records the bounded adequacy review against the nine listed M1 contracts: either direct reuse with zero new public contracts when adequate without mutable dictionary leakage, or documented Stage 4 proof reviewed and approved by b-route-chapter4-binding authorizing minimal pure C# BCL-only contract additions in Game.Core/Contracts and docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md that downstream implementation tasks implement consistently; and (e) 3A/3B planning artifacts define responsibilities, contracts, and invariants without pre-freezing future internal C# class names, method signatures, or concrete Godot node paths, and Stage 4/6 implementation owners select, document, and consistently implement concrete internal naming within existing Game.Core and Game.Godot boundaries.",
+      "non_task_sinks": [],
+      "prior_requirement_ids": [
+        "FR-T0061",
+        "FR-T0084",
+        "FR-T0085",
+        "FR-T0114",
+        "FR-T0115",
+        "FR-T0128"
+      ]
+    },
+    {
+      "requirement_id": "RQ-45e61ab3814642c3a22651bdc3471e35",
+      "source_block_ids": [
+        "SB-DBAF01004B715E63"
+      ],
+      "acceptance_intent": "Verify via static scene inspection and GdUnit4 runtime integration tests on native Reward.tscn that: (a) Game.Godot/Scenes/Reward.tscn remains an independent route-owned scene loaded by the navigation route rather than an embedded Combat panel or test double; (b) the C# thin adapter renders locked offers from immutable read-only state onto native controls, enforces duplicate-submit guard protection, observes exact 1 committed reward writeback (== 1) for the first valid confirm or skip submission through the governed production command, and observes 0 additional writebacks on duplicate submissions; and (c) native Reward.tscn retains its existing layout, asset references, manual visual/authoring zones without overwriting hand-authored regions, and localization keys intact, while both normal Map node completion return and Boss Settlement routing continue resolving under their existing route owners.",
+      "non_task_sinks": [],
+      "prior_requirement_ids": [
+        "FR-T0061",
+        "FR-T0083",
+        "FR-T0085",
+        "FR-T0115",
+        "FR-T0128"
+      ]
+    },
+    {
+      "requirement_id": "RQ-2e9059d66cb6412998562654864d72bb",
+      "source_block_ids": [
+        "SB-2DD849EAA4D170BA"
+      ],
+      "acceptance_intent": "Verify via xUnit and GdUnit4 deterministic re-entry, RNG, persistence boundary, and file-integrity tests that: (a) first display locks offer items and presentation order per ADR-0032 and subsequent exit/re-entry or Continue load restores identical offer identities, ordering, and claimed/skipped status with zero resampling; (b) pure UI display, focus switching, localization refresh, and return preview leave every RNG stream state completely unchanged; and (c) zero mid-combat saves occur, autosave writes occur exclusively at the two legal deterministic boundaries (initial OfferLockSnapshot lock upon entering Reward after combat settlement, and single valid confirm or skip settlement writeback before Map or Settlement route handoff), zero disk rewrites occur during pure UI browsing, focus switching, language refresh, clearing highlight selection, or uncommitted exit preview, and the original on-disk save file remains untouched without silent overwrite whenever loading fails with a corrupt, version-incompatible, or validation-failed save.",
+      "non_task_sinks": [],
+      "prior_requirement_ids": [
+        "FR-T0083",
+        "FR-T0084",
+        "FR-T0114",
+        "FR-T0128"
+      ]
+    },
+    {
+      "requirement_id": "RQ-7542d890ab244da18e4337b76bb7bfff",
+      "source_block_ids": [
+        "SB-2DD849EAA4D170BA"
+      ],
+      "acceptance_intent": "Verify via negative Continue functional tests across all three load-failure categories (corrupt, version-incompatible, and validation-failed saves) that Continue is blocked fail-closed, the on-disk save file remains untouched, the UI displays the exact blocking failure category to the player, and the recovery prompt provides actionable options to return to the Title/Main Menu or start a New Run.",
+      "non_task_sinks": [],
+      "prior_requirement_ids": [
+        "FR-T0083",
+        "FR-T0114"
+      ]
+    },
+    {
+      "requirement_id": "RQ-b338bebdaccc4fbba73e78bf878fc4ee",
+      "source_block_ids": [
+        "SB-2C8C31688D5460EC"
+      ],
+      "acceptance_intent": "Verify automated test split and anti-substitution boundaries on combat-reward-return: (a) Game.Core.Tests xUnit suite covers governed domain commands, immutable read-only snapshots, and deterministic locking; (b) Tests.Godot GdUnit4 suite covers native Reward.tscn wiring, real engine input, and observable idempotent route return proving repeated confirm, skip, or return inputs trigger exact 1 route transition; and (c) automated tests, protocol fixtures, and static scans are strictly rejected from substituting for manual:reward-visual-and-feel-signoff or asserting real runtime PASS.",
+      "non_task_sinks": [],
+      "prior_requirement_ids": [
+        "FR-T0084",
+        "FR-T0085",
+        "FR-T0114",
+        "FR-T0115",
+        "FR-T0128"
+      ]
+    },
+    {
+      "requirement_id": "RQ-5dd6dfcf1478454fb8223dacacb31b02",
+      "source_block_ids": [
+        "SB-2C8C31688D5460EC"
+      ],
+      "acceptance_intent": "Verify that an independent human QA/operator reviewer executes visual, localization, and interaction-feel review against all three fixed pass criteria and records the independent verdict in receipt sink manual:reward-visual-and-feel-signoff for consumption by completion adjudication, with automated tests, protocol fixtures, and static scans strictly rejected as substitutes.",
+      "non_task_sinks": [
+        "manual:reward-visual-and-feel-signoff"
+      ],
+      "prior_requirement_ids": [
+        "FR-T0115",
+        "FR-T0128"
+      ]
+    },
+    {
+      "requirement_id": "RQ-6e256744b6e642c1881e7e4f29ac147c",
+      "source_block_ids": [
+        "SB-668A8645F2540C4F"
+      ],
+      "acceptance_intent": "Verify that prior to entering prerequisite 3A/3B planning adoption, .taskmaster/tasks/*.json remains untouched, no mature Task is deleted to fabricate a zero-Task appearance, and no fake Task, witness Task, or Chapter 5 readiness record is pre-created.",
+      "non_task_sinks": [
+        "governance:b-route-reward-scope-verify"
+      ],
+      "prior_requirement_ids": []
+    }
+  ],
+  "definitions": {
+    "flows": [
+      {
+        "id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+        "requirement_ids": [
+          "RQ-b023f383557a44c58cb257f2b6423191",
+          "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+          "RQ-45e61ab3814642c3a22651bdc3471e35",
+          "RQ-2e9059d66cb6412998562654864d72bb",
+          "RQ-7542d890ab244da18e4337b76bb7bfff",
+          "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+        ],
+        "source_block_ids": [
+          "SB-EBA7209784526ED2",
+          "SB-FE19E65C4E3FEE13",
+          "SB-DBAF01004B715E63",
+          "SB-2DD849EAA4D170BA",
+          "SB-2C8C31688D5460EC"
+        ],
+        "entry_condition": "Combat encounter settlement routes into standalone route-owned Game.Godot/Scenes/Reward.tscn, an unsettled or settled reward route is re-entered, or Continue load targets a persisted reward save state.",
+        "branches": [
+          {
+            "kind": "failure",
+            "applicability": "applicable",
+            "rationale": "Confirm with missing or out-of-range candidate index and duplicate confirm or skip submissions after settlement are deterministically rejected with zero domain/player-build mutation, zero route transition, and explicit UI-visible rejection status; Continue load on corrupt, version-incompatible, or validation-failed saves blocks fail-closed without overwriting the on-disk save file and presents Title/Main Menu or New Run recovery.",
+            "boundary_ids": [
+              "boundary-invalid-or-duplicate-rejection",
+              "boundary-continue-load-fail-closed"
+            ]
+          },
+          {
+            "kind": "cancel",
+            "applicability": "applicable",
+            "rationale": "No destructive or pool-resetting cancel command exists; clearing an uncommitted UI highlight selection or performing an uncommitted exit/return preview prior to confirm or skip leaves OfferLockSnapshot candidate identities, order, and unsettled state unchanged with zero reward writeback, zero disk rewrite, and zero RNG stream advancement.",
+            "boundary_ids": [
+              "boundary-uncommitted-cancel-preview"
+            ]
+          },
+          {
+            "kind": "return",
+            "applicability": "applicable",
+            "rationale": "Following exact 1 committed confirm claim writeback or exact 1 skipped-state writeback at legal autosave boundary 2, governed route-return resolves idempotently (exact 1 route transition across repeated inputs) via existing RewardRouteOwnershipService to either ordinary Map node completion or Boss Settlement.",
+            "boundary_ids": [
+              "boundary-return-ordinary-map",
+              "boundary-return-boss-settlement"
+            ]
+          }
+        ],
+        "handoffs": [
+          {
+            "id": "handoff-domain-snapshot-to-thin-adapter",
+            "from": {
+              "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+              "node_id": "node-offer-lock-and-restore"
+            },
+            "to": {
+              "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+              "node_id": "node-thin-adapter-presentation"
+            },
+            "owner": {
+              "kind": "flow",
+              "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+              "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+              "owner_revision": 1
+            },
+            "state_uses": [
+              {
+                "kind": "state",
+                "definition_id": "reward-offer-lock-state",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              {
+                "kind": "state",
+                "definition_id": "reward-presentation-snapshot-state",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            ],
+            "responsibility": "Project ADR-0032 locked OfferLockSnapshot into an immutable read-only presentation snapshot for the native Reward.tscn C# thin adapter without mutable dictionary leakage or RNG advancement.",
+            "result": "Native Reward.tscn controls render locked candidate identities, presentation order, and settlement status from immutable read-only state."
+          },
+          {
+            "id": "handoff-settlement-to-ordinary-map",
+            "from": {
+              "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+              "node_id": "node-route-return-dispatch"
+            },
+            "to": {
+              "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+              "node_id": "node-return-ordinary-map"
+            },
+            "owner": {
+              "kind": "flow",
+              "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+              "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+              "owner_revision": 1
+            },
+            "state_uses": [
+              {
+                "kind": "state",
+                "definition_id": "reward-persistence-and-route-state",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            ],
+            "responsibility": "Hand off single committed confirm or skip settlement after legal autosave boundary 2 to ordinary Map node completion via existing RewardRouteOwnershipService.",
+            "result": "Exact 1 idempotent route transition returns execution to ordinary Map node completion under its existing route owner."
+          },
+          {
+            "id": "handoff-settlement-to-boss-settlement",
+            "from": {
+              "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+              "node_id": "node-route-return-dispatch"
+            },
+            "to": {
+              "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+              "node_id": "node-return-boss-settlement"
+            },
+            "owner": {
+              "kind": "flow",
+              "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+              "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+              "owner_revision": 1
+            },
+            "state_uses": [
+              {
+                "kind": "state",
+                "definition_id": "reward-persistence-and-route-state",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            ],
+            "responsibility": "Hand off single committed confirm or skip settlement after legal autosave boundary 2 to Boss Settlement routing via existing RewardRouteOwnershipService.",
+            "result": "Exact 1 idempotent route transition routes execution to Boss Settlement under its existing route owner."
+          },
+          {
+            "id": "handoff-continue-fail-closed-recovery",
+            "from": {
+              "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+              "node_id": "node-continue-load-gate"
+            },
+            "to": {
+              "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+              "node_id": "node-continue-fail-closed-recovery"
+            },
+            "owner": {
+              "kind": "flow",
+              "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+              "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+              "owner_revision": 1
+            },
+            "state_uses": [
+              {
+                "kind": "state",
+                "definition_id": "reward-presentation-snapshot-state",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              {
+                "kind": "state",
+                "definition_id": "reward-persistence-and-route-state",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            ],
+            "responsibility": "Block Continue fail-closed when persisted save validation detects corrupt, version-incompatible, or validation-failed data while leaving the on-disk save file untouched.",
+            "result": "UI displays exact blocking load-failure category and actionable recovery choices to return to Title/Main Menu or start a New Run."
+          }
+        ],
+        "state_owners": [
+          {
+            "kind": "state",
+            "definition_id": "reward-offer-lock-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          },
+          {
+            "kind": "state",
+            "definition_id": "reward-presentation-snapshot-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          },
+          {
+            "kind": "state",
+            "definition_id": "reward-persistence-and-route-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          }
+        ],
+        "parts": [
+          {
+            "kind": "domain_rules",
+            "applicability": "applicable",
+            "rationale": "Game.Core must provide pure C# BCL-only governed confirm, skip, route-return, offer-lock, and Continue-validation rules with zero Godot.* or non-BCL dependencies while reusing DeterministicOfferService.cs and RewardRouteOwnershipService.cs baselines.",
+            "responsibilities": [
+              "Expose governed production command entrypoints for confirm, skip, and route-return alongside an immutable read-only presentation snapshot in pure C# BCL-only Game.Core with zero Godot.* or non-BCL dependencies.",
+              "Enforce ADR-0032 first-display offer locking across re-entry and Continue load with zero resampling and zero RNG stream advancement during UI display, focus switching, locale refresh, or uncommitted preview.",
+              "Enforce all four interaction branches: valid unsettled confirm commits exact 1 claim writeback; missing/out-of-range or post-settlement confirm/skip deterministically rejects with zero mutation and zero transition; uncommitted highlight clear or exit preview leaves OfferLockSnapshot unchanged; unsettled skip forfeits permanently with exact 1 skipped writeback and zero card grant.",
+              "Enforce zero mid-combat saves, autosaves exclusively at initial post-combat OfferLockSnapshot lock and single valid confirm/skip settlement writeback before Map or Boss Settlement handoff, and fail-closed Continue blocking across corrupt, version-incompatible, and validation-failed saves without touching on-disk files."
+            ]
+          },
+          {
+            "kind": "csharp_adapter",
+            "applicability": "applicable",
+            "rationale": "A C# thin adapter must bridge standalone Game.Godot/Scenes/Reward.tscn to governed Game.Core commands and immutable snapshots while decoupling production GDScript from *ForTest and mutable state hooks.",
+            "responsibilities": [
+              "Render locked reward candidates and explicit rejection or recovery feedback onto native Reward.tscn controls exclusively from the immutable read-only presentation snapshot.",
+              "Enforce duplicate-submit guard protection so the first valid confirm or skip commits exact 1 writeback (== 1) and duplicate submissions produce 0 additional writebacks and exact 1 route transition.",
+              "Remove production invocations of ResolveRewardForTest, SkipRemainingRewardsForTest, UI *ForTest hooks, mutable GetRewardOfferSnapshotForScene dictionary reads, and direct _reward_selection_state_by_context access from Game.Godot/Scripts/RewardScene.gd and Game.Godot/Scripts/Main.gd while isolating *ForTest interfaces to tests."
+            ]
+          },
+          {
+            "kind": "binding",
+            "applicability": "applicable",
+            "rationale": "Stage 4 contract binding and Stage 4/6 implementation governance must adjudicate M1 contract reuse vs minimal BCL-only additions and select concrete internal naming without 3A/3B pre-freeze.",
+            "responsibilities": [
+              "Delegate bounded adequacy review of OfferItem, OfferLockSnapshot, OfferProvenance, OfferSourceType, IOfferService, RewardOfferLockedEvent, RewardOfferPresentedEvent, RewardOfferSelectedEvent, and RewardOfferSkippedEvent plus 08-Contracts-M1.md and 08-Feature-Slice-M1-Warrior.md to b-route-chapter4-binding, prioritizing direct reuse without mutable dictionary leakage or approving minimal pure C# BCL-only contract additions.",
+              "Require concrete evidence beyond *ForTest naming before asserting any flow-wide failure on combat-reward-return, and retain docs/testing/mvg/m1-critical.json, docs/testing/mvg/m1-full.json, and docs/testing/mvg/reward-pilot.json as cumulative MVG baselines.",
+              "Keep 3A/3B artifacts free of pre-frozen future internal C# class names, method signatures, or concrete Godot node paths, delegating concrete internal naming to Stage 4/6 owners within Game.Core and Game.Godot boundaries."
+            ]
+          },
+          {
+            "kind": "scene",
+            "applicability": "applicable",
+            "rationale": "Game.Godot/Scenes/Reward.tscn must remain a standalone route-owned scene preserving hand-authored visual zones, layout, assets, localization keys, and existing Map/Boss Settlement route owners.",
+            "responsibilities": [
+              "Maintain Game.Godot/Scenes/Reward.tscn as an independent route-owned scene loaded by navigation routing rather than an embedded Combat panel or test double.",
+              "Preserve existing 3-card-slot layout, card art asset references, manual visual/authoring zones, and ZH/EN localization keys without overwriting hand-authored regions or expanding into Combat/Map/Shop refactors, repository-wide GDScript migrations, or gameplay/balance/art redesigns.",
+              "Maintain idempotent return resolution to ordinary Map node completion and Boss Settlement under existing route owners."
+            ]
+          }
+        ],
+        "observable_result": "Standalone Reward.tscn locks post-combat offers once per ADR-0032, renders immutable read-only state via the C# thin adapter without *ForTest or mutable dictionary couplings, commits exact 1 claim or skip writeback (0 duplicates) at deterministic autosave boundaries with idempotent single route return to ordinary Map or Boss Settlement, deterministically rejects invalid or post-settlement submissions without mutation, and blocks Continue fail-closed on corrupt, version-incompatible, or validation-failed saves without touching disk files.",
+        "verification_targets": [
+          "Game.Core.Tests xUnit suite verifying pure C# governed confirm, skip, and route-return commands, immutable read-only snapshots, ADR-0032 first-display offer lock, RNG invariance, two legal autosave boundaries, and fail-closed Continue load categories.",
+          "Tests.Godot GdUnit4 suite verifying standalone native Reward.tscn C# thin-adapter wiring, real engine input, duplicate-submit guard (== 1 first valid writeback, 0 duplicate writebacks), intact layout/locale/manual zones, and idempotent single route transition to Map or Boss Settlement.",
+          "Static .csproj, source-import, and production GDScript inspection confirming zero Godot.* or non-BCL dependencies in Game.Core and Game.Core/Contracts and zero production *ForTest or mutable dictionary/state couplings in RewardScene.gd and Main.gd.",
+          "Cumulative MVG baseline retention across docs/testing/mvg/m1-critical.json, docs/testing/mvg/m1-full.json, and docs/testing/mvg/reward-pilot.json with anti-substitution enforcement protecting manual:reward-visual-and-feel-signoff."
+        ],
+        "ui": {
+          "applicability": "applicable",
+          "rationale": "Player reward selection, skip forfeiture, rejection feedback, uncommitted highlight clear, and fail-closed Continue recovery are interactive UI behaviors on native Game.Godot/Scenes/Reward.tscn.",
+          "responsibilities": [
+            "Bind native Reward.tscn 3-card-slot controls and ZH/EN localized labels to the immutable read-only presentation snapshot while preserving hand-authored visual zones and card art references.",
+            "Enforce UI-side and adapter-side duplicate-submit guarding alongside explicit rejection status prompts on missing selection, out-of-range index, or post-settlement repeat inputs.",
+            "Keep focus switching, language refresh, clearing uncommitted highlight, and uncommitted exit preview free of RNG advancement, reward writeback, and disk rewrites.",
+            "Display exact blocking load-failure category (corrupt, version-incompatible, or validation-failed) on fail-closed Continue and provide recovery actions for Title/Main Menu or New Run."
+          ],
+          "owner": {
+            "kind": "flow",
+            "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          },
+          "inputs": [
+            "Candidate slot focus and local highlight selection",
+            "Confirm reward selection submission",
+            "Clear uncommitted highlight or preview exit/return",
+            "Active skip reward submission",
+            "Route-return navigation input",
+            "Fail-closed Continue recovery selection (Title/Main Menu or New Run)"
+          ],
+          "feedback": [
+            "Locked 3-card offer presentation from immutable snapshot",
+            "Candidate focus highlight state",
+            "Explicit UI-visible rejection status on invalid or post-settlement submit",
+            "Committed reward claim or permanent skip feedback",
+            "Idempotent single route-return transition feedback",
+            "Fail-closed Continue blocking category prompt with Title/Main Menu and New Run options"
+          ],
+          "scene_entry": [
+            "Post-combat settlement navigation into standalone Game.Godot/Scenes/Reward.tscn locking initial OfferLockSnapshot",
+            "In-run Reward route re-entry restoring locked OfferLockSnapshot without resampling",
+            "Validated Continue load restoring persisted OfferLockSnapshot identities, order, and settlement status"
+          ],
+          "scene_return": [
+            "Idempotent single route transition via RewardRouteOwnershipService to ordinary Map node completion",
+            "Idempotent single route transition via RewardRouteOwnershipService to Boss Settlement",
+            "Fail-closed Continue recovery transition to Title/Main Menu or New Run without mutating on-disk save"
+          ]
+        },
+        "human_verification": {
+          "applicability": "applicable",
+          "rationale": "Visual integrity, ZH/EN localization rendering, and stutter-free interaction feel on native Reward.tscn require independent human QA/operator review recorded in receipt sink manual:reward-visual-and-feel-signoff, with automated tests, protocol fixtures, and static scans strictly rejected as substitutes.",
+          "responsibilities": [
+            "Verify native Reward.tscn 3-card-slot layout, card art references, and manual authoring zones render completely without occlusion or misalignment.",
+            "Verify ZH/EN localization text keys resolve completely without bare key names or abnormal truncation.",
+            "Verify focus highlight, confirm claim, rejection prompt, active skip, and route-return feedback are clear and stutter-free, recording the independent verdict in manual:reward-visual-and-feel-signoff."
+          ],
+          "owner": {
+            "kind": "flow",
+            "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          }
+        },
+        "graph": {
+          "nodes": [
+            {
+              "id": "node-reward-entry",
+              "responsibility": "Enter combat-reward-return flow from post-combat settlement route handoff, reward route re-entry, or Continue load request targeting standalone Reward.tscn.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              "command_uses": [
+                {
+                  "kind": "command",
+                  "definition_id": "reward-enter-and-lock-offers",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ],
+              "state_uses": [
+                {
+                  "kind": "state",
+                  "definition_id": "reward-persistence-and-route-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ]
+            },
+            {
+              "id": "node-continue-load-gate",
+              "responsibility": "Inspect and validate persisted reward save file on Continue load across corrupt, version-incompatible, and validation-failed categories without modifying on-disk state.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              "command_uses": [
+                {
+                  "kind": "command",
+                  "definition_id": "reward-continue-load-validation-command",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ],
+              "state_uses": [
+                {
+                  "kind": "state",
+                  "definition_id": "reward-offer-lock-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                },
+                {
+                  "kind": "state",
+                  "definition_id": "reward-persistence-and-route-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ]
+            },
+            {
+              "id": "node-continue-fail-closed-recovery",
+              "responsibility": "Block Continue fail-closed while preserving the untouched on-disk save file, surfacing the exact blocking failure category, and offering Title/Main Menu or New Run recovery.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              "command_uses": [
+                {
+                  "kind": "command",
+                  "definition_id": "reward-continue-load-validation-command",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ],
+              "state_uses": [
+                {
+                  "kind": "state",
+                  "definition_id": "reward-presentation-snapshot-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                },
+                {
+                  "kind": "state",
+                  "definition_id": "reward-persistence-and-route-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ]
+            },
+            {
+              "id": "node-offer-lock-and-restore",
+              "responsibility": "Lock OfferLockSnapshot candidate identities and order on first post-combat display (autosave boundary 1) per ADR-0032 or restore identical locked offers and unsettled/claimed/skipped settlement status on re-entry or Continue load with zero resampling and zero disk rewrite.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              "command_uses": [
+                {
+                  "kind": "command",
+                  "definition_id": "reward-enter-and-lock-offers",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ],
+              "state_uses": [
+                {
+                  "kind": "state",
+                  "definition_id": "reward-offer-lock-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                },
+                {
+                  "kind": "state",
+                  "definition_id": "reward-presentation-snapshot-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                },
+                {
+                  "kind": "state",
+                  "definition_id": "reward-persistence-and-route-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ]
+            },
+            {
+              "id": "node-thin-adapter-presentation",
+              "responsibility": "Render immutable read-only presentation snapshot (candidate identities, display order, and unsettled/claimed/skipped settlement status) onto standalone native Reward.tscn controls via C# thin adapter with duplicate-submit guard, settled route-return navigation forwarding, and zero RNG advancement or disk writes during browsing, focus changes, or locale refresh.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              "command_uses": [],
+              "state_uses": [
+                {
+                  "kind": "state",
+                  "definition_id": "reward-presentation-snapshot-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ]
+            },
+            {
+              "id": "node-uncommitted-cancel-preview",
+              "responsibility": "Handle uncommitted UI highlight clear or exit/return preview without any destructive cancel command, keeping OfferLockSnapshot identities, order, unsettled status, disk state, and RNG streams completely unchanged.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              "command_uses": [
+                {
+                  "kind": "command",
+                  "definition_id": "reward-route-return-command",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ],
+              "state_uses": [
+                {
+                  "kind": "state",
+                  "definition_id": "reward-offer-lock-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                },
+                {
+                  "kind": "state",
+                  "definition_id": "reward-presentation-snapshot-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ]
+            },
+            {
+              "id": "node-submission-rejected",
+              "responsibility": "Deterministically reject confirm with missing or out-of-range selection index or duplicate confirm/skip after single settlement with zero reward/player-build mutation, zero route transition, and explicit UI-visible rejection status.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              "command_uses": [
+                {
+                  "kind": "command",
+                  "definition_id": "reward-confirm-command",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                },
+                {
+                  "kind": "command",
+                  "definition_id": "reward-skip-command",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ],
+              "state_uses": [
+                {
+                  "kind": "state",
+                  "definition_id": "reward-offer-lock-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                },
+                {
+                  "kind": "state",
+                  "definition_id": "reward-presentation-snapshot-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ]
+            },
+            {
+              "id": "node-confirm-claim-settlement",
+              "responsibility": "Execute governed confirm on unsettled reward context with valid in-range index, committing exact 1 reward-claim writeback (== 1, 0 duplicates) at legal autosave boundary 2.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              "command_uses": [
+                {
+                  "kind": "command",
+                  "definition_id": "reward-confirm-command",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ],
+              "state_uses": [
+                {
+                  "kind": "state",
+                  "definition_id": "reward-offer-lock-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                },
+                {
+                  "kind": "state",
+                  "definition_id": "reward-persistence-and-route-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ]
+            },
+            {
+              "id": "node-skip-forfeit-settlement",
+              "responsibility": "Execute governed skip on unsettled reward context regardless of highlight or incidental index, claiming no card and committing exact 1 permanent skipped-state writeback (== 1, 0 duplicates) with zero player-build mutation at legal autosave boundary 2.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              "command_uses": [
+                {
+                  "kind": "command",
+                  "definition_id": "reward-skip-command",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ],
+              "state_uses": [
+                {
+                  "kind": "state",
+                  "definition_id": "reward-offer-lock-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                },
+                {
+                  "kind": "state",
+                  "definition_id": "reward-persistence-and-route-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ]
+            },
+            {
+              "id": "node-route-return-dispatch",
+              "responsibility": "Dispatch idempotent single route-return resolution (exact 1 route transition across repeated confirm, skip, or return inputs) via existing RewardRouteOwnershipService after committed confirm or skip settlement writeback or upon route-return navigation input on an already-settled (claimed/skipped) reward context restored via re-entry or Continue load, with zero additional reward writebacks, zero disk rewrites, and zero RNG advancement.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              "command_uses": [
+                {
+                  "kind": "command",
+                  "definition_id": "reward-route-return-command",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ],
+              "state_uses": [
+                {
+                  "kind": "state",
+                  "definition_id": "reward-offer-lock-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                },
+                {
+                  "kind": "state",
+                  "definition_id": "reward-persistence-and-route-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ]
+            },
+            {
+              "id": "node-return-ordinary-map",
+              "responsibility": "Complete idempotent single route transition back to ordinary Map node completion under its existing route owner.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              "command_uses": [
+                {
+                  "kind": "command",
+                  "definition_id": "reward-route-return-command",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ],
+              "state_uses": [
+                {
+                  "kind": "state",
+                  "definition_id": "reward-persistence-and-route-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ]
+            },
+            {
+              "id": "node-return-boss-settlement",
+              "responsibility": "Complete idempotent single route transition onward to Boss Settlement under its existing route owner.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              },
+              "command_uses": [
+                {
+                  "kind": "command",
+                  "definition_id": "reward-route-return-command",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ],
+              "state_uses": [
+                {
+                  "kind": "state",
+                  "definition_id": "reward-persistence-and-route-state",
+                  "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                  "owner_revision": 1
+                }
+              ]
+            }
+          ],
+          "edges": [
+            {
+              "id": "edge-entry-to-offer-lock",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-reward-entry"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-offer-lock-and-restore"
+              },
+              "condition": "Entered Reward.tscn from post-combat settlement or in-run reward route re-entry.",
+              "responsibility": "Route fresh or re-entered reward context directly to deterministic offer lock/restore.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            },
+            {
+              "id": "edge-entry-to-continue-gate",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-reward-entry"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-continue-load-gate"
+              },
+              "condition": "Player invokes Continue from persisted reward save file.",
+              "responsibility": "Route Continue load through fail-closed save integrity, version, and validation gate.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            },
+            {
+              "id": "edge-continue-valid-to-offer-restore",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-continue-load-gate"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-offer-lock-and-restore"
+              },
+              "condition": "Persisted save passes corruption, version-compatibility, and domain validation checks.",
+              "responsibility": "Restore identical locked OfferLockSnapshot identities, order, and settlement status with zero resampling.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            },
+            {
+              "id": "edge-continue-invalid-to-fail-closed",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-continue-load-gate"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-continue-fail-closed-recovery"
+              },
+              "condition": "Persisted save is corrupt, version-incompatible, or validation-failed.",
+              "responsibility": "Block Continue fail-closed without mutating on-disk save and present blocking category and recovery options.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            },
+            {
+              "id": "edge-lock-to-thin-adapter",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-offer-lock-and-restore"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-thin-adapter-presentation"
+              },
+              "condition": "Locked OfferLockSnapshot and immutable read-only presentation snapshot are ready.",
+              "responsibility": "Deliver immutable read-only presentation state to standalone native Reward.tscn C# thin adapter.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            },
+            {
+              "id": "edge-adapter-to-uncommitted-preview",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-thin-adapter-presentation"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-uncommitted-cancel-preview"
+              },
+              "condition": "Player clears local UI highlight selection or performs uncommitted exit/return preview prior to settlement.",
+              "responsibility": "Preserve locked offer identities, order, unsettled state, disk save, and RNG streams unchanged.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            },
+            {
+              "id": "edge-adapter-to-rejection",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-thin-adapter-presentation"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-submission-rejected"
+              },
+              "condition": "Confirm lacks valid in-range selection index or confirm/skip repeats after settlement has already completed.",
+              "responsibility": "Reject deterministically with 0 writebacks, zero build mutation, zero route transition, and UI-visible rejection status.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            },
+            {
+              "id": "edge-adapter-to-confirm-settlement",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-thin-adapter-presentation"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-confirm-claim-settlement"
+              },
+              "condition": "First valid confirm submission on unsettled reward context with in-range candidate index.",
+              "responsibility": "Invoke governed confirm command to commit exact 1 reward-claim writeback and autosave boundary 2.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            },
+            {
+              "id": "edge-adapter-to-skip-settlement",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-thin-adapter-presentation"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-skip-forfeit-settlement"
+              },
+              "condition": "First valid skip submission on unsettled reward context with no selection, UI highlight, or incidental index.",
+              "responsibility": "Invoke governed skip command to permanently forfeit reward and commit exact 1 skipped-state writeback at autosave boundary 2.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            },
+            {
+              "id": "edge-confirm-to-route-dispatch",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-confirm-claim-settlement"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-route-return-dispatch"
+              },
+              "condition": "Exact 1 reward-claim writeback and settlement autosave completed.",
+              "responsibility": "Proceed to idempotent route-return resolution after valid confirm settlement.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            },
+            {
+              "id": "edge-skip-to-route-dispatch",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-skip-forfeit-settlement"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-route-return-dispatch"
+              },
+              "condition": "Exact 1 skipped-state writeback with zero card grant and settlement autosave completed.",
+              "responsibility": "Proceed to idempotent route-return resolution after valid skip settlement.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            },
+            {
+              "id": "edge-adapter-settled-to-route-dispatch",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-thin-adapter-presentation"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-route-return-dispatch"
+              },
+              "condition": "Reward context is already settled (claimed or skipped, including settled state persisted at autosave boundary 2 and restored via re-entry or Continue load) and route-return navigation input is invoked.",
+              "responsibility": "Invoke governed route-return command for the already-settled reward context with 0 additional reward writebacks, zero disk rewrite, zero player-build mutation, and zero RNG stream advancement.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            },
+            {
+              "id": "edge-dispatch-to-ordinary-map",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-route-return-dispatch"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-return-ordinary-map"
+              },
+              "condition": "RewardRouteOwnershipService classifies settled encounter as ordinary non-Boss node.",
+              "responsibility": "Execute idempotent single route transition back to ordinary Map node completion.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            },
+            {
+              "id": "edge-dispatch-to-boss-settlement",
+              "from": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-route-return-dispatch"
+              },
+              "to": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-return-boss-settlement"
+              },
+              "condition": "RewardRouteOwnershipService classifies settled encounter as Boss node.",
+              "responsibility": "Execute idempotent single route transition to Boss Settlement.",
+              "owner": {
+                "kind": "flow",
+                "definition_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+                "owner_revision": 1
+              }
+            }
+          ],
+          "boundaries": [
+            {
+              "id": "boundary-reward-route-entry",
+              "kind": "entry",
+              "node": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-reward-entry"
+              },
+              "condition": "Navigation enters standalone Game.Godot/Scenes/Reward.tscn after combat settlement, on reward re-entry, or via Continue load.",
+              "required": true,
+              "rationale": "Single authoritative entry boundary for combat-reward-return preserving standalone route-owned Reward.tscn and zero mid-combat saves."
+            },
+            {
+              "id": "boundary-confirm-claim-settled",
+              "kind": "success",
+              "node": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-confirm-claim-settlement"
+              },
+              "condition": "Unsettled reward context receives valid in-range candidate index confirm and commits exact 1 claim writeback.",
+              "required": true,
+              "rationale": "Required governed confirm settlement boundary enforcing == 1 committed claim writeback, 0 duplicate writebacks, and legal autosave boundary 2."
+            },
+            {
+              "id": "boundary-skip-forfeit-settled",
+              "kind": "success",
+              "node": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-skip-forfeit-settlement"
+              },
+              "condition": "Unsettled reward context receives active skip and commits exact 1 permanent skipped-state writeback with zero card grant.",
+              "required": true,
+              "rationale": "Required governed skip settlement boundary enforcing == 1 skipped writeback, 0 duplicate writebacks, zero player-build mutation, and legal autosave boundary 2."
+            },
+            {
+              "id": "boundary-invalid-or-duplicate-rejection",
+              "kind": "failure",
+              "node": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-submission-rejected"
+              },
+              "condition": "Confirm submitted with missing or out-of-range index or confirm/skip submitted after single settlement already completed.",
+              "required": true,
+              "rationale": "Deterministic rejection boundary guaranteeing zero mutation to reward state and player build state, zero route transition, and explicit UI-visible rejection status."
+            },
+            {
+              "id": "boundary-continue-load-fail-closed",
+              "kind": "failure",
+              "node": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-continue-fail-closed-recovery"
+              },
+              "condition": "Continue load encounters a corrupt, version-incompatible, or validation-failed save file.",
+              "required": true,
+              "rationale": "Fail-closed persistence boundary keeping the on-disk save untouched while surfacing exact failure category and Title/Main Menu or New Run recovery options."
+            },
+            {
+              "id": "boundary-uncommitted-cancel-preview",
+              "kind": "cancel",
+              "node": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-uncommitted-cancel-preview"
+              },
+              "condition": "Player clears uncommitted UI highlight or previews exit/return prior to confirm or skip settlement.",
+              "required": true,
+              "rationale": "Non-destructive uncommitted preview/clear boundary confirming no pool-resetting cancel command exists and preserving OfferLockSnapshot, disk state, and RNG streams unchanged."
+            },
+            {
+              "id": "boundary-return-ordinary-map",
+              "kind": "return",
+              "node": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-return-ordinary-map"
+              },
+              "condition": "Settled reward context belongs to an ordinary Map combat node.",
+              "required": true,
+              "rationale": "Idempotent single route-return boundary (exact 1 transition across repeated confirm, skip, or return inputs) back to ordinary Map node completion via existing RewardRouteOwnershipService for freshly settled or restored settled reward contexts."
+            },
+            {
+              "id": "boundary-return-boss-settlement",
+              "kind": "return",
+              "node": {
+                "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+                "node_id": "node-return-boss-settlement"
+              },
+              "condition": "Settled reward context belongs to a Boss combat node.",
+              "required": true,
+              "rationale": "Idempotent single route-return boundary (exact 1 transition across repeated confirm, skip, or return inputs) onward to Boss Settlement via existing RewardRouteOwnershipService for freshly settled or restored settled reward contexts."
+            }
+          ],
+          "loops": []
+        },
+        "capability_ids": [
+          "cap-governed-reward-domain-commands",
+          "cap-immutable-reward-presentation-snapshot",
+          "cap-reward-tscn-csharp-thin-adapter",
+          "cap-adr-0032-offer-lock-and-autosave",
+          "cap-continue-load-fail-closed-recovery",
+          "cap-idempotent-reward-route-return"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "id": "reward-enter-and-lock-offers",
+        "requirement_ids": [
+          "RQ-b023f383557a44c58cb257f2b6423191",
+          "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+          "RQ-45e61ab3814642c3a22651bdc3471e35",
+          "RQ-2e9059d66cb6412998562654864d72bb",
+          "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+        ],
+        "responsibility": "Enter standalone route-owned Reward.tscn after combat settlement or re-entry, locking initial OfferLockSnapshot candidate identities and order via DeterministicOfferService/IOfferService on first display (autosave boundary 1) or restoring identical locked offers and unsettled/claimed/skipped settlement status without resampling or disk rewrite and projecting the immutable read-only snapshot.",
+        "uses": [
+          {
+            "kind": "state",
+            "definition_id": "reward-offer-lock-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          },
+          {
+            "kind": "state",
+            "definition_id": "reward-presentation-snapshot-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          },
+          {
+            "kind": "state",
+            "definition_id": "reward-persistence-and-route-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          }
+        ]
+      },
+      {
+        "id": "reward-confirm-command",
+        "requirement_ids": [
+          "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+          "RQ-45e61ab3814642c3a22651bdc3471e35",
+          "RQ-2e9059d66cb6412998562654864d72bb",
+          "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+        ],
+        "responsibility": "Pure C# BCL-only governed confirm entrypoint: commits exact 1 reward-claim writeback (autosave boundary 2) on unsettled context with valid in-range candidate index, and deterministically rejects missing/out-of-range index or post-settlement duplicates with 0 additional writebacks, zero build mutation, zero route transition, and explicit UI rejection status.",
+        "uses": [
+          {
+            "kind": "state",
+            "definition_id": "reward-offer-lock-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          },
+          {
+            "kind": "state",
+            "definition_id": "reward-presentation-snapshot-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          },
+          {
+            "kind": "state",
+            "definition_id": "reward-persistence-and-route-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          }
+        ]
+      },
+      {
+        "id": "reward-skip-command",
+        "requirement_ids": [
+          "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+          "RQ-45e61ab3814642c3a22651bdc3471e35",
+          "RQ-2e9059d66cb6412998562654864d72bb",
+          "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+        ],
+        "responsibility": "Pure C# BCL-only governed skip entrypoint: succeeds identically on unsettled context with no selection, local UI highlight, or incidental index without claiming any candidate, permanently forfeiting the reward and committing exact 1 skipped-state writeback (autosave boundary 2) with zero card grant and zero build mutation while rejecting post-settlement duplicates.",
+        "uses": [
+          {
+            "kind": "state",
+            "definition_id": "reward-offer-lock-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          },
+          {
+            "kind": "state",
+            "definition_id": "reward-presentation-snapshot-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          },
+          {
+            "kind": "state",
+            "definition_id": "reward-persistence-and-route-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          }
+        ]
+      },
+      {
+        "id": "reward-route-return-command",
+        "requirement_ids": [
+          "RQ-b023f383557a44c58cb257f2b6423191",
+          "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+          "RQ-45e61ab3814642c3a22651bdc3471e35",
+          "RQ-2e9059d66cb6412998562654864d72bb",
+          "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+        ],
+        "responsibility": "Pure C# BCL-only governed route-return entrypoint resolving exact 1 idempotent route transition (across repeated confirm, skip, or return inputs) via RewardRouteOwnershipService to ordinary Map or Boss Settlement after valid confirm/skip settlement writeback or upon route-return navigation input on an already-settled (claimed/skipped) reward context restored via re-entry or Continue load with zero additional writebacks and zero disk rewrites, while keeping uncommitted highlight clear or prior-to-settlement exit/return preview non-destructive with zero writeback, zero disk rewrite, and zero RNG advancement.",
+        "uses": [
+          {
+            "kind": "state",
+            "definition_id": "reward-offer-lock-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          },
+          {
+            "kind": "state",
+            "definition_id": "reward-presentation-snapshot-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          },
+          {
+            "kind": "state",
+            "definition_id": "reward-persistence-and-route-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          }
+        ]
+      },
+      {
+        "id": "reward-continue-load-validation-command",
+        "requirement_ids": [
+          "RQ-2e9059d66cb6412998562654864d72bb",
+          "RQ-7542d890ab244da18e4337b76bb7bfff",
+          "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+        ],
+        "responsibility": "Validate persisted reward save state on Continue load: restore identical locked OfferLockSnapshot identities, order, and claimed/skipped status with zero resampling when valid, or block Continue fail-closed across corrupt, version-incompatible, and validation-failed saves without touching disk files while surfacing exact category and Title/Main Menu or New Run recovery.",
+        "uses": [
+          {
+            "kind": "state",
+            "definition_id": "reward-offer-lock-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          },
+          {
+            "kind": "state",
+            "definition_id": "reward-presentation-snapshot-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          },
+          {
+            "kind": "state",
+            "definition_id": "reward-persistence-and-route-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          }
+        ]
+      }
+    ],
+    "states": [
+      {
+        "id": "reward-offer-lock-state",
+        "requirement_ids": [
+          "RQ-b023f383557a44c58cb257f2b6423191",
+          "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+          "RQ-2e9059d66cb6412998562654864d72bb",
+          "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+        ],
+        "responsibility": "ADR-0032 locked reward offer domain state reusing M1 OfferLockSnapshot, OfferItem, OfferProvenance, and OfferSourceType baselines to preserve candidate identities, display order, and unsettled/claimed/skipped status across re-entry and Continue with zero resampling and zero UI RNG advancement.",
+        "uses": []
+      },
+      {
+        "id": "reward-presentation-snapshot-state",
+        "requirement_ids": [
+          "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+          "RQ-45e61ab3814642c3a22651bdc3471e35",
+          "RQ-2e9059d66cb6412998562654864d72bb",
+          "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+        ],
+        "responsibility": "Immutable read-only presentation snapshot boundary exposed by pure C# BCL-only Game.Core to the Reward.tscn C# thin adapter, projecting locked candidate identities, display order, and unsettled/claimed/skipped settlement status while eliminating mutable GetRewardOfferSnapshotForScene dictionary reads and _reward_selection_state_by_context coupling and carrying UI-visible rejection and fail-closed Continue status.",
+        "uses": [
+          {
+            "kind": "state",
+            "definition_id": "reward-offer-lock-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          }
+        ]
+      },
+      {
+        "id": "reward-persistence-and-route-state",
+        "requirement_ids": [
+          "RQ-b023f383557a44c58cb257f2b6423191",
+          "RQ-45e61ab3814642c3a22651bdc3471e35",
+          "RQ-2e9059d66cb6412998562654864d72bb",
+          "RQ-7542d890ab244da18e4337b76bb7bfff",
+          "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+        ],
+        "responsibility": "Deterministic autosave and route-ownership state enforcing zero mid-combat saves, disk writes exclusively at initial OfferLockSnapshot lock and single valid confirm/skip settlement writeback, untouched save files on fail-closed Continue errors, and idempotent single Map or Boss Settlement routing via RewardRouteOwnershipService for freshly settled and restored settled reward contexts.",
+        "uses": [
+          {
+            "kind": "state",
+            "definition_id": "reward-offer-lock-state",
+            "owner_plan_id": "PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+            "owner_revision": 1
+          }
+        ]
+      }
+    ]
+  },
+  "logical_references": [],
+  "requirement_verification": [
+    {
+      "requirement_id": "RQ-9f626520531f469baf53297cc6943a95",
+      "disposition": "other_verification",
+      "flow_id": null,
+      "rationale": "Verified via governance sink governance:b-route-reward-scope-verify confirming docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md retention in the cumulative source set, confining incremental scope to combat-reward-return production boundary gaps without pre-creating Tasks or Chapter 5 readiness records, and keeping legacy tasks [61, 83, 84, 85, 114, 115, 128] strictly as reuse inventory baselines.",
+      "sink_id": "governance:b-route-reward-scope-verify",
+      "verification_ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+      "authority_ref": null,
+      "evidence_ids": []
+    },
+    {
+      "requirement_id": "RQ-b023f383557a44c58cb257f2b6423191",
+      "disposition": "flow",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "rationale": "Verified on flow combat-reward-return by preserving its single Flow identity and cumulative MVG baselines (m1-critical.json, m1-full.json, reward-pilot.json), reusing DeterministicOfferService.cs, RewardRouteOwnershipService.cs, 08-Contracts-M1.md, and 08-Feature-Slice-M1-Warrior.md without ForTest-only global failure claims, and forbidding out-of-scope Combat/Map/Shop/GDScript/gameplay/art refactors.",
+      "sink_id": null,
+      "verification_ref": null,
+      "authority_ref": null,
+      "evidence_ids": []
+    },
+    {
+      "requirement_id": "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+      "disposition": "flow",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "rationale": "Verified on flow combat-reward-return via xUnit, GdUnit4, .csproj/import purity inspection, and Stage 4/6 governance confirming pure C# BCL-only Game.Core confirm/skip/route-return commands and immutable snapshot across all four branches, removal of production *ForTest and mutable hooks from RewardScene.gd and Main.gd, Stage 4 M1 contract adequacy review by b-route-chapter4-binding, and zero 3A/3B internal naming pre-freeze.",
+      "sink_id": null,
+      "verification_ref": null,
+      "authority_ref": null,
+      "evidence_ids": []
+    },
+    {
+      "requirement_id": "RQ-45e61ab3814642c3a22651bdc3471e35",
+      "disposition": "flow",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "rationale": "Verified on flow combat-reward-return via static scene inspection and GdUnit4 integration tests confirming standalone route-owned Game.Godot/Scenes/Reward.tscn, C# thin-adapter immutable snapshot rendering and duplicate-submit guard (== 1 first writeback, 0 duplicate writebacks), intact layout/art/manual zones/localization keys, and preserved Map and Boss Settlement route owners.",
+      "sink_id": null,
+      "verification_ref": null,
+      "authority_ref": null,
+      "evidence_ids": []
+    },
+    {
+      "requirement_id": "RQ-2e9059d66cb6412998562654864d72bb",
+      "disposition": "flow",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "rationale": "Verified on flow combat-reward-return via xUnit and GdUnit4 deterministic re-entry, RNG, persistence, and file-integrity tests confirming ADR-0032 first-display offer lock across re-entry/Continue without resampling, zero RNG stream advancement on UI/focus/locale/preview actions, zero mid-combat saves, autosaves only at the two legal boundaries, and untouched on-disk saves on load failure.",
+      "sink_id": null,
+      "verification_ref": null,
+      "authority_ref": null,
+      "evidence_ids": []
+    },
+    {
+      "requirement_id": "RQ-7542d890ab244da18e4337b76bb7bfff",
+      "disposition": "flow",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "rationale": "Verified on flow combat-reward-return via negative Continue functional tests across corrupt, version-incompatible, and validation-failed saves confirming fail-closed Continue blocking, untouched on-disk save files, exact blocking failure category display, and actionable Title/Main Menu or New Run recovery options.",
+      "sink_id": null,
+      "verification_ref": null,
+      "authority_ref": null,
+      "evidence_ids": []
+    },
+    {
+      "requirement_id": "RQ-b338bebdaccc4fbba73e78bf878fc4ee",
+      "disposition": "flow",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "rationale": "Verified on flow combat-reward-return via Game.Core.Tests xUnit domain/snapshot/locking coverage, Tests.Godot GdUnit4 native Reward.tscn real-input and idempotent single-route-transition coverage, and strict anti-substitution enforcement forbidding automated tests, protocol fixtures, or static scans from substituting for manual:reward-visual-and-feel-signoff or asserting runtime PASS.",
+      "sink_id": null,
+      "verification_ref": null,
+      "authority_ref": null,
+      "evidence_ids": []
+    },
+    {
+      "requirement_id": "RQ-5dd6dfcf1478454fb8223dacacb31b02",
+      "disposition": "other_verification",
+      "flow_id": null,
+      "rationale": "Verified via independent human QA/operator receipt sink manual:reward-visual-and-feel-signoff evaluating all three fixed pass criteria (3-card-slot layout/art/manual zones, ZH/EN localization resolution, and clear stutter-free focus/claim/rejection/skip/return feedback), strictly rejecting automated, fixture, or static substitutes.",
+      "sink_id": "manual:reward-visual-and-feel-signoff",
+      "verification_ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+      "authority_ref": null,
+      "evidence_ids": []
+    },
+    {
+      "requirement_id": "RQ-6e256744b6e642c1881e7e4f29ac147c",
+      "disposition": "other_verification",
+      "flow_id": null,
+      "rationale": "Verified via governance sink governance:b-route-reward-scope-verify confirming that prior to prerequisite 3A/3B planning adoption .taskmaster/tasks/*.json remains untouched, mature Tasks are retained without deletion, and no fake Task, witness Task, or Chapter 5 readiness record is pre-created.",
+      "sink_id": "governance:b-route-reward-scope-verify",
+      "verification_ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+      "authority_ref": null,
+      "evidence_ids": []
+    }
+  ],
+  "requirement_route_memberships": [
+    {
+      "requirement_id": "RQ-b023f383557a44c58cb257f2b6423191",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "observable_role": "Preserves combat-reward-return Flow identity, cumulative MVG baselines, M1 service/contract reuse anchors, and bounded thin-adapter scope."
+    },
+    {
+      "requirement_id": "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "observable_role": "Defines pure C# BCL-only governed confirm, skip, and route-return commands, immutable snapshot boundary, four interaction branches, production GDScript *ForTest decoupling, and Stage 4/6 contract/naming governance."
+    },
+    {
+      "requirement_id": "RQ-45e61ab3814642c3a22651bdc3471e35",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "observable_role": "Governs standalone route-owned Reward.tscn C# thin-adapter rendering, duplicate-submit guard (== 1 first writeback, 0 duplicates), intact authoring/locale zones, and Map/Boss Settlement route return."
+    },
+    {
+      "requirement_id": "RQ-2e9059d66cb6412998562654864d72bb",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "observable_role": "Enforces ADR-0032 first-display offer lock across re-entry/Continue, zero UI RNG advancement, two legal autosave boundaries, zero mid-combat saves, and untouched save files on load failure."
+    },
+    {
+      "requirement_id": "RQ-7542d890ab244da18e4337b76bb7bfff",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "observable_role": "Enforces fail-closed Continue blocking across corrupt, version-incompatible, and validation-failed saves with untouched disk state, exact category prompt, and Title/Main Menu or New Run recovery."
+    },
+    {
+      "requirement_id": "RQ-b338bebdaccc4fbba73e78bf878fc4ee",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "observable_role": "Establishes xUnit domain and GdUnit4 native-scene/single-return automated verification split while enforcing anti-substitution boundaries."
+    }
+  ],
+  "requirement_evidence": [],
+  "evidence_source_refs": [
+    {
+      "owner": "other_verification",
+      "ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+      "files": [
+        {
+          "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+          "raw_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+        }
+      ]
+    }
+  ],
+  "coverage_table": [
+    {
+      "requirement_id": "RQ-9f626520531f469baf53297cc6943a95",
+      "disposition": "other_verification",
+      "flow_id": null,
+      "rationale": "Verified via governance sink governance:b-route-reward-scope-verify confirming docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md retention in the cumulative source set, confining incremental scope to combat-reward-return production boundary gaps without pre-creating Tasks or Chapter 5 readiness records, and keeping legacy tasks [61, 83, 84, 85, 114, 115, 128] strictly as reuse inventory baselines.",
+      "sink_id": "governance:b-route-reward-scope-verify",
+      "verification_ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+      "authority_ref": null
+    },
+    {
+      "requirement_id": "RQ-b023f383557a44c58cb257f2b6423191",
+      "disposition": "flow",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "rationale": "Verified on flow combat-reward-return by preserving its single Flow identity and cumulative MVG baselines (m1-critical.json, m1-full.json, reward-pilot.json), reusing DeterministicOfferService.cs, RewardRouteOwnershipService.cs, 08-Contracts-M1.md, and 08-Feature-Slice-M1-Warrior.md without ForTest-only global failure claims, and forbidding out-of-scope Combat/Map/Shop/GDScript/gameplay/art refactors.",
+      "sink_id": null,
+      "verification_ref": null,
+      "authority_ref": null
+    },
+    {
+      "requirement_id": "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+      "disposition": "flow",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "rationale": "Verified on flow combat-reward-return via xUnit, GdUnit4, .csproj/import purity inspection, and Stage 4/6 governance confirming pure C# BCL-only Game.Core confirm/skip/route-return commands and immutable snapshot across all four branches, removal of production *ForTest and mutable hooks from RewardScene.gd and Main.gd, Stage 4 M1 contract adequacy review by b-route-chapter4-binding, and zero 3A/3B internal naming pre-freeze.",
+      "sink_id": null,
+      "verification_ref": null,
+      "authority_ref": null
+    },
+    {
+      "requirement_id": "RQ-45e61ab3814642c3a22651bdc3471e35",
+      "disposition": "flow",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "rationale": "Verified on flow combat-reward-return via static scene inspection and GdUnit4 integration tests confirming standalone route-owned Game.Godot/Scenes/Reward.tscn, C# thin-adapter immutable snapshot rendering and duplicate-submit guard (== 1 first writeback, 0 duplicate writebacks), intact layout/art/manual zones/localization keys, and preserved Map and Boss Settlement route owners.",
+      "sink_id": null,
+      "verification_ref": null,
+      "authority_ref": null
+    },
+    {
+      "requirement_id": "RQ-2e9059d66cb6412998562654864d72bb",
+      "disposition": "flow",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "rationale": "Verified on flow combat-reward-return via xUnit and GdUnit4 deterministic re-entry, RNG, persistence, and file-integrity tests confirming ADR-0032 first-display offer lock across re-entry/Continue without resampling, zero RNG stream advancement on UI/focus/locale/preview actions, zero mid-combat saves, autosaves only at the two legal boundaries, and untouched on-disk saves on load failure.",
+      "sink_id": null,
+      "verification_ref": null,
+      "authority_ref": null
+    },
+    {
+      "requirement_id": "RQ-7542d890ab244da18e4337b76bb7bfff",
+      "disposition": "flow",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "rationale": "Verified on flow combat-reward-return via negative Continue functional tests across corrupt, version-incompatible, and validation-failed saves confirming fail-closed Continue blocking, untouched on-disk save files, exact blocking failure category display, and actionable Title/Main Menu or New Run recovery options.",
+      "sink_id": null,
+      "verification_ref": null,
+      "authority_ref": null
+    },
+    {
+      "requirement_id": "RQ-b338bebdaccc4fbba73e78bf878fc4ee",
+      "disposition": "flow",
+      "flow_id": "FLOW-52ab5bfcaf7946d99fa3b303b262a8a8",
+      "rationale": "Verified on flow combat-reward-return via Game.Core.Tests xUnit domain/snapshot/locking coverage, Tests.Godot GdUnit4 native Reward.tscn real-input and idempotent single-route-transition coverage, and strict anti-substitution enforcement forbidding automated tests, protocol fixtures, or static scans from substituting for manual:reward-visual-and-feel-signoff or asserting runtime PASS.",
+      "sink_id": null,
+      "verification_ref": null,
+      "authority_ref": null
+    },
+    {
+      "requirement_id": "RQ-5dd6dfcf1478454fb8223dacacb31b02",
+      "disposition": "other_verification",
+      "flow_id": null,
+      "rationale": "Verified via independent human QA/operator receipt sink manual:reward-visual-and-feel-signoff evaluating all three fixed pass criteria (3-card-slot layout/art/manual zones, ZH/EN localization resolution, and clear stutter-free focus/claim/rejection/skip/return feedback), strictly rejecting automated, fixture, or static substitutes.",
+      "sink_id": "manual:reward-visual-and-feel-signoff",
+      "verification_ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+      "authority_ref": null
+    },
+    {
+      "requirement_id": "RQ-6e256744b6e642c1881e7e4f29ac147c",
+      "disposition": "other_verification",
+      "flow_id": null,
+      "rationale": "Verified via governance sink governance:b-route-reward-scope-verify confirming that prior to prerequisite 3A/3B planning adoption .taskmaster/tasks/*.json remains untouched, mature Tasks are retained without deletion, and no fake Task, witness Task, or Chapter 5 readiness record is pre-created.",
+      "sink_id": "governance:b-route-reward-scope-verify",
+      "verification_ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+      "authority_ref": null
+    }
+  ],
+  "applicability": [
+    {
+      "requirement_id": "RQ-9f626520531f469baf53297cc6943a95",
+      "disposition": "other_verification",
+      "rationale": "Verified via governance sink governance:b-route-reward-scope-verify confirming docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md retention in the cumulative source set, confining incremental scope to combat-reward-return production boundary gaps without pre-creating Tasks or Chapter 5 readiness records, and keeping legacy tasks [61, 83, 84, 85, 114, 115, 128] strictly as reuse inventory baselines.",
+      "other_verification_refs": [
+        {
+          "owner": "other_verification",
+          "ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+          "files": [
+            {
+              "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+              "raw_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "requirement_id": "RQ-b023f383557a44c58cb257f2b6423191",
+      "disposition": "flow",
+      "rationale": "Verified on flow combat-reward-return by preserving its single Flow identity and cumulative MVG baselines (m1-critical.json, m1-full.json, reward-pilot.json), reusing DeterministicOfferService.cs, RewardRouteOwnershipService.cs, 08-Contracts-M1.md, and 08-Feature-Slice-M1-Warrior.md without ForTest-only global failure claims, and forbidding out-of-scope Combat/Map/Shop/GDScript/gameplay/art refactors.",
+      "other_verification_refs": []
+    },
+    {
+      "requirement_id": "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+      "disposition": "flow",
+      "rationale": "Verified on flow combat-reward-return via xUnit, GdUnit4, .csproj/import purity inspection, and Stage 4/6 governance confirming pure C# BCL-only Game.Core confirm/skip/route-return commands and immutable snapshot across all four branches, removal of production *ForTest and mutable hooks from RewardScene.gd and Main.gd, Stage 4 M1 contract adequacy review by b-route-chapter4-binding, and zero 3A/3B internal naming pre-freeze.",
+      "other_verification_refs": []
+    },
+    {
+      "requirement_id": "RQ-45e61ab3814642c3a22651bdc3471e35",
+      "disposition": "flow",
+      "rationale": "Verified on flow combat-reward-return via static scene inspection and GdUnit4 integration tests confirming standalone route-owned Game.Godot/Scenes/Reward.tscn, C# thin-adapter immutable snapshot rendering and duplicate-submit guard (== 1 first writeback, 0 duplicate writebacks), intact layout/art/manual zones/localization keys, and preserved Map and Boss Settlement route owners.",
+      "other_verification_refs": []
+    },
+    {
+      "requirement_id": "RQ-2e9059d66cb6412998562654864d72bb",
+      "disposition": "flow",
+      "rationale": "Verified on flow combat-reward-return via xUnit and GdUnit4 deterministic re-entry, RNG, persistence, and file-integrity tests confirming ADR-0032 first-display offer lock across re-entry/Continue without resampling, zero RNG stream advancement on UI/focus/locale/preview actions, zero mid-combat saves, autosaves only at the two legal boundaries, and untouched on-disk saves on load failure.",
+      "other_verification_refs": []
+    },
+    {
+      "requirement_id": "RQ-7542d890ab244da18e4337b76bb7bfff",
+      "disposition": "flow",
+      "rationale": "Verified on flow combat-reward-return via negative Continue functional tests across corrupt, version-incompatible, and validation-failed saves confirming fail-closed Continue blocking, untouched on-disk save files, exact blocking failure category display, and actionable Title/Main Menu or New Run recovery options.",
+      "other_verification_refs": []
+    },
+    {
+      "requirement_id": "RQ-b338bebdaccc4fbba73e78bf878fc4ee",
+      "disposition": "flow",
+      "rationale": "Verified on flow combat-reward-return via Game.Core.Tests xUnit domain/snapshot/locking coverage, Tests.Godot GdUnit4 native Reward.tscn real-input and idempotent single-route-transition coverage, and strict anti-substitution enforcement forbidding automated tests, protocol fixtures, or static scans from substituting for manual:reward-visual-and-feel-signoff or asserting runtime PASS.",
+      "other_verification_refs": []
+    },
+    {
+      "requirement_id": "RQ-5dd6dfcf1478454fb8223dacacb31b02",
+      "disposition": "other_verification",
+      "rationale": "Verified via independent human QA/operator receipt sink manual:reward-visual-and-feel-signoff evaluating all three fixed pass criteria (3-card-slot layout/art/manual zones, ZH/EN localization resolution, and clear stutter-free focus/claim/rejection/skip/return feedback), strictly rejecting automated, fixture, or static substitutes.",
+      "other_verification_refs": [
+        {
+          "owner": "other_verification",
+          "ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+          "files": [
+            {
+              "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+              "raw_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "requirement_id": "RQ-6e256744b6e642c1881e7e4f29ac147c",
+      "disposition": "other_verification",
+      "rationale": "Verified via governance sink governance:b-route-reward-scope-verify confirming that prior to prerequisite 3A/3B planning adoption .taskmaster/tasks/*.json remains untouched, mature Tasks are retained without deletion, and no fake Task, witness Task, or Chapter 5 readiness record is pre-created.",
+      "other_verification_refs": [
+        {
+          "owner": "other_verification",
+          "ref": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+          "files": [
+            {
+              "path": "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md",
+              "raw_digest": "sha256:c164df57d106bbee3ae09d699f6b560b468bb1654de8928edd9eeadc48c09ece"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "adoption_proof_refs": [
+    {
+      "owner": "planning_proof",
+      "ref": "logs/ci/mvg-planning/reward-52-mvg-r9/accepted-chain/admission-review.json",
+      "files": [
+        {
+          "path": "logs/ci/mvg-planning/reward-52-mvg-r9/accepted-chain/admission-review.json",
+          "raw_digest": "sha256:dac74134325689d3012786906a8bff3739a25b226fbaaa3175fec273e609fb7f"
+        }
+      ]
+    }
+  ],
+  "native_candidate_ref": {
+    "owner": "planning_proof",
+    "ref": "logs/ci/mvg-planning/reward-52-mvg-r9/handoff.json#/proposal/content",
+    "files": [
+      {
+        "path": "logs/ci/mvg-planning/reward-52-mvg-r9/handoff.json",
+        "raw_digest": "sha256:fdc03c77004fdd39bcd6bf5457cf527dcbb8746569386b21c6f39f35d06ffa6d"
+      }
+    ]
+  }
+}

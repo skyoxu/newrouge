@@ -93,6 +93,19 @@ docs/workflows/contracts-catalog-prd-*.md
 docs/workflows/generated/
 docs/workflows/generated/**
 
+# Local derived knowledge artifacts
+docs/knowledge/catalog/godot-elements.json
+docs/planning/semantic-topology/capability-definitions.md
+
+# Local planning projections. These are regenerated from the local authoritative
+# inputs on each device; Chapter 3 source blocks and semantic requirements remain
+# tracked upstream evidence.
+docs/planning/semantic-topology/capabilities.v1.json
+docs/planning/semantic-topology/capability-review.v1.json
+docs/planning/semantic-topology/capability-selection.v1.json
+docs/planning/semantic-topology/topology-edges.v1.json
+docs/planning/semantic-topology/topology-manifest.v1.json
+
 # Logs
 logs
 *.log
@@ -143,3 +156,7 @@ _bmad/
 !.agents/skills/pr-ci-artifact-repair/**
 !.agents/skills/workflow-chapter7-ui-wiring-closure/
 !.agents/skills/workflow-chapter7-ui-wiring-closure/**
+!.agents/skills/code-simplifier/
+!.agents/skills/code-simplifier/**
+!.agents/skills/bmad-simplify-review/
+!.agents/skills/bmad-simplify-review/**

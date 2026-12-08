@@ -74,7 +74,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-PROJECT-COMPOSITION-AND-ARCHITECTURAL-BOUNDARIES"
+      "CAP-CORE-FOUNDATION"
     ]
   },
   {
@@ -151,7 +151,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-PROJECT-COMPOSITION-AND-ARCHITECTURAL-BOUNDARIES"
+      "CAP-CORE-FOUNDATION"
     ]
   },
   {
@@ -225,7 +225,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-CARD-IDENTITY-AND-DECK-LIFECYCLE"
+      "CAP-CORE-FOUNDATION"
     ]
   },
   {
@@ -308,7 +308,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-DETERMINISTIC-OUTCOME-GENERATION-AND-LOCKING"
+      "CAP-CORE-FOUNDATION"
     ]
   },
   {
@@ -386,7 +386,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-STATUS-MODIFIERS-AND-DAMAGE-RESOLUTION"
+      "CAP-CORE-FOUNDATION"
     ]
   },
   {
@@ -490,8 +490,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION",
-      "CAP-STATUS-MODIFIERS-AND-DAMAGE-RESOLUTION"
+      "CAP-CORE-FOUNDATION"
     ]
   },
   {
@@ -574,7 +573,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-PROJECT-COMPOSITION-AND-ARCHITECTURAL-BOUNDARIES"
+      "CAP-CORE-FOUNDATION"
     ]
   },
   {
@@ -681,7 +680,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-CARD-IDENTITY-AND-DECK-LIFECYCLE"
+      "CAP-CORE-FOUNDATION"
     ]
   },
   {
@@ -760,7 +759,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-DETERMINISTIC-OUTCOME-GENERATION-AND-LOCKING"
+      "CAP-CORE-FOUNDATION"
     ]
   },
   {
@@ -832,7 +831,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-STATUS-MODIFIERS-AND-DAMAGE-RESOLUTION"
+      "CAP-CORE-FOUNDATION"
     ]
   },
   {
@@ -946,7 +945,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION"
+      "CAP-CORE-FOUNDATION"
     ]
   },
   {
@@ -1047,7 +1046,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-SAVE-INTEGRITY-AND-CONTINUE-RECOVERY"
+      "CAP-RUN-CONTINUITY"
     ]
   },
   {
@@ -1124,7 +1123,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-PROJECT-COMPOSITION-AND-ARCHITECTURAL-BOUNDARIES"
+      "CAP-CORE-FOUNDATION"
     ]
   },
   {
@@ -1214,8 +1213,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RUN-ENTRY-AND-DIFFICULTY",
-      "CAP-SAVE-INTEGRITY-AND-CONTINUE-RECOVERY"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -1294,7 +1292,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RUN-ENTRY-AND-DIFFICULTY"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -1369,8 +1367,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RUN-ENTRY-AND-DIFFICULTY",
-      "CAP-WARRIOR-PLAYABLE-IDENTITY"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -1462,7 +1459,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -1581,7 +1578,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION"
+      "CAP-COMBAT-INTERACTION"
     ]
   },
   {
@@ -1673,8 +1670,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-DETERMINISTIC-OUTCOME-GENERATION-AND-LOCKING",
-      "CAP-REWARD-OFFERS-AND-ACQUISITION"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -1753,8 +1749,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-DETERMINISTIC-OUTCOME-GENERATION-AND-LOCKING",
-      "CAP-SHOP-REST-AND-EVENT-SERVICES"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -1841,7 +1836,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-SHOP-REST-AND-EVENT-SERVICES"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -1922,7 +1917,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-SHOP-REST-AND-EVENT-SERVICES"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -1994,7 +1989,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-LOCALIZATION-AND-ACCESSIBLE-INTERACTION"
+      "CAP-LOCALIZATION-ACCESSIBILITY"
     ]
   },
   {
@@ -2070,8 +2065,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-CARD-IDENTITY-AND-DECK-LIFECYCLE",
-      "CAP-WARRIOR-PLAYABLE-IDENTITY"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -2149,8 +2143,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-STATUS-MODIFIERS-AND-DAMAGE-RESOLUTION",
-      "CAP-WARRIOR-PLAYABLE-IDENTITY"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -2235,7 +2228,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RUN-ENTRY-AND-DIFFICULTY"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -2318,8 +2311,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RUN-ENTRY-AND-DIFFICULTY",
-      "CAP-STATUS-MODIFIERS-AND-DAMAGE-RESOLUTION"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -2397,7 +2389,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -2478,7 +2470,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-REWARD-OFFERS-AND-ACQUISITION"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -2558,7 +2550,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RELICS-AND-EFFECTFUL-COMBAT-PARTICIPANTS"
+      "CAP-RELIC-POWER-POTION"
     ]
   },
   {
@@ -2638,7 +2630,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RELICS-AND-EFFECTFUL-COMBAT-PARTICIPANTS"
+      "CAP-RELIC-POWER-POTION"
     ]
   },
   {
@@ -2712,8 +2704,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-CARD-IDENTITY-AND-DECK-LIFECYCLE",
-      "CAP-SHOP-REST-AND-EVENT-SERVICES"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -2799,7 +2790,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-CARD-IDENTITY-AND-DECK-LIFECYCLE"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -2883,7 +2874,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION"
+      "CAP-COMBAT-INTERACTION"
     ]
   },
   {
@@ -2958,8 +2949,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION",
-      "CAP-REWARD-OFFERS-AND-ACQUISITION"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -3039,7 +3029,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-SAVE-INTEGRITY-AND-CONTINUE-RECOVERY"
+      "CAP-RUN-CONTINUITY"
     ]
   },
   {
@@ -3116,7 +3106,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-SAVE-INTEGRITY-AND-CONTINUE-RECOVERY"
+      "CAP-RUN-CONTINUITY"
     ]
   },
   {
@@ -3197,8 +3187,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-DETERMINISTIC-OUTCOME-GENERATION-AND-LOCKING",
-      "CAP-SECURITY-CONTROLS-AND-AUDIT-EVIDENCE"
+      "CAP-DELIVERY-GOVERNANCE"
     ]
   },
   {
@@ -3276,7 +3265,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-LOCALIZATION-AND-ACCESSIBLE-INTERACTION"
+      "CAP-LOCALIZATION-ACCESSIBILITY"
     ]
   },
   {
@@ -3346,7 +3335,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ENEMY-DEFINITIONS-INTENT-AND-ACTION-EXECUTION"
+      "CAP-ENEMY-INTENT"
     ]
   },
   {
@@ -3422,7 +3411,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ENEMY-DEFINITIONS-INTENT-AND-ACTION-EXECUTION"
+      "CAP-ENEMY-INTENT"
     ]
   },
   {
@@ -3498,7 +3487,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -3575,7 +3564,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP"
+      "CAP-RUN-CONTINUITY"
     ]
   },
   {
@@ -3665,9 +3654,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-AUTOMATED-QUALITY-GATES-AND-VERIFICATION",
-      "CAP-DETERMINISTIC-OUTCOME-GENERATION-AND-LOCKING",
-      "CAP-SAVE-INTEGRITY-AND-CONTINUE-RECOVERY"
+      "CAP-RUN-CONTINUITY"
     ]
   },
   {
@@ -3746,8 +3733,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RUN-ENTRY-AND-DIFFICULTY",
-      "CAP-RUN-SUMMARY-AND-SETTLEMENT"
+      "CAP-COMBAT-INTERACTION"
     ]
   },
   {
@@ -3832,7 +3818,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-DETERMINISTIC-OUTCOME-GENERATION-AND-LOCKING"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -3910,7 +3896,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-STATUS-MODIFIERS-AND-DAMAGE-RESOLUTION"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -3985,7 +3971,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-STATUS-MODIFIERS-AND-DAMAGE-RESOLUTION"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -4070,7 +4056,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -4145,7 +4131,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-SAVE-INTEGRITY-AND-CONTINUE-RECOVERY"
+      "CAP-RUN-CONTINUITY"
     ]
   },
   {
@@ -4240,8 +4226,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION",
-      "CAP-SAVE-INTEGRITY-AND-CONTINUE-RECOVERY"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -4316,7 +4301,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ENEMY-DEFINITIONS-INTENT-AND-ACTION-EXECUTION"
+      "CAP-ENEMY-INTENT"
     ]
   },
   {
@@ -4409,7 +4394,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-AUTOMATED-QUALITY-GATES-AND-VERIFICATION"
+      "CAP-DELIVERY-GOVERNANCE"
     ]
   },
   {
@@ -4499,7 +4484,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-AUTOMATED-QUALITY-GATES-AND-VERIFICATION"
+      "CAP-DELIVERY-GOVERNANCE"
     ]
   },
   {
@@ -4566,7 +4551,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-AUTOMATED-QUALITY-GATES-AND-VERIFICATION"
+      "CAP-DELIVERY-GOVERNANCE"
     ]
   },
   {
@@ -4647,8 +4632,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-AUTOMATED-QUALITY-GATES-AND-VERIFICATION",
-      "CAP-SECURITY-CONTROLS-AND-AUDIT-EVIDENCE"
+      "CAP-DELIVERY-GOVERNANCE"
     ]
   },
   {
@@ -4733,7 +4717,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-AUTOMATED-QUALITY-GATES-AND-VERIFICATION"
+      "CAP-DELIVERY-GOVERNANCE"
     ]
   },
   {
@@ -4802,7 +4786,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-TASK-SCOPE-AND-REVIEW-GOVERNANCE"
+      "CAP-DELIVERY-GOVERNANCE"
     ]
   },
   {
@@ -4881,8 +4865,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP",
-      "CAP-RUN-ENTRY-AND-DIFFICULTY"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -4958,7 +4941,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -5040,8 +5023,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP",
-      "CAP-REWARD-OFFERS-AND-ACQUISITION"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -5122,8 +5104,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP",
-      "CAP-SHOP-REST-AND-EVENT-SERVICES"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -5201,7 +5182,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-SAVE-INTEGRITY-AND-CONTINUE-RECOVERY"
+      "CAP-RUN-CONTINUITY"
     ]
   },
   {
@@ -5287,7 +5268,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION"
+      "CAP-COMBAT-INTERACTION"
     ]
   },
   {
@@ -5376,7 +5357,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-LOCALIZATION-AND-ACCESSIBLE-INTERACTION"
+      "CAP-LOCALIZATION-ACCESSIBILITY"
     ]
   },
   {
@@ -5450,7 +5431,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RUN-SUMMARY-AND-SETTLEMENT"
+      "CAP-RUN-SUMMARY"
     ]
   },
   {
@@ -5533,8 +5514,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP",
-      "CAP-SHOP-REST-AND-EVENT-SERVICES"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -5612,7 +5592,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-LOCALIZATION-AND-ACCESSIBLE-INTERACTION"
+      "CAP-LOCALIZATION-ACCESSIBILITY"
     ]
   },
   {
@@ -5698,8 +5678,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP",
-      "CAP-SHOP-REST-AND-EVENT-SERVICES"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -5781,7 +5760,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -5864,8 +5843,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-CARD-IDENTITY-AND-DECK-LIFECYCLE",
-      "CAP-TASK-SCOPE-AND-REVIEW-GOVERNANCE"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -5951,9 +5929,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-CARD-IDENTITY-AND-DECK-LIFECYCLE",
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION",
-      "CAP-LOCALIZATION-AND-ACCESSIBLE-INTERACTION"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -6035,7 +6011,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -6117,8 +6093,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION",
-      "CAP-LOCALIZATION-AND-ACCESSIBLE-INTERACTION"
+      "CAP-COMBAT-INTERACTION"
     ]
   },
   {
@@ -6201,7 +6176,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-STATUS-MODIFIERS-AND-DAMAGE-RESOLUTION"
+      "CAP-COMBAT-INTERACTION"
     ]
   },
   {
@@ -6281,7 +6256,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ENEMY-DEFINITIONS-INTENT-AND-ACTION-EXECUTION"
+      "CAP-ENEMY-INTENT"
     ]
   },
   {
@@ -6366,7 +6341,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -6451,7 +6426,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION"
+      "CAP-COMBAT-INTERACTION"
     ]
   },
   {
@@ -6529,7 +6504,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -6609,7 +6584,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-CARD-IDENTITY-AND-DECK-LIFECYCLE"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -6687,7 +6662,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-CARD-IDENTITY-AND-DECK-LIFECYCLE"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -6769,7 +6744,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-CARD-IDENTITY-AND-DECK-LIFECYCLE"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -6850,7 +6825,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -6934,7 +6909,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-REWARD-OFFERS-AND-ACQUISITION"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -7014,7 +6989,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-REWARD-OFFERS-AND-ACQUISITION"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -7094,7 +7069,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -7175,8 +7150,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP",
-      "CAP-SAVE-INTEGRITY-AND-CONTINUE-RECOVERY"
+      "CAP-RUN-CONTINUITY"
     ]
   },
   {
@@ -7258,7 +7232,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RELICS-AND-EFFECTFUL-COMBAT-PARTICIPANTS"
+      "CAP-RELIC-POWER-POTION"
     ]
   },
   {
@@ -7325,8 +7299,7 @@
       "Game.Core.Tests/Tasks/Task0089WorkflowSelectionEvidenceTests.cs",
       "Tests.Godot/tests/Scenes/Combat/test_combat_scene_ui_bindings.gd",
       "Game.Core.Tests/Tasks/Task0040AcceptanceTests.cs",
-      "Tests.Godot/tests/Integration/test_m1_visible_text_flow.gd",
-      "logs/ci/<date>/single-task-light-lane-t88-t89/shards/shard-001-t88-89/summary.json"
+      "Tests.Godot/tests/Integration/test_m1_visible_text_flow.gd"
     ],
     "test_strategy": [
       "Add or extend enemy data and combat runtime tests to cover data-backed enemy instantiation in the live combat path."
@@ -7343,7 +7316,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ENEMY-DEFINITIONS-INTENT-AND-ACTION-EXECUTION"
+      "CAP-ENEMY-INTENT"
     ]
   },
   {
@@ -7425,7 +7398,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-STATUS-MODIFIERS-AND-DAMAGE-RESOLUTION"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -7506,7 +7479,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RUN-SUMMARY-AND-SETTLEMENT"
+      "CAP-RUN-SUMMARY"
     ]
   },
   {
@@ -7590,8 +7563,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-CARD-IDENTITY-AND-DECK-LIFECYCLE",
-      "CAP-WARRIOR-PLAYABLE-IDENTITY"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -7676,8 +7648,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-STATUS-MODIFIERS-AND-DAMAGE-RESOLUTION",
-      "CAP-WARRIOR-PLAYABLE-IDENTITY"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -7763,7 +7734,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -7850,8 +7821,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-DETERMINISTIC-OUTCOME-GENERATION-AND-LOCKING",
-      "CAP-SAVE-INTEGRITY-AND-CONTINUE-RECOVERY"
+      "CAP-RUN-CONTINUITY"
     ]
   },
   {
@@ -7932,7 +7902,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RELICS-AND-EFFECTFUL-COMBAT-PARTICIPANTS"
+      "CAP-RELIC-POWER-POTION"
     ]
   },
   {
@@ -8011,7 +7981,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-STATUS-MODIFIERS-AND-DAMAGE-RESOLUTION"
+      "CAP-COMBAT-EXECUTION"
     ]
   },
   {
@@ -8089,8 +8059,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION",
-      "CAP-STATUS-MODIFIERS-AND-DAMAGE-RESOLUTION"
+      "CAP-COMBAT-INTERACTION"
     ]
   },
   {
@@ -8169,7 +8138,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ENEMY-DEFINITIONS-INTENT-AND-ACTION-EXECUTION"
+      "CAP-ENEMY-INTENT"
     ]
   },
   {
@@ -8249,7 +8218,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RELICS-AND-EFFECTFUL-COMBAT-PARTICIPANTS"
+      "CAP-RELIC-POWER-POTION"
     ]
   },
   {
@@ -8328,7 +8297,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RUN-SUMMARY-AND-SETTLEMENT"
+      "CAP-RUN-SUMMARY"
     ]
   },
   {
@@ -8410,7 +8379,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RELICS-AND-EFFECTFUL-COMBAT-PARTICIPANTS"
+      "CAP-RELIC-POWER-POTION"
     ]
   },
   {
@@ -8484,7 +8453,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RELICS-AND-EFFECTFUL-COMBAT-PARTICIPANTS"
+      "CAP-RELIC-POWER-POTION"
     ]
   },
   {
@@ -8560,7 +8529,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RUN-SUMMARY-AND-SETTLEMENT"
+      "CAP-RUN-SUMMARY"
     ]
   },
   {
@@ -8636,8 +8605,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-DETERMINISTIC-OUTCOME-GENERATION-AND-LOCKING",
-      "CAP-REWARD-OFFERS-AND-ACQUISITION"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -8785,9 +8753,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP",
-      "CAP-CARD-IDENTITY-AND-DECK-LIFECYCLE",
-      "CAP-REWARD-OFFERS-AND-ACQUISITION"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -8866,7 +8832,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ENEMY-DEFINITIONS-INTENT-AND-ACTION-EXECUTION"
+      "CAP-ENEMY-INTENT"
     ]
   },
   {
@@ -9583,8 +9549,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ACT-MAPS-AND-ROUTE-OWNERSHIP",
-      "CAP-SAVE-INTEGRITY-AND-CONTINUE-RECOVERY"
+      "CAP-RUN-MAP-ROUTING"
     ]
   },
   {
@@ -9672,7 +9637,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION"
+      "CAP-COMBAT-INTERACTION"
     ]
   },
   {
@@ -9767,7 +9732,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION"
+      "CAP-COMBAT-INTERACTION"
     ]
   },
   {
@@ -9860,7 +9825,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ENEMY-DEFINITIONS-INTENT-AND-ACTION-EXECUTION"
+      "CAP-ENEMY-INTENT"
     ]
   },
   {
@@ -9953,8 +9918,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-COMBAT-INTERACTION-AND-RUNTIME-ORCHESTRATION",
-      "CAP-STATUS-MODIFIERS-AND-DAMAGE-RESOLUTION"
+      "CAP-COMBAT-INTERACTION"
     ]
   },
   {
@@ -10043,7 +10007,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-REWARD-OFFERS-AND-ACQUISITION"
+      "CAP-NODE-EXPERIENCES"
     ]
   },
   {
@@ -10140,7 +10104,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RELICS-AND-EFFECTFUL-COMBAT-PARTICIPANTS"
+      "CAP-RELIC-POWER-POTION"
     ]
   },
   {
@@ -10232,7 +10196,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RUN-SUMMARY-AND-SETTLEMENT"
+      "CAP-RUN-SUMMARY"
     ]
   },
   {
@@ -10314,7 +10278,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-ENEMY-DEFINITIONS-INTENT-AND-ACTION-EXECUTION"
+      "CAP-ENEMY-INTENT"
     ]
   },
   {
@@ -10393,7 +10357,7 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-RELICS-AND-EFFECTFUL-COMBAT-PARTICIPANTS"
+      "CAP-RELIC-POWER-POTION"
     ]
   },
   {
@@ -10469,9 +10433,220 @@
     ],
     "complexity_score": 1,
     "capability_refs": [
-      "CAP-DETERMINISTIC-OUTCOME-GENERATION-AND-LOCKING",
-      "CAP-RELICS-AND-EFFECTFUL-COMBAT-PARTICIPANTS",
-      "CAP-REWARD-OFFERS-AND-ACQUISITION"
+      "CAP-NODE-EXPERIENCES"
     ]
+  },
+  {
+    "id": "GM-0234",
+    "story_id": "B-ROUTE-PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+    "title": "Implement BCL-only Reward production commands, immutable presentation snapshot, and deterministic persistence rules",
+    "description": "Deliver pure C# BCL-only Game.Core governed Reward production commands (confirm, skip, route-return), immutable read-only presentation snapshot boundary, deterministic ADR-0032 OfferLockSnapshot and two-boundary autosave persistence rules, and fail-closed Continue load validation with Game.Core.Tests xUnit coverage.",
+    "status": "done",
+    "priority": "P1",
+    "layer": "core",
+    "depends_on": [
+      "GM-0184",
+      "GM-0208"
+    ],
+    "dependency_status": "provisional",
+    "dependency_reason": "Chapter 3 dependency skeleton",
+    "adr_refs": [
+      "ADR-0004",
+      "ADR-0005",
+      "ADR-0021",
+      "ADR-0032"
+    ],
+    "chapter_refs": [
+      "CH04",
+      "CH05",
+      "CH06",
+      "CH07"
+    ],
+    "overlay_refs": [
+      "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md",
+      "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Feature-Slice-M1-Warrior.md"
+    ],
+    "labels": [
+      "3c-compiled",
+      "b-route",
+      "core",
+      "gameplay",
+      "generated",
+      "producer"
+    ],
+    "owner": "architecture",
+    "test_refs": [
+      "Game.Core.Tests/Integration/MvgRewardOfferIntegrationTests.cs",
+      "Game.Core.Tests/Services/OfferServiceDeterminismTests.cs",
+      "Game.Core.Tests/Services/RewardOfferLockingServiceTests.cs",
+      "Game.Core.Tests/Services/RewardSelectionServiceTests.cs"
+    ],
+    "acceptance": [
+      "RQ-2e9059d66cb6412998562654864d72bb: Verify via xUnit and GdUnit4 deterministic re-entry, RNG, persistence boundary, and file-integrity tests that: (a) first display locks offer items and presentation order per ADR-0032 and subsequent exit/re-entry or Continue load restores identical offer identities, ordering, and claimed/skipped status with zero resampling; (b) pure UI display, focus switching, localization refresh, and return preview leave every RNG stream state completely unchanged; and (c) zero mid-combat saves occur, autosave writes occur exclusively at the two legal deterministic boundaries (initial OfferLockSnapshot lock upon entering Reward after combat settlement, and single valid confirm or skip settlement writeback before Map or Settlement route handoff), zero disk rewrites occur during pure UI browsing, focus switching, language refresh, clearing highlight selection, or uncommitted exit preview, and the original on-disk save file remains untouched without silent overwrite whenever loading fails with a corrupt, version-incompatible, or validation-failed save. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:24",
+      "RQ-7258b9ff0d8143abb5043f4a1be0717d: Verify via Game.Core.Tests xUnit tests, Tests.Godot GdUnit4 tests, .csproj and source-import dependency inspection on Game.Core and Game.Core/Contracts, and Stage 4/6 governance review that: (a) Game.Core exposes governed production command entrypoints for confirm, skip, and route-return alongside an immutable read-only presentation snapshot boundary, and neither Game.Core nor Game.Core/Contracts introduces any Godot.* reference or any non-BCL third-party package or external project dependency; (b) all four reward interaction branches and every selection precondition hold: (1) confirm on an unsettled reward context with a valid in-range candidate index commits exact 1 reward-claim writeback and returns via the existing route owner, (2) confirm with missing selection or an out-of-range candidate index, as well as repeated confirm or skip after single settlement has already completed, are deterministically rejected with zero mutation to reward state and complete player build state, zero route transition, and an explicit UI-visible rejection status, (3) no separate destructive or pool-resetting cancel command exists, and clearing an uncommitted UI highlight selection or performing an uncommitted exit/return preview prior to confirm or skip leaves OfferLockSnapshot candidate identities, order, and unsettled state completely unchanged with zero reward writeback and zero RNG stream advancement, and (4) skip on an unsettled reward context succeeds identically with no prior selection, with an existing local UI highlight, or with an incidental index argument (without claiming any candidate), permanently forfeiting the reward, committing exact 1 skipped-state writeback with zero card grant and zero mutation to complete player build state, and idempotently returning via the existing route owner to ordinary Map or Boss Settlement; (c) production reward execution in Game.Godot/Scripts/RewardScene.gd and Game.Godot/Scripts/Main.gd no longer invokes ResolveRewardForTest, SkipRemainingRewardsForTest, UI *ForTest helper hooks, mutable GetRewardOfferSnapshotForScene dictionary reads, or direct internal state access to _reward_selection_state_by_context via main.get, while keeping existing *ForTest interfaces isolated exclusively to tests; (d) the Stage 4 contract-binding owner (b-route-chapter4-binding) executes and records the bounded adequacy review against the nine listed M1 contracts: either direct reuse with zero new public contracts when adequate without mutable dictionary leakage, or documented Stage 4 proof reviewed and approved by b-route-chapter4-binding authorizing minimal pure C# BCL-only contract additions in Game.Core/Contracts and docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md that downstream implementation tasks implement consistently; and (e) 3A/3B planning artifacts define responsibilities, contracts, and invariants without pre-freezing future internal C# class names, method signatures, or concrete Godot node paths, and Stage 4/6 implementation owners select, document, and consistently implement concrete internal naming within existing Game.Core and Game.Godot boundaries. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:16",
+      "RQ-7542d890ab244da18e4337b76bb7bfff: Verify via negative Continue functional tests across all three load-failure categories (corrupt, version-incompatible, and validation-failed saves) that Continue is blocked fail-closed, the on-disk save file remains untouched, the UI displays the exact blocking failure category to the player, and the recovery prompt provides actionable options to return to the Title/Main Menu or start a New Run. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:24",
+      "RQ-b023f383557a44c58cb257f2b6423191: Verify that planning, downstream Stage 5, MVG alignment, and implementation: (a) preserve the existing Flow identity combat-reward-return without creating any second synonymous reward Flow and retain docs/testing/mvg/m1-critical.json, docs/testing/mvg/m1-full.json, and docs/testing/mvg/reward-pilot.json as cumulative MVG baselines; (b) start from DeterministicOfferService.cs, RewardRouteOwnershipService.cs, docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md, and 08-Feature-Slice-M1-Warrior.md as reuse starting points (reusing them directly where already adequate and extending them only where needed to close the production boundary gap without requiring unnecessary modification of adequate services or documents) and require evidence beyond ForTest naming before making any flow-wide failure claim on combat-reward-return; and (c) remain strictly bounded to reward production boundary gaps and the Reward.tscn C# thin adapter with zero full Combat/Map/Shop refactors, zero repository-wide GDScript migrations, and zero gameplay, numeric balance, or art redesigns. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:12",
+      "RQ-b338bebdaccc4fbba73e78bf878fc4ee: Verify automated test split and anti-substitution boundaries on combat-reward-return: (a) Game.Core.Tests xUnit suite covers governed domain commands, immutable read-only snapshots, and deterministic locking; (b) Tests.Godot GdUnit4 suite covers native Reward.tscn wiring, real engine input, and observable idempotent route return proving repeated confirm, skip, or return inputs trigger exact 1 route transition; and (c) automated tests, protocol fixtures, and static scans are strictly rejected from substituting for manual:reward-visual-and-feel-signoff or asserting real runtime PASS. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:28"
+    ],
+    "test_strategy": [
+      "Red: add or update xUnit coverage for the primary deterministic behavior.",
+      "Green: implement the minimal pure-core logic required by the assertions.",
+      "Refactor: preserve passing tests and rerun the Chapter 3 coverage audit."
+    ],
+    "contractRefs": [
+      "core.autosave.written",
+      "core.reward.offer.locked",
+      "core.reward.offer.presented",
+      "core.reward.offer.selected",
+      "core.reward.offer.skipped",
+      "core.run.continue.blocked"
+    ],
+    "evidence_refs": [
+      "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json"
+    ],
+    "source_refs": [
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:24",
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:16",
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:12",
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:28",
+      "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json"
+    ],
+    "requirement_ids": [
+      "RQ-2e9059d66cb6412998562654864d72bb",
+      "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+      "RQ-7542d890ab244da18e4337b76bb7bfff",
+      "RQ-b023f383557a44c58cb257f2b6423191",
+      "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+    ],
+    "semantic_refs": [
+      "RQ-2e9059d66cb6412998562654864d72bb",
+      "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+      "RQ-7542d890ab244da18e4337b76bb7bfff",
+      "RQ-b023f383557a44c58cb257f2b6423191",
+      "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+    ],
+    "capability_refs": [],
+    "complexity_score": 1,
+    "implementation_files": [],
+    "implementation_overlap_candidates": [],
+    "file_churn_signal": "low",
+    "taskmaster_exported": true,
+    "semantic_review_tier": "full",
+    "taskmaster_id": 134
+  },
+  {
+    "id": "GM-0235",
+    "story_id": "B-ROUTE-PLAN-4ce0846fa35f4e91a84e2e32d8817285",
+    "title": "Implement standalone Reward.tscn C# thin adapter, production *ForTest decoupling, and GdUnit4 real-input verification",
+    "description": "Deliver standalone Game.Godot/Scenes/Reward.tscn thin C# adapter (Game.Godot/Scripts/Reward/**), decouple production RewardScene.gd and Main.gd from *ForTest and mutable dictionary hooks, enforce duplicate-submit guard (==1 first writeback, 0 duplicates), surface fail-closed Continue recovery options, protect layout/art/animation manual zones, cover real-input/re-entry/route-return via Tests.Godot GdUnit4, and preserve manual:reward-visual-and-feel-signoff and governance:b-route-reward-scope-verify non-Flow sinks.",
+    "status": "done",
+    "priority": "P1",
+    "layer": "adapter",
+    "depends_on": [
+      "GM-0161",
+      "GM-0183",
+      "GM-0185",
+      "GM-0209",
+      "GM-0228",
+      "GM-0234"
+    ],
+    "dependency_status": "provisional",
+    "dependency_reason": "Chapter 3 dependency skeleton",
+    "adr_refs": [
+      "ADR-0004",
+      "ADR-0005",
+      "ADR-0021",
+      "ADR-0032"
+    ],
+    "chapter_refs": [
+      "CH04",
+      "CH05",
+      "CH06",
+      "CH07"
+    ],
+    "overlay_refs": [
+      "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md",
+      "docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Feature-Slice-M1-Warrior.md"
+    ],
+    "labels": [
+      "3c-compiled",
+      "b-route",
+      "consumer",
+      "core",
+      "gameplay",
+      "generated"
+    ],
+    "owner": "gameplay",
+    "test_refs": [
+      "Tests.Godot/tests/Integration/Mvg/test_reward_input_journey.gd",
+      "Tests.Godot/tests/Integration/Mvg/test_reward_claim_idempotency.gd",
+      "Tests.Godot/tests/Scenes/Reward/test_reward_scene_route_roundtrip.gd"
+    ],
+    "acceptance": [
+      "RQ-2e9059d66cb6412998562654864d72bb: Verify via xUnit and GdUnit4 deterministic re-entry, RNG, persistence boundary, and file-integrity tests that: (a) first display locks offer items and presentation order per ADR-0032 and subsequent exit/re-entry or Continue load restores identical offer identities, ordering, and claimed/skipped status with zero resampling; (b) pure UI display, focus switching, localization refresh, and return preview leave every RNG stream state completely unchanged; and (c) zero mid-combat saves occur, autosave writes occur exclusively at the two legal deterministic boundaries (initial OfferLockSnapshot lock upon entering Reward after combat settlement, and single valid confirm or skip settlement writeback before Map or Settlement route handoff), zero disk rewrites occur during pure UI browsing, focus switching, language refresh, clearing highlight selection, or uncommitted exit preview, and the original on-disk save file remains untouched without silent overwrite whenever loading fails with a corrupt, version-incompatible, or validation-failed save. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:24",
+      "RQ-45e61ab3814642c3a22651bdc3471e35: Verify via static scene inspection and GdUnit4 runtime integration tests on native Reward.tscn that: (a) Game.Godot/Scenes/Reward.tscn remains an independent route-owned scene loaded by the navigation route rather than an embedded Combat panel or test double; (b) the C# thin adapter renders locked offers from immutable read-only state onto native controls, enforces duplicate-submit guard protection, observes exact 1 committed reward writeback (== 1) for the first valid confirm or skip submission through the governed production command, and observes 0 additional writebacks on duplicate submissions; and (c) native Reward.tscn retains its existing layout, asset references, manual visual/authoring zones without overwriting hand-authored regions, and localization keys intact, while both normal Map node completion return and Boss Settlement routing continue resolving under their existing route owners. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:20",
+      "RQ-5dd6dfcf1478454fb8223dacacb31b02: Verify that an independent human QA/operator reviewer executes visual, localization, and interaction-feel review against all three fixed pass criteria and records the independent verdict in receipt sink manual:reward-visual-and-feel-signoff for consumption by completion adjudication, with automated tests, protocol fixtures, and static scans strictly rejected as substitutes. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:28",
+      "RQ-6e256744b6e642c1881e7e4f29ac147c: Verify that prior to entering prerequisite 3A/3B planning adoption, .taskmaster/tasks/*.json remains untouched, no mature Task is deleted to fabricate a zero-Task appearance, and no fake Task, witness Task, or Chapter 5 readiness record is pre-created. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:30",
+      "RQ-7258b9ff0d8143abb5043f4a1be0717d: Verify via Game.Core.Tests xUnit tests, Tests.Godot GdUnit4 tests, .csproj and source-import dependency inspection on Game.Core and Game.Core/Contracts, and Stage 4/6 governance review that: (a) Game.Core exposes governed production command entrypoints for confirm, skip, and route-return alongside an immutable read-only presentation snapshot boundary, and neither Game.Core nor Game.Core/Contracts introduces any Godot.* reference or any non-BCL third-party package or external project dependency; (b) all four reward interaction branches and every selection precondition hold: (1) confirm on an unsettled reward context with a valid in-range candidate index commits exact 1 reward-claim writeback and returns via the existing route owner, (2) confirm with missing selection or an out-of-range candidate index, as well as repeated confirm or skip after single settlement has already completed, are deterministically rejected with zero mutation to reward state and complete player build state, zero route transition, and an explicit UI-visible rejection status, (3) no separate destructive or pool-resetting cancel command exists, and clearing an uncommitted UI highlight selection or performing an uncommitted exit/return preview prior to confirm or skip leaves OfferLockSnapshot candidate identities, order, and unsettled state completely unchanged with zero reward writeback and zero RNG stream advancement, and (4) skip on an unsettled reward context succeeds identically with no prior selection, with an existing local UI highlight, or with an incidental index argument (without claiming any candidate), permanently forfeiting the reward, committing exact 1 skipped-state writeback with zero card grant and zero mutation to complete player build state, and idempotently returning via the existing route owner to ordinary Map or Boss Settlement; (c) production reward execution in Game.Godot/Scripts/RewardScene.gd and Game.Godot/Scripts/Main.gd no longer invokes ResolveRewardForTest, SkipRemainingRewardsForTest, UI *ForTest helper hooks, mutable GetRewardOfferSnapshotForScene dictionary reads, or direct internal state access to _reward_selection_state_by_context via main.get, while keeping existing *ForTest interfaces isolated exclusively to tests; (d) the Stage 4 contract-binding owner (b-route-chapter4-binding) executes and records the bounded adequacy review against the nine listed M1 contracts: either direct reuse with zero new public contracts when adequate without mutable dictionary leakage, or documented Stage 4 proof reviewed and approved by b-route-chapter4-binding authorizing minimal pure C# BCL-only contract additions in Game.Core/Contracts and docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md that downstream implementation tasks implement consistently; and (e) 3A/3B planning artifacts define responsibilities, contracts, and invariants without pre-freezing future internal C# class names, method signatures, or concrete Godot node paths, and Stage 4/6 implementation owners select, document, and consistently implement concrete internal naming within existing Game.Core and Game.Godot boundaries. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:16",
+      "RQ-7542d890ab244da18e4337b76bb7bfff: Verify via negative Continue functional tests across all three load-failure categories (corrupt, version-incompatible, and validation-failed saves) that Continue is blocked fail-closed, the on-disk save file remains untouched, the UI displays the exact blocking failure category to the player, and the recovery prompt provides actionable options to return to the Title/Main Menu or start a New Run. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:24",
+      "RQ-9f626520531f469baf53297cc6943a95: Verify that planning and adoption retain docs/gdd/GDD-NEWROUGE-TASK-BASELINE.md in the cumulative source set, confine all incremental work to combat-reward-return production boundary gaps and legacy reuse without pre-creating any implementation Task or Chapter 5 readiness record, and classify legacy tasks [61, 83, 84, 85, 114, 115, 128] strictly as inventory reference and reuse baselines with no mandatory rebuild or rerun list. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:8",
+      "RQ-b023f383557a44c58cb257f2b6423191: Verify that planning, downstream Stage 5, MVG alignment, and implementation: (a) preserve the existing Flow identity combat-reward-return without creating any second synonymous reward Flow and retain docs/testing/mvg/m1-critical.json, docs/testing/mvg/m1-full.json, and docs/testing/mvg/reward-pilot.json as cumulative MVG baselines; (b) start from DeterministicOfferService.cs, RewardRouteOwnershipService.cs, docs/architecture/overlays/PRD-NEWROUGE-GAME-0001/08/08-Contracts-M1.md, and 08-Feature-Slice-M1-Warrior.md as reuse starting points (reusing them directly where already adequate and extending them only where needed to close the production boundary gap without requiring unnecessary modification of adequate services or documents) and require evidence beyond ForTest naming before making any flow-wide failure claim on combat-reward-return; and (c) remain strictly bounded to reward production boundary gaps and the Reward.tscn C# thin adapter with zero full Combat/Map/Shop refactors, zero repository-wide GDScript migrations, and zero gameplay, numeric balance, or art redesigns. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:12",
+      "RQ-b338bebdaccc4fbba73e78bf878fc4ee: Verify automated test split and anti-substitution boundaries on combat-reward-return: (a) Game.Core.Tests xUnit suite covers governed domain commands, immutable read-only snapshots, and deterministic locking; (b) Tests.Godot GdUnit4 suite covers native Reward.tscn wiring, real engine input, and observable idempotent route return proving repeated confirm, skip, or return inputs trigger exact 1 route transition; and (c) automated tests, protocol fixtures, and static scans are strictly rejected from substituting for manual:reward-visual-and-feel-signoff or asserting real runtime PASS. (plan PLAN-4ce0846fa35f4e91a84e2e32d8817285) Refs: docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:28"
+    ],
+    "test_strategy": [
+      "Red: add or update xUnit coverage for the primary deterministic behavior.",
+      "Green: implement the minimal pure-core logic required by the assertions.",
+      "Refactor: preserve passing tests and rerun the Chapter 3 coverage audit."
+    ],
+    "contractRefs": [
+      "core.reward.offer.locked",
+      "core.reward.offer.presented",
+      "core.reward.offer.selected",
+      "core.reward.offer.skipped",
+      "core.run.continue.blocked"
+    ],
+    "evidence_refs": [
+      "docs/planning/b-route/bindings/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json"
+    ],
+    "source_refs": [
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:24",
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:20",
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:28",
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:30",
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:16",
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:8",
+      "docs/gdd/GDD-NEWROUGE-REWARD-PRODUCTION-ADAPTER-V1.md:12",
+      "docs/planning/b-route/plans/PLAN-4ce0846fa35f4e91a84e2e32d8817285/1.json"
+    ],
+    "requirement_ids": [
+      "RQ-2e9059d66cb6412998562654864d72bb",
+      "RQ-45e61ab3814642c3a22651bdc3471e35",
+      "RQ-5dd6dfcf1478454fb8223dacacb31b02",
+      "RQ-6e256744b6e642c1881e7e4f29ac147c",
+      "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+      "RQ-7542d890ab244da18e4337b76bb7bfff",
+      "RQ-9f626520531f469baf53297cc6943a95",
+      "RQ-b023f383557a44c58cb257f2b6423191",
+      "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+    ],
+    "semantic_refs": [
+      "RQ-2e9059d66cb6412998562654864d72bb",
+      "RQ-45e61ab3814642c3a22651bdc3471e35",
+      "RQ-5dd6dfcf1478454fb8223dacacb31b02",
+      "RQ-6e256744b6e642c1881e7e4f29ac147c",
+      "RQ-7258b9ff0d8143abb5043f4a1be0717d",
+      "RQ-7542d890ab244da18e4337b76bb7bfff",
+      "RQ-9f626520531f469baf53297cc6943a95",
+      "RQ-b023f383557a44c58cb257f2b6423191",
+      "RQ-b338bebdaccc4fbba73e78bf878fc4ee"
+    ],
+    "capability_refs": [],
+    "complexity_score": 1,
+    "implementation_files": [],
+    "implementation_overlap_candidates": [],
+    "file_churn_signal": "low",
+    "taskmaster_exported": true,
+    "semantic_review_tier": "full",
+    "taskmaster_id": 135
   }
 ]

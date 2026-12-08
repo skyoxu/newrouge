@@ -49,6 +49,10 @@ Artifact: `planning-production-acceptance-36765025379-attempt-1`, ID `1112006266
 
 Repository gates for the same code revision: [Windows Quality](https://github.com/skyoxu/newrouge/actions/runs/36765023945) **PASS**, [Windows Smoke](https://github.com/skyoxu/newrouge/actions/runs/36765023968) **PASS**, [MVG Integration](https://github.com/skyoxu/newrouge/actions/runs/36765023912) **PASS**. This completion record changes documentation only; executable implementation and business authorities remain at the verified revision.
 
+## Portable Capability granularity
+
+Capability count is deliberately not an acceptance metric. Candidates must be generated from the current project's user-visible outcomes, lifecycle boundaries, ownership, and MVG journey handoffs. Historical Capability files may be used only for explicit post-generation identity alignment or migration diagnostics; they are not supplied as a default granularity template. Review must reject both mixed-responsibility mega-buckets and fragmented one-Requirement atoms without an independent outcome, while allowing legitimate singleton cross-cutting capabilities. Capability remains a derived reading/planning layer and does not gate runtime execution.
+
 ## AC01-AC26
 
 | AC | Result | Evidence |
@@ -124,7 +128,7 @@ Baseline: merged main `5bc0e670f8ffca520f4fb87b4f42dd8fe38101cf` (#253). The con
 | Finding | Repaired boundary | Regression evidence |
 | --- | --- | --- |
 | R01 / AC07 | Auto-reuse requires one candidate and one historical membership match. Reviewed overrides must name known, unique decisions; candidate stable IDs must be unique and historical retain/retire choices consistent. Apply validates the complete projected topology before creating a formal-write journal. | Same-member ambiguity, colliding/unknown/duplicate overrides and invalid topology block; explicit historical retention/retirement with legal multi-membership applies successfully. |
-| R02 / AC15, AC23 | Persist verdict, receipt, private mapping and corrections before multi-file publication. Resume recorded writes without another reviewer or budget reset; unknown target/checkpoint edits block. MVG keeps separate immutable completed records for revised proposals and shares the original three-invocation limit. | Publication interruptions before/after final report, metadata, corrections and checkpoint completion recover; no-winner, blocked verdict, malformed accounting and draft boundaries persist; a pending record cannot be bypassed by revising a proposal. |
+| R02 / AC15, AC23 | Persist verdict, receipt, private mapping and corrections before multi-file publication. Resume recorded writes without another reviewer or budget reset; unknown target/checkpoint edits block. MVG keeps separate immutable completed records for revised proposals and uses a ten-invocation independent-review limit. | Publication interruptions before/after final report, metadata, corrections and checkpoint completion recover; no-winner, blocked verdict, malformed accounting and draft boundaries persist; a pending record cannot be bypassed by revising a proposal. |
 
 The initial ten-test run fails on unmodified merged main (six failures, three errors). Two additional counterexamples reproduce loss after a completed attempt but before publication exists; recovery now binds the original output/metadata and reuses it without another invocation. Publication status participates in the checkpoint checksum, so a forged pending marker cannot authorize restoration over subsequent target deletion. All current regressions run in the hard gate bundle and deterministic production smoke. The isolated acceptance fixture's topology manifest uses the real production schema/identity fields without changing its contract or source obligations. Platform and fresh real-model evidence are recorded in `execution-plans/2026-10-01-planning-alignment-review-recovery.md` when CI completes.
 

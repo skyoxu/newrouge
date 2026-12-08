@@ -6,7 +6,9 @@ using System.Text.Json;
 using Godot;
 using Game.Core.Contracts;
 using Game.Core.Contracts.Save;
+using Game.Core.Services.Reward;
 using Game.Godot.Adapters;
+using Game.Godot.Scripts.Reward;
 
 namespace Game.Godot.Scripts.UI;
 
@@ -134,6 +136,17 @@ public partial class MainMenu : Control
 
     public void ShowMenu() => Visible = true;
     public void HideMenu() => Visible = false;
+
+    public void ShowContinueBlockedMessage(string errorCode, string errorMessage)
+    {
+        var validation = new ContinueLoadValidationResult(
+            ContinueAllowed: false,
+            ErrorCode: string.IsNullOrWhiteSpace(errorCode) ? "invalid_integrity" : errorCode.Trim(),
+            ErrorMessage: string.IsNullOrWhiteSpace(errorMessage) ? "Continue is currently blocked." : errorMessage.Trim());
+        ShowMenu();
+        ShowContinueBlockedState(validation);
+        RefreshContinueAvailability();
+    }
     public void SetAutosaveAvailableForTest(bool value)
     {
         _autosaveAvailableOverride = value;
@@ -442,9 +455,9 @@ public partial class MainMenu : Control
         }
 
         HideContinueBlockedDialog(clearMessage: true);
+        HideMenu();
         Publish("ui.menu.continue", "ui");
         Publish(EventTypes.RunResumed, "ui");
-        HideMenu();
     }
 
     private void OnQuitPressed()
@@ -517,6 +530,11 @@ public partial class MainMenu : Control
             if (!string.Equals(integrityHash, expectedIntegrityHash, StringComparison.Ordinal))
             {
                 return new ContinueLoadValidationResult(false, "invalid_integrity", "Continue is unavailable because save integrity validation failed.");
+            }
+
+            if (RewardProductionSessionBridge.IsGovernedRewardSavePoint(savePointId))
+            {
+                return RewardProductionSessionBridge.ValidateRewardEnvelopeRoot(root).LoadValidation;
             }
 
             if (!IsResumeTargetAllowed(savePointId, stateJson, out var targetReasonCode, out var targetReasonMessage))
@@ -592,6 +610,7 @@ public partial class MainMenu : Control
             "migration_failed" => "Save migration failed. Start a new run or return to the menu; mid-combat resume is not supported.",
             "unsupported_resume_target" => "This save target is locked in this phase. Only Map boundary and combat entry restore are supported.",
             "route_owner_mismatch" => "Resume route ownership validation failed.",
+            RewardCommandErrorCodes.ValidationFailedSave => "Reward save validation failed (ValidationFailed). Start a new run or return to the menu.",
             _ => "Save integrity validation failed. Start a new run or return to the menu."
         };
 

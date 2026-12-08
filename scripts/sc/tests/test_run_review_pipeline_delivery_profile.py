@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+import io
 import json
 import os
 import hashlib
@@ -11,8 +12,9 @@ import sys
 import tempfile
 import unittest
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 
@@ -60,6 +62,19 @@ def _stable_subprocess_env() -> dict[str, str]:
 
 class RunReviewPipelineDeliveryProfileTests(unittest.TestCase):
     def setUp(self) -> None:
+        import _b_route_chapter6_gate as _ch6_gate
+        import _b_route_chapter6_recovery as _ch6_recovery
+        import _b_route_task_resolver as _task_resolver
+        passthrough = {"ok": True, "legacy_a_passthrough": True}
+        legacy_origin = {"ok": True, "stable": True, "route": "A"}
+        for mod, attr, ret in (
+            (_ch6_gate, "enforce_internal_script_gate", passthrough),
+            (_ch6_recovery, "evaluate_chapter6_recovery", passthrough),
+            (_task_resolver, "resolve_task_origin", legacy_origin),
+        ):
+            patcher = mock.patch.object(mod, attr, return_value=ret)
+            patcher.start()
+            self.addCleanup(patcher.stop)
         self._review_preflight_patcher = mock.patch.object(
             run_review_pipeline_module,
             "run_review_prerequisite_check",
@@ -70,6 +85,14 @@ class RunReviewPipelineDeliveryProfileTests(unittest.TestCase):
         self._chapter5_fixture_paths: dict[Path, bytes | None] = {}
         self._install_chapter5_ready_fixture(task_id="1")
         self.addCleanup(self._restore_chapter5_ready_fixture)
+
+    def _run_pipeline_cli(self, cli_args: list[str]) -> SimpleNamespace:
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, _stable_subprocess_env(), clear=True), \
+            mock.patch.object(sys, 'argv', [str(SCRIPT), *cli_args]), \
+            redirect_stdout(buf), redirect_stderr(buf):
+            rc = run_review_pipeline_module.main()
+        return SimpleNamespace(returncode=rc, stdout=buf.getvalue())
 
     def _remember_fixture_path(self, path: Path) -> None:
         if path not in self._chapter5_fixture_paths:
@@ -389,16 +412,7 @@ class RunReviewPipelineDeliveryProfileTests(unittest.TestCase):
 
     def test_skip_all_steps_should_generate_agent_review_sidecar(self) -> None:
         with self._refactor_summary_fixture():
-            proc = subprocess.run(
-                [sys.executable, str(SCRIPT), '--task-id', '1', '--skip-test', '--skip-acceptance', '--skip-llm-review'],
-                cwd=str(REPO_ROOT),
-                env=_stable_subprocess_env(),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding='utf-8',
-                errors='ignore',
-            )
+            proc = self._run_pipeline_cli(['--task-id', '1', '--skip-test', '--skip-acceptance', '--skip-llm-review'])
         self.assertEqual(0, proc.returncode, proc.stdout)
         out_dir = _extract_out_dir(proc.stdout or '')
         summary = json.loads((out_dir / 'summary.json').read_text(encoding='utf-8'))
@@ -426,16 +440,7 @@ class RunReviewPipelineDeliveryProfileTests(unittest.TestCase):
 
     def test_skip_agent_review_should_not_generate_sidecar_outputs(self) -> None:
         with self._refactor_summary_fixture():
-            proc = subprocess.run(
-                [sys.executable, str(SCRIPT), '--task-id', '1', '--skip-test', '--skip-acceptance', '--skip-llm-review', '--skip-agent-review'],
-                cwd=str(REPO_ROOT),
-                env=_stable_subprocess_env(),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding='utf-8',
-                errors='ignore',
-            )
+            proc = self._run_pipeline_cli(['--task-id', '1', '--skip-test', '--skip-acceptance', '--skip-llm-review', '--skip-agent-review'])
         self.assertEqual(0, proc.returncode, proc.stdout)
         out_dir = _extract_out_dir(proc.stdout or '')
         latest = json.loads((REPO_ROOT / 'logs' / 'ci' / out_dir.parent.name / 'sc-review-pipeline-task-1' / 'latest.json').read_text(encoding='utf-8'))
@@ -446,16 +451,7 @@ class RunReviewPipelineDeliveryProfileTests(unittest.TestCase):
         self.assertNotIn('agent_review_md_path', latest)
 
     def test_dry_run_playable_ea_should_relax_acceptance_and_llm_defaults(self) -> None:
-        proc = subprocess.run(
-            [sys.executable, str(SCRIPT), '--task-id', '1', '--delivery-profile', 'playable-ea', '--reselect-profile', '--dry-run', '--skip-test'],
-            cwd=str(REPO_ROOT),
-            env=_stable_subprocess_env(),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding='utf-8',
-            errors='ignore',
-        )
+        proc = self._run_pipeline_cli(['--task-id', '1', '--delivery-profile', 'playable-ea', '--reselect-profile', '--dry-run', '--skip-test'])
         self.assertEqual(0, proc.returncode, proc.stdout)
         out_dir = _extract_out_dir(proc.stdout or '')
         summary = json.loads((out_dir / 'summary.json').read_text(encoding='utf-8'))
@@ -477,16 +473,7 @@ class RunReviewPipelineDeliveryProfileTests(unittest.TestCase):
         self.assertEqual('skip', llm_cmd[gate_idx])
 
     def test_dry_run_standard_should_keep_strict_acceptance_and_llm_defaults(self) -> None:
-        proc = subprocess.run(
-            [sys.executable, str(SCRIPT), '--task-id', '1', '--delivery-profile', 'standard', '--reselect-profile', '--dry-run', '--skip-test'],
-            cwd=str(REPO_ROOT),
-            env=_stable_subprocess_env(),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding='utf-8',
-            errors='ignore',
-        )
+        proc = self._run_pipeline_cli(['--task-id', '1', '--delivery-profile', 'standard', '--reselect-profile', '--dry-run', '--skip-test'])
         self.assertEqual(0, proc.returncode, proc.stdout)
         out_dir = _extract_out_dir(proc.stdout or '')
         summary = json.loads((out_dir / 'summary.json').read_text(encoding='utf-8'))
@@ -508,16 +495,7 @@ class RunReviewPipelineDeliveryProfileTests(unittest.TestCase):
 
     def test_delivery_profile_should_set_default_max_step_retries_in_marathon_state(self) -> None:
         with self._refactor_summary_fixture():
-            playable = subprocess.run(
-                [sys.executable, str(SCRIPT), '--task-id', '1', '--delivery-profile', 'playable-ea', '--reselect-profile', '--dry-run', '--skip-agent-review', '--allow-large-change-scope-rerun'],
-                cwd=str(REPO_ROOT),
-                env=_stable_subprocess_env(),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding='utf-8',
-                errors='ignore',
-            )
+            playable = self._run_pipeline_cli(['--task-id', '1', '--delivery-profile', 'playable-ea', '--reselect-profile', '--dry-run', '--skip-agent-review', '--allow-large-change-scope-rerun'])
             self.assertEqual(1, playable.returncode, playable.stdout)
             playable_out = _extract_out_dir(playable.stdout or '')
             playable_summary = json.loads((playable_out / 'summary.json').read_text(encoding='utf-8'))
@@ -526,16 +504,7 @@ class RunReviewPipelineDeliveryProfileTests(unittest.TestCase):
             self.assertEqual('planned_only_incomplete', playable_summary['reason'])
             self.assertEqual(1, playable_state['max_step_retries'])
 
-            standard = subprocess.run(
-                [sys.executable, str(SCRIPT), '--task-id', '1', '--delivery-profile', 'standard', '--reselect-profile', '--dry-run', '--skip-agent-review', '--allow-large-change-scope-rerun'],
-                cwd=str(REPO_ROOT),
-                env=_stable_subprocess_env(),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding='utf-8',
-                errors='ignore',
-            )
+            standard = self._run_pipeline_cli(['--task-id', '1', '--delivery-profile', 'standard', '--reselect-profile', '--dry-run', '--skip-agent-review', '--allow-large-change-scope-rerun'])
             self.assertEqual(1, standard.returncode, standard.stdout)
             standard_out = _extract_out_dir(standard.stdout or '')
             standard_summary = json.loads((standard_out / 'summary.json').read_text(encoding='utf-8'))
