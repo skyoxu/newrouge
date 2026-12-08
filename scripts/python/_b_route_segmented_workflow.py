@@ -355,8 +355,8 @@ def validate_plan(plan):
     products.validate_contract(plan)
     return deepcopy(plan)
 
-
 def policy_identity(root):
+    from _b_route_segmented_runtime_segmented_policy_identity import include_split_policy_sources
     names = ("_b_route_segmented_workflow.py", "_b_route_segmented_candidates.py", "_b_route_segmented_requests.py", "_b_route_segmented_journal.py", "_b_route_segmented_runtime.py",
              "_b_route_segmented_plan.py", "plan_segmented.py", "_b_route_compact_literal.py", "_b_route_segmented_response_wire.py",
              "_planning_execution_binding.py", "_planning_skill_common.py", "_b_route_planning_runtime.py",
@@ -372,9 +372,9 @@ def policy_identity(root):
         pass
     source_root = Path(__file__).resolve().parents[2]
     import _b_route_candidate as business
-    return {"protocol": PROTOCOL, "source_root": source_root.as_posix(),
-            "business_rules": business.rules_identity(),
-            "files": {"scripts/python/" + name: _raw(_read(source_root, "scripts/python/" + name)) for name in names}}
+    return {"protocol": PROTOCOL, "source_root": source_root.as_posix(), "business_rules": business.rules_identity(),
+            "files": {"scripts/python/" + name: _raw(_read(source_root, "scripts/python/" + name))
+                      for name in include_split_policy_sources(names)}}
 
 
 def require_segmented_run(root, run_dir, state, plan):

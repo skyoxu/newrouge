@@ -4,7 +4,6 @@
   "oversized_files": {
     "scripts/python/_b_route_a_exit_gate.py": 2695,
     "scripts/python/_b_route_a_revocation.py": 2595,
-    "scripts/python/_b_route_adoption.py": 1320,
     "scripts/python/_b_route_candidate.py": 425,
     "scripts/python/_b_route_codec.py": 501,
     "scripts/python/_b_route_compact_literal.py": 2284,
@@ -48,7 +47,6 @@
     "scripts/python/_b_route_segmented_candidates.py": 650,
     "scripts/python/_b_route_segmented_journal.py": 850,
     "scripts/python/_b_route_segmented_requests.py": 814,
-    "scripts/python/_b_route_segmented_runtime.py": 1474,
     "scripts/python/_b_route_segmented_workflow.py": 1199,
     "scripts/python/_b_route_selector_recovery.py": 1065,
     "scripts/python/_b_route_source_audit.py": 1472,
@@ -226,10 +224,6 @@
     "scripts/python/_b_route_a_revocation.py::evaluate_story_5_10_completion": 168,
     "scripts/python/_b_route_a_revocation.py::verify_observations": 92,
     "scripts/python/_b_route_a_revocation.py::verify_post_revocation_enforcement": 151,
-    "scripts/python/_b_route_adoption.py::build_frozen": 163,
-    "scripts/python/_b_route_adoption.py::capture_completed": 162,
-    "scripts/python/_b_route_adoption.py::propose_allocations": 101,
-    "scripts/python/_b_route_adoption.py::validate_operations": 237,
     "scripts/python/_b_route_commit_projection.py::_head_selections": 86,
     "scripts/python/_b_route_commit_projection.py::catalog_for_receipt": 89,
     "scripts/python/_b_route_commit_projection.py::receipt_for_frozen": 128,
@@ -364,8 +358,6 @@
     "scripts/python/_b_route_segmented_journal.py::inspect_native_history": 94,
     "scripts/python/_b_route_segmented_requests.py::_archive_observation": 95,
     "scripts/python/_b_route_segmented_requests.py::_envelope": 90,
-    "scripts/python/_b_route_segmented_runtime.py::assert_paid_reservation": 82,
-    "scripts/python/_b_route_segmented_runtime.py::prepare_run": 95,
     "scripts/python/_b_route_segmented_workflow.py::_execute_verified": 129,
     "scripts/python/_b_route_segmented_workflow.py::validate_plan": 99,
     "scripts/python/_b_route_segmented_workflow.py::verify_response": 131,
@@ -862,11 +854,11 @@
   },
   "schema_version": 1,
   "tool_identity_closure_max": {
-    "codex_runner": 903,
-    "gemini_runner": 903,
-    "openai_runner": 903,
-    "planning_input": 903,
-    "union": 903
+    "codex_runner": 946,
+    "gemini_runner": 946,
+    "openai_runner": 946,
+    "planning_input": 946,
+    "union": 946
   },
   "tool_identity_logical_owners": [
     "scripts/python/_b_route_3b_segmented_input.py",
