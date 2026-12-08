@@ -8,7 +8,7 @@ def _verify_under_lease(
 ):
     before_pointers = m._b_route_parity._snapshot_publication_pointers(root) if mode == 'workspace' else None
     lease_cm = (
-        m._b_route_parity.acquire_runtime_scope_leases(root, pre_gate_res, consumer="project_health_runtime")
+        m._acquire_runtime_leases(root, pre_gate_res, consumer="project_health_runtime")
         if pre_gate_res and not pre_gate_res.get("legacy_a_passthrough") and pre_gate_res.get("gated_task_ids")
         else m.nullcontext({"lease_acquired": False, "scope_ids": [], "uses_global_writer_lock": False})
     )

@@ -175,6 +175,10 @@ def _defect_handoff(root, task_id, **kwargs):
     return _defect_routing.build_chapter6_handoff_summary(root, task_id, **kwargs)
 
 
+def _evaluate_route_recovery(root: Path, task_id: str, **options: Any) -> dict[str, Any]:
+    return _ch6_recovery.evaluate_chapter6_recovery(root, task_id, **options)
+
+
 def _detect_route_presence(root):
     import _b_route_chapter6_gate as _ch6_gate
 

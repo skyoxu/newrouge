@@ -64,7 +64,7 @@ def _initial_gate(m, root, task_ids, task_id, mode):
     else:
         pre_gate_ids = m._discover_live_all_gameplay_gate_ids(root)
     if pre_gate_ids is not None:
-        pre_gate_res = m._b_route_parity.enforce_runtime_task_gate(
+        pre_gate_res = m._enforce_runtime_gate(
             root,
             pre_gate_ids,
             mode=mode,
@@ -122,7 +122,7 @@ def _recheck_scope(m, root, tasks, pre_gate_ids, pre_gate_res, mode):
         key=int,
     )
     if pre_gate_res is None or all_gate_ids != list(pre_gate_ids or []):
-        pre_gate_res = m._b_route_parity.enforce_runtime_task_gate(
+        pre_gate_res = m._enforce_runtime_gate(
             root,
             all_gate_ids,
             mode=mode,

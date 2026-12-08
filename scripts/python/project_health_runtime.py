@@ -120,6 +120,14 @@ def _summary(results: list[dict], timed_out: bool) -> dict:
     return _evidence._summary(_M, results, timed_out)
 
 
+def _enforce_runtime_gate(root: Path, task_ids: list[str], *, mode: str, consumer: str) -> dict:
+    return _b_route_parity.enforce_runtime_task_gate(root, task_ids, mode=mode, consumer=consumer)
+
+
+def _acquire_runtime_leases(root: Path, gate_result: dict, *, consumer: str):
+    return _b_route_parity.acquire_runtime_scope_leases(root, gate_result, consumer=consumer)
+
+
 def verify(root: Path, godot_bin: str, timeout: int, task_id: str | None = None,
            global_timeout: int = 3600, task_ids: list[str] | None = None,
            all_gameplay: bool = False, mode: str = 'main') -> dict:

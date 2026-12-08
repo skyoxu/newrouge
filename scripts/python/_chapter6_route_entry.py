@@ -59,7 +59,7 @@ def _check_initial_route(
 ):
     rec_eval: dict[str, Any] | None = None
     if tid_str:
-        rec_eval = m._ch6_recovery.evaluate_chapter6_recovery(
+        rec_eval = m._evaluate_route_recovery(
             root,
             tid_str,
             run_dir=pre_latest_out_dir,
@@ -123,7 +123,7 @@ def _check_task_from_payload(m, root, checked, run_id, recommendation_only, fix_
         tid_str = resolved_from_payload
         insp_paths_late = ((payload.get("inspection") or {}).get("paths") or {}) if isinstance(payload.get("inspection"), dict) else {}
         out_dir_late = m._resolve_path(root, str(insp_paths_late.get("out_dir") or "").strip())
-        rec_eval = m._ch6_recovery.evaluate_chapter6_recovery(
+        rec_eval = m._evaluate_route_recovery(
             root,
             tid_str,
             run_dir=out_dir_late,
@@ -161,7 +161,7 @@ def _check_run_route(m, root, checked, run_id, recommendation_only, fix_through)
     rec_eval = checked.rec_eval
     if not tid_str:
         if m._detect_route_presence(root).get("should_enforce_gate"):
-            blocked_missing_tid = m._ch6_recovery.evaluate_chapter6_recovery(
+            blocked_missing_tid = m._evaluate_route_recovery(
                 root,
                 "",
                 operation="route",
@@ -173,7 +173,7 @@ def _check_run_route(m, root, checked, run_id, recommendation_only, fix_through)
         insp_paths = ((payload.get("inspection") or {}).get("paths") or {}) if isinstance(payload.get("inspection"), dict) else {}
         out_dir_rel = str(insp_paths.get("out_dir") or "").strip()
         if out_dir_rel:
-            rec_with_run = m._ch6_recovery.evaluate_chapter6_recovery(
+            rec_with_run = m._evaluate_route_recovery(
                 root,
                 tid_str,
                 run_dir=m._resolve_path(root, out_dir_rel),
