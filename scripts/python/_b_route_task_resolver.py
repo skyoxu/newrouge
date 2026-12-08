@@ -213,7 +213,27 @@ _observe_non_log_owned_ref = _bind_child(_formal_reference_reads._observe_non_lo
 _resolve_b_applicable_set = _bind_child(_applicable_entry._resolve_b_applicable_set, _OWNER)
 _load_frozen_a_snapshot = _bind_child(_frozen_a_snapshot_read._load_frozen_a_snapshot, _OWNER)
 _parse_task_scope = _bind_child(_frozen_a_snapshot_read._parse_task_scope, _OWNER)
-_resolve_frozen_a_candidate = _bind_child(_frozen_a_entry._resolve_frozen_a_candidate, _OWNER)
+
+
+def _resolve_frozen_a_candidate(
+    *,
+    root: Path,
+    observations: preflight.Observations,
+    policy: dict[str, Any],
+    origins: dict[str, Any],
+    task_id: int,
+    operation: str | None,
+    live_task_def_digest: str,
+    task_b_traces: list[str],
+    task_na_labels: list[str],
+    unapplied_ops: list[tuple[dict[str, Any], set[str], set[str]]],
+) -> dict[str, Any]:
+    return _frozen_a_entry._resolve_frozen_a_candidate(
+        _OWNER, root=root, observations=observations, policy=policy, origins=origins,
+        task_id=task_id, operation=operation, live_task_def_digest=live_task_def_digest,
+        task_b_traces=task_b_traces, task_na_labels=task_na_labels, unapplied_ops=unapplied_ops,
+    )
+
 
 def resolve_task_origin(
     root: Path | str, task_id: Any, *, operation: str | None=None,

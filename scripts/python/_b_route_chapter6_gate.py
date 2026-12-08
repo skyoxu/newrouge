@@ -341,6 +341,10 @@ def write_report(root: Path | str, report_path: str | Path, payload: dict[str, A
 # ---------------------------------------------------------------------------
 
 
+def _frozen_a_execution_reason(a_exec_allowed: bool) -> str:
+    return "frozen_a_ready" if a_exec_allowed else "frozen_a_readonly"
+
+
 def enforce_internal_script_gate(root: Path | str, task_id: Any, *, consumer: str, operation: str | None=None) -> dict[str, Any]:
     """Enforce the unified Chapter 6 gate on internal scripts and CLI subcommands.
 

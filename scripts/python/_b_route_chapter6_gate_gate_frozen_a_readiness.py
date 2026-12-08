@@ -130,7 +130,7 @@ def _complete_frozen_a_gate(_owner, state):
             "route": "A",
             "legacy_a_passthrough": False,
             "reason_code": _owner.codec.ReasonCode.OK.value,
-            "reason": "frozen_a_ready" if a_exec_allowed else "frozen_a_readonly",
+            "reason": _owner._frozen_a_execution_reason(a_exec_allowed),
             "return_stage": None,
             "lock_mode": state.lock_mode,
             "uses_global_writer_lock": False,
