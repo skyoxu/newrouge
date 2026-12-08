@@ -283,7 +283,7 @@ _paths = _bind_ch5(_ch5_cli._paths, _M)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    return _ch5_cli.build_parser(_M)
+    return _ch5_cli.build_parser(_M, __doc__)
 
 
 def main(argv: list[str] | None = None) -> int:

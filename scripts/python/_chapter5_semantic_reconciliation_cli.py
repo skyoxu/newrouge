@@ -61,8 +61,8 @@ def _paths(m, root: Path, args: argparse.Namespace) -> tuple[Path, Path, Path, P
     return manifest, ledger, candidate, snapshot, semantics
 
 
-def build_parser(m) -> argparse.ArgumentParser:
-    parser = m.argparse.ArgumentParser(description=__doc__)
+def build_parser(m, description: str | None) -> argparse.ArgumentParser:
+    parser = m.argparse.ArgumentParser(description=description)
     parser.add_argument("--repo-root", default=".")
     sub = parser.add_subparsers(dest="command", required=True)
 
