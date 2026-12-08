@@ -3,10 +3,11 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import _mvg_capability_worker as worker
+import _mvg_worker_lifetime as lifetime
 from _mvg_capability_checkpoint import coordinator_lock
 from _planning_skill_common import atomic_json, canonical_sha, file_sha, load_json
 
@@ -14,20 +15,39 @@ from _planning_skill_common import atomic_json, canonical_sha, file_sha, load_js
 class WorkerBoundaryTests(unittest.TestCase):
     @unittest.skipUnless(worker.os.name == "nt", "Windows Job Object assignment contract")
     def test_lifetime_assignment_failure_never_releases_dispatch_gate(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            process = Mock(pid=48293)
-            process.poll.return_value = None
-            with patch("_mvg_worker_lifetime.WindowsWorkerJob") as job, \
-                 patch.object(worker.subprocess, "Popen", return_value=process), \
-                 patch.object(worker.subprocess, "run"):
-                job.return_value.assign.side_effect = OSError("Fixture Job Object assignment denied")
-                with self.assertRaisesRegex(OSError, "assignment denied"):
-                    worker.run_candidate(root / "lifecycle", {"workspace": str(root)},
-                        reserve=Mock(), cost_budget=Mock(), outcome=Mock())
+        for close_results, cleanup_elapsed in (((True,), 3.0), ((False, True), 10.0)):
+            with self.subTest(close_results=close_results), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                process = Mock(pid=48293, _handle=481)
+                process.poll.return_value = None
+                primary = OSError("Fixture Job Object assignment denied")
+                job = object.__new__(lifetime.WindowsWorkerJob)
+                job.handle = 123
+                job.api = Mock()
+                job.api.AssignProcessToJobObject.side_effect = primary
+                job.api.CloseHandle.side_effect = close_results
+                clock = [40.0]
+
+                def terminate(*args, **kwargs):
+                    clock[0] += cleanup_elapsed
+                    return Mock(returncode=0)
+
+                with patch.object(lifetime, "WindowsWorkerJob", return_value=job), \
+                     patch.object(worker.subprocess, "Popen", return_value=process), \
+                     patch.object(worker.subprocess, "run", side_effect=terminate) as taskkill, \
+                     patch.object(worker.time, "monotonic", side_effect=lambda: clock[0]):
+                    with self.assertRaisesRegex(OSError, "assignment denied") as caught:
+                        worker.run_candidate(root / "lifecycle", {"workspace": str(root)},
+                            reserve=Mock(), cost_budget=Mock(), outcome=Mock())
+
+                self.assertIs(caught.exception, primary)
                 process.stdin.write.assert_not_called()
-                job.return_value.close.assert_called_once()
-                process.wait.assert_called_once_with(timeout=10)
+                job.api.AssignProcessToJobObject.assert_called_once_with(123, 481)
+                self.assertEqual(job.api.CloseHandle.call_args_list, [call(123)] * len(close_results))
+                self.assertIsNone(job.handle)
+                taskkill.assert_called_once()
+                self.assertEqual(taskkill.call_args.kwargs["timeout"], 10.0)
+                process.wait.assert_called_once_with(timeout=10.0 - cleanup_elapsed)
 
     def test_tampered_child_artifact_is_rejected_before_parent_admission_or_rank(self):
         for target in ("proposal.json", "admission-review.json", "admission-execution.json"):
