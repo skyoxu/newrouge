@@ -181,6 +181,7 @@ on:
       - 'scripts/sc/acceptance_check.py'
       - 'scripts/sc/_acceptance_check_*.py'
       - 'scripts/sc/test.py'
+      - 'scripts/sc/_test_*.py'
       - 'scripts/python/_chapter5_contract_bindings.py'
       - 'scripts/python/chapter5_semantic_reconciliation.py'
       - 'scripts/python/_chapter5_semantic_reconciliation_*.py'
