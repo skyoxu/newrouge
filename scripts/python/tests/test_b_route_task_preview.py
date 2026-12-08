@@ -184,26 +184,15 @@ class PreviewFixture:
         expected_model = "synthetic/source-audit-v1" if synthetic else "test-fixture/verified-model-v1"
 
         # 3. Run real 3A prepare
-        with contextlib.redirect_stdout(io.StringIO()):
-            rc_prep = sources_cli.main(
-                [
-                    "--stage",
-                    "prepare",
-                    "--root",
-                    str(self.root),
-                    "--run-id",
-                    "run3a",
-                    "--scope-id",
-                    self.scope_id,
-                    "--attempt-id",
-                    "prep1",
-                    "--source-set",
-                    "docs/workflows/chapter3-source-set.json",
-                ]
-            )
+        prep_buf = io.StringIO()
+        with contextlib.redirect_stdout(prep_buf):
+            rc_prep = sources_cli.main([
+                "--stage", "prepare", "--root", str(self.root), "--run-id", "run3a",
+                "--scope-id", self.scope_id, "--attempt-id", "prep1",
+                "--source-set", "docs/workflows/chapter3-source-set.json",
+            ])
         assert rc_prep == 0, f"3A prepare failed: rc={rc_prep}"
-        date_str = dt.datetime.now(dt.timezone.utc).date().isoformat()
-        prep_dir = f"logs/ci/{date_str}/b-route-sources/run3a/prep1/prepare"
+        prep_dir = json.loads(prep_buf.getvalue())["output_ref"]
         prepared_ref = f"{prep_dir}/prepared.json"
         ledger = self.read_json(f"{prep_dir}/source-blocks.json")
         manifest = self.read_json(f"{prep_dir}/source-manifest.json")
@@ -233,58 +222,28 @@ class PreviewFixture:
             row["output_accounted_count"] = row["input_block_count"]
         cand_path = "logs/ci/3a-inputs/account-candidate.json"
         self.put_json(cand_path, cand)
-        with contextlib.redirect_stdout(io.StringIO()):
-            rc_acc = sources_cli.main(
-                [
-                    "--stage",
-                    "account",
-                    "--root",
-                    str(self.root),
-                    "--run-id",
-                    "run3a",
-                    "--scope-id",
-                    self.scope_id,
-                    "--attempt-id",
-                    "acc1",
-                    "--prepared",
-                    prepared_ref,
-                    "--candidate",
-                    cand_path,
-                ]
-            )
+        acc_buf = io.StringIO()
+        with contextlib.redirect_stdout(acc_buf):
+            rc_acc = sources_cli.main([
+                "--stage", "account", "--root", str(self.root), "--run-id", "run3a",
+                "--scope-id", self.scope_id, "--attempt-id", "acc1",
+                "--prepared", prepared_ref, "--candidate", cand_path,
+            ])
         assert rc_acc == 0, f"3A account failed: rc={rc_acc}"
-        accounted_report_ref = f"logs/ci/{date_str}/b-route-sources/run3a/acc1/account/report.json"
+        accounted_report_ref = f"{json.loads(acc_buf.getvalue())['output_ref']}/report.json"
 
         # 5. Run real 3A audit
-        with contextlib.redirect_stdout(io.StringIO()):
-            rc_aud = sources_cli.main(
-                [
-                    "--stage",
-                    "audit",
-                    "--root",
-                    str(self.root),
-                    "--run-id",
-                    "run3a-audit",
-                    "--scope-id",
-                    self.scope_id,
-                    "--attempt-id",
-                    "aud1",
-                    "--accounted",
-                    accounted_report_ref,
-                    "--runner",
-                    "runner.py",
-                    "--expected-model",
-                    expected_model,
-                    "--request-budget",
-                    "4",
-                    "--active-budget-seconds",
-                    "600",
-                    "--timeout-seconds",
-                    "120",
-                ]
-            )
+        aud_buf = io.StringIO()
+        with contextlib.redirect_stdout(aud_buf):
+            rc_aud = sources_cli.main([
+                "--stage", "audit", "--root", str(self.root), "--run-id", "run3a-audit",
+                "--scope-id", self.scope_id, "--attempt-id", "aud1",
+                "--accounted", accounted_report_ref, "--runner", "runner.py",
+                "--expected-model", expected_model, "--request-budget", "4",
+                "--active-budget-seconds", "600", "--timeout-seconds", "120",
+            ])
         assert rc_aud == 0, f"3A audit failed: rc={rc_aud}"
-        audit_report_ref = f"logs/ci/{date_str}/b-route-source-audit/run3a-audit/aud1/report.json"
+        audit_report_ref = f"{json.loads(aud_buf.getvalue())['output_ref']}/report.json"
 
         return {
             "audit_ref": audit_report_ref,

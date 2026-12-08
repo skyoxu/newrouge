@@ -131,10 +131,13 @@ class RunGateBundleParallelTests(unittest.TestCase):
         raw_parallel, raw_serial = parallel.partition_serial_tail(selectors)
         expected_parallel = set(parallel.expand_selectors(raw_parallel, repo_root=ROOT))
         expected_serial = set(raw_serial)
+        solo_expected = list(parallel._SOLO_SHARD_SELECTORS)
+        self.assertEqual(len(solo_expected), 1)
+        self.assertIn(solo_expected[0], expected_parallel)
 
         all_parallel: list[str] = []
         all_serial: list[str] = []
-        shard_totals: list[int] = []
+        non_solo_totals: list[int] = []
         reuse_counts: list[int] = []
         complete_wire_counts: list[int] = []
         source_audit_counts: list[int] = []
@@ -145,7 +148,12 @@ class RunGateBundleParallelTests(unittest.TestCase):
             self.assertEqual(set(par) & parallel._SERIAL_TAIL_SELECTORS, set())
             all_parallel.extend(par)
             all_serial.extend(ser)
-            shard_totals.append(len(par) + len(ser))
+            if idx == 1:
+                self.assertEqual(par, solo_expected)
+                self.assertEqual(ser, [])
+                continue
+            self.assertNotIn(solo_expected[0], par)
+            non_solo_totals.append(len(par) + len(ser))
             reuse_counts.append(sum(1 for item in par if ".test_b_route_completed_reuse." in item))
             complete_wire_counts.append(sum(1 for item in par if ".CompleteWireTests." in item))
             source_audit_counts.append(sum(1 for item in par if ".test_b_route_source_audit." in item))
@@ -154,10 +162,15 @@ class RunGateBundleParallelTests(unittest.TestCase):
         self.assertEqual(set(all_parallel), expected_parallel)
         self.assertEqual(len(all_serial), len(set(all_serial)))
         self.assertEqual(set(all_serial), expected_serial)
-        self.assertLessEqual(max(shard_totals) - min(shard_totals), 2)
+        self.assertLessEqual(max(non_solo_totals) - min(non_solo_totals), 2)
         self.assertTrue(all(count >= 5 for count in reuse_counts), reuse_counts)
         self.assertTrue(all(count >= 1 for count in complete_wire_counts), complete_wire_counts)
         self.assertTrue(all(count >= 10 for count in source_audit_counts), source_audit_counts)
+        for full_shard in ("", "1/1"):
+            par_full, ser_full = parallel.plan_shard_work(selectors, workers=4, shard=full_shard, repo_root=ROOT)
+            self.assertIn(solo_expected[0], par_full)
+            self.assertEqual(set(par_full), expected_parallel)
+            self.assertEqual(set(ser_full), expected_serial)
 
     def test_snake_assignment_and_start_banner_invariants(self) -> None:
         from contextlib import redirect_stdout

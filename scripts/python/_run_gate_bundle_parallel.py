@@ -16,12 +16,18 @@ import tempfile
 import time
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
+_SOLO_SHARD_SELECTORS: tuple[str, ...] = (
+    "scripts.python.tests.test_b_route_completed_reuse.CompletedCoordinatorTests."
+    "test_current_wire_reopen_replacement_and_historical_reuse_keep_original_receipts",
+)
 _EXPAND_TO_TESTS: frozenset[str] = frozenset({
     "scripts.python.tests.test_b_route_completed_reuse",
     "scripts.python.tests.test_b_route_compact_v2_coordinator",
     "scripts.python.tests.test_b_route_compensation",
     "scripts.python.tests.test_b_route_loop4_runtime",
+    "scripts.python.tests.test_b_route_loop5_runtime",
     "scripts.python.tests.test_b_route_3b_70k_segmented",
+    "scripts.python.tests.test_b_route_segmented_candidates",
     "scripts.python.tests.test_b_route_source_audit",
     "scripts.python.tests.test_b_route_task_compilation",
     "scripts.python.tests.test_b_route_migration_closeout",
@@ -33,6 +39,8 @@ _EXPAND_TO_TESTS: frozenset[str] = frozenset({
     "scripts.python.tests.test_b_route_audit_partial_reuse",
     "scripts.python.tests.test_b_route_inventory",
     "scripts.python.tests.test_b_route_compensation_multiview_owner",
+    "scripts.python.tests.test_b_route_preflight",
+    "scripts.python.tests.test_b_route_commit_recovery",
     "scripts.python.tests.test_b_route_planning_runtime.CompleteWireTests",
     "scripts.python.tests.test_b_route_planning_runtime.CompactWireTests",
     "scripts.python.tests.test_b_route_planning_runtime.ReviewFixTests",
@@ -44,6 +52,7 @@ _SERIAL_TAIL_SELECTORS: frozenset[str] = frozenset({
 })
 HEAVY_SELECTOR_KEYS: tuple[str, ...] = (
     "test_b_route_completed_reuse", "CompleteWireTests",
+    "test_b_route_loop5_runtime", "test_b_route_segmented_candidates",
     "test_b_route_source_audit", "test_b_route_audit_partial_reuse",
     "test_b_route_task_compilation", "test_b_route_compact_v2_coordinator",
     "test_b_route_compensation", "test_b_route_loop4_runtime",
@@ -51,10 +60,9 @@ HEAVY_SELECTOR_KEYS: tuple[str, ...] = (
     "test_b_route_inventory", "test_b_route_compensation_multiview_owner",
     "test_b_route_task_preview", "test_b_route_a_revocation",
     "test_b_route_stage5_obligations", "test_b_route_chapter6_gate",
-    "test_b_route_e2e_fault_matrix", "ReviewFixTests",
-    "CompactWireTests", "test_b_route_preflight",
+    "test_b_route_e2e_fault_matrix", "test_b_route_preflight",
+    "test_b_route_commit_recovery", "ReviewFixTests", "CompactWireTests",
     "test_b_route_default_switch", "test_b_route_reward_incremental_binding",
-    "test_b_route_loop5_runtime", "test_b_route_segmented_candidates",
 )
 _HEAVY_RANK: dict[str, int] = {key: idx for idx, key in enumerate(HEAVY_SELECTOR_KEYS)}
 _TEMP_ENV_KEYS: tuple[str, ...] = ("TEMP", "TMP", "ADOPTION_TEST_TEMP", "FROZEN_READER_TEST_TEMP")
@@ -263,6 +271,18 @@ def plan_shard_work(
     should_expand = bool(parsed is not None or int(workers) > 1)
     ordered_parallel = order_selectors(raw_parallel)
     expanded_parallel = expand_selectors(ordered_parallel, repo_root=repo_root) if should_expand else ordered_parallel
+    if parsed is not None:
+        index, total = parsed
+        expanded_set = set(expanded_parallel)
+        present_solo = [sel for sel in _SOLO_SHARD_SELECTORS if sel in expanded_set]
+        solo_count = len(present_solo)
+        if solo_count and total > solo_count:
+            if index <= solo_count:
+                return [present_solo[index - 1]], []
+            solo_set = set(present_solo)
+            remaining = [sel for sel in expanded_parallel if sel not in solo_set]
+            sub_shard = f"{index - solo_count}/{total - solo_count}"
+            return select_shard_selectors(remaining, sub_shard), select_shard_selectors(raw_serial, sub_shard)
     return select_shard_selectors(expanded_parallel, shard), select_shard_selectors(raw_serial, shard)
 
 
