@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
-import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -104,7 +103,7 @@ def _make_synthesis_dispatch(
     parent = state.parent
 
     def dispatch_synthesis(text: str, target: Path) -> str:
-        remaining = int(synthesis_deadline - time.monotonic())
+        remaining = int(synthesis_deadline - parent.time.monotonic())
         if remaining <= 0:
             raise TimeoutError("isolated model synthesis-time budget exhausted")
         reserve_fn(state)
@@ -240,7 +239,7 @@ def run_synthesis_phase(
 ) -> dict[str, object]:
     parent = state.parent
     api = parent.api
-    synthesis_deadline = time.monotonic() + max(1, int(synthesis_timeout_sec))
+    synthesis_deadline = parent.time.monotonic() + max(1, int(synthesis_timeout_sec))
     dispatch_synthesis = _make_synthesis_dispatch(state, executable, synthesis_deadline, reserve_fn)
     synthesis_event = _make_synthesis_event(state)
     try:

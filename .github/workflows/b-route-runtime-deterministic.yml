@@ -17,6 +17,7 @@ on:
       - 'scripts/python/codex_isolated_model_runner.py'
       - 'scripts/python/_codex_isolated_model_runner_*.py'
       - 'scripts/python/openai_isolated_model_runner.py'
+      - 'scripts/python/_openai_isolated_model_runner_*.py'
       - 'docs/workflows/llm-routing.json'
       - 'scripts/python/_capability_input_integrity.py'
       - 'scripts/sc/_llm_backend.py'

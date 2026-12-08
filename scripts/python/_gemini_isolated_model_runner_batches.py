@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -221,7 +220,7 @@ def _run_single_batch_attempts(
     last_error: Exception | None = None
     retry_errors: list[dict[str, str]] = []
     for attempt in range(1, batch_retry_limit + 2):
-        remaining = int(deadline - time.monotonic())
+        remaining = int(deadline - state.parent.time.monotonic())
         if remaining <= 0:
             raise TimeoutError("isolated model active-time budget exhausted")
         request_text = (
@@ -275,11 +274,11 @@ def execute_batches(
     measured_fn: Callable[[Any, str, Path | None], str],
     reserve_fn: Callable[[Any], None],
 ) -> tuple[list[tuple[str, str]], list[tuple[str, int]]]:
-    deadline = time.monotonic() + timeout_sec
+    deadline = state.parent.time.monotonic() + timeout_sec
     analyses: list[tuple[str, str]] = []
     actual_analysis_budgets: list[tuple[str, int]] = []
     for label, text, batch, schema_path, report in batch_specs:
-        if int(deadline - time.monotonic()) <= 0:
+        if int(deadline - state.parent.time.monotonic()) <= 0:
             raise TimeoutError("isolated model active-time budget exhausted")
         target = state.workspace / "batch-analyses" / f"{label}.json"
         target.parent.mkdir(parents=True, exist_ok=True)
