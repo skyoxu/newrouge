@@ -239,7 +239,7 @@ def policy_observations():
         '_b_route_chapter4_binding.py',
         '_b_route_input_set.py',
         '_b_route_stage5_obligations.py',
-        '_b_route_chapter5_readiness.py',
+        '_b_route_chapter5_readiness.py', '_b_route_chapter5_readiness_common.py', '_b_route_chapter5_readiness_bundle.py', '_b_route_chapter5_readiness_audit.py', '_b_route_chapter5_readiness_proofs.py', '_b_route_chapter5_readiness_authority.py', '_b_route_chapter5_readiness_debt.py', '_b_route_chapter5_readiness_fresh.py', '_b_route_chapter5_readiness_paths.py', '_b_route_chapter5_readiness_bridge.py', '_b_route_chapter5_readiness_fresh_evidence.py', '_b_route_chapter5_readiness_reconcile_findings.py', '_b_route_chapter5_readiness_reconcile_artifacts.py', '_b_route_chapter5_readiness_reconcile_plans.py', '_b_route_chapter5_readiness_reconcile_dependencies.py', '_b_route_chapter5_readiness_reconcile_acceptance.py', '_b_route_chapter5_readiness_reconcile_inputs.py', '_b_route_chapter5_readiness_reconcile_manifests.py', '_b_route_chapter5_readiness_reconcile_authority.py', '_b_route_chapter5_readiness_constants.py',
         '_b_route_chapter6_gate.py',
         '_b_route_segmented_runner.py',
         '_b_route_segmented_runner_evidence.py', '_mvg_capability_validation.py', '_mvg_snapshot_digest.py', '_mvg_envelope_paths.py',
