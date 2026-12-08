@@ -154,6 +154,7 @@ on:
       - 'scripts/python/update_task_test_refs_from_acceptance_refs.py'
       - 'scripts/python/apply_chapter7_status_patch.py'
       - 'scripts/python/run_single_task_light_lane.py'
+      - 'scripts/python/_run_single_task_light_lane_*.py'
       - 'scripts/sc/check_tdd_execution_plan.py'
       - 'scripts/sc/llm_generate_tests_from_acceptance_refs.py'
       - 'scripts/sc/build/tdd.py'
