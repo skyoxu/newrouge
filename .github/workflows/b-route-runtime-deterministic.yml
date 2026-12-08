@@ -168,6 +168,7 @@ on:
       - 'scripts/python/_run_single_task_light_lane_*.py'
       - 'scripts/sc/check_tdd_execution_plan.py'
       - 'scripts/sc/llm_generate_tests_from_acceptance_refs.py'
+      - 'scripts/sc/_llm_generate_tests_from_acceptance_refs_*.py'
       - 'scripts/sc/build/tdd.py'
       - 'scripts/sc/build/_tdd_*.py'
       - 'scripts/sc/run_review_pipeline.py'
