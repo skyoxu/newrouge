@@ -196,7 +196,7 @@ def policy_observations():
         '_mvg_capability_generation.py', '_mvg_capability_generation_schema.py', '_mvg_capability_generation_projection.py', '_mvg_capability_generation_preflight.py', '_mvg_capability_generation_synthesis.py', '_mvg_capability_generation_proof.py', '_mvg_capability_generation_runtime.py',
         '_mvg_capability_selection.py', '_mvg_capability_selection_ledger.py', '_mvg_capability_selection_artifacts.py', '_mvg_capability_selection_workspace.py', '_mvg_capability_selection_budget.py', '_mvg_capability_selection_coordinator.py', '_mvg_capability_selection_scope.py', '_mvg_capability_selection_candidates.py', '_mvg_capability_selection_ranking.py',
         '_mvg_capability_worker.py',
-        '_mvg_global_audit.py',
+        '_mvg_global_audit.py', '_mvg_global_audit_conflicts.py', '_mvg_global_audit_evidence.py', '_mvg_global_audit_history.py', '_mvg_global_audit_reopen.py',
         '_mvg_capability_checkpoint.py',
         '_mvg_capability_recovery.py',
         '_b_route_candidate.py',

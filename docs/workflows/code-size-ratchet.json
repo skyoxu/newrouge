@@ -83,7 +83,6 @@
     "scripts/python/_mvg_capability_checkpoint.py": 426,
     "scripts/python/_mvg_capability_recovery.py": 484,
     "scripts/python/_mvg_evidence_transport.py": 624,
-    "scripts/python/_mvg_global_audit.py": 734,
     "scripts/python/_mvg_requirement_accounting.py": 528,
     "scripts/python/_planning_skill_common.py": 870,
     "scripts/python/_project_health_common.py": 2008,
@@ -110,7 +109,6 @@
     "scripts/python/project_semantics_from_sources.py": 811,
     "scripts/python/quality_gates.py": 610,
     "scripts/python/refine_b_route_chapter4_binding.py": 419,
-    "scripts/python/run_chapter7_backlog_gap.py": 735,
     "scripts/python/run_dotnet.py": 535,
     "scripts/python/run_prototype_tdd.py": 562,
     "scripts/python/run_prototype_workflow.py": 1063,
@@ -713,8 +711,6 @@
     "scripts/python/run_chapter3_regression_check.py::build_summary": 125,
     "scripts/python/run_chapter3_regression_check.py::main": 146,
     "scripts/python/run_chapter5_guarded.py::run_guarded": 89,
-    "scripts/python/run_chapter7_backlog_gap.py::_extract_gap_signals": 81,
-    "scripts/python/run_chapter7_backlog_gap.py::analyze": 331,
     "scripts/python/run_dotnet.py::main": 202,
     "scripts/python/run_gdunit.py::main": 148,
     "scripts/python/run_mvg_acceptance.py::run": 190,
@@ -1115,11 +1111,11 @@
   },
   "schema_version": 1,
   "tool_identity_closure_max": {
-    "codex_runner": 310,
-    "gemini_runner": 310,
-    "openai_runner": 310,
-    "planning_input": 310,
-    "union": 310
+    "codex_runner": 314,
+    "gemini_runner": 314,
+    "openai_runner": 314,
+    "planning_input": 314,
+    "union": 314
   },
   "tool_identity_logical_owners": [
     "scripts/python/_b_route_3b_segmented_input.py",

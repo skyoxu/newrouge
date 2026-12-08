@@ -150,6 +150,7 @@ on:
       - 'scripts/python/run_chapter7_ui_wiring.py'
       - 'scripts/python/_run_chapter7_ui_wiring_*.py'
       - 'scripts/python/run_chapter7_backlog_gap.py'
+      - 'scripts/python/_run_chapter7_backlog_gap_*.py'
       - 'scripts/python/resume_task.py'
       - 'scripts/python/_resume_task_*.py'
       - 'scripts/python/chapter6_route.py'
