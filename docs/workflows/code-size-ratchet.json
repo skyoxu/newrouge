@@ -20,7 +20,6 @@
     "scripts/python/_b_route_inventory.py": 853,
     "scripts/python/_b_route_migration_closeout.py": 3029,
     "scripts/python/_b_route_operation_scope.py": 453,
-    "scripts/python/_b_route_partial_generation_recovery.py": 490,
     "scripts/python/_b_route_planning_input.py": 808,
     "scripts/python/_b_route_planning_runtime.py": 2583,
     "scripts/python/_b_route_planning_wire.py": 443,
@@ -35,7 +34,6 @@
     "scripts/python/_b_route_qualified_public_history_v2.py": 431,
     "scripts/python/_b_route_records.py": 1591,
     "scripts/python/_b_route_retained_execution.py": 402,
-    "scripts/python/_b_route_review_recovery.py": 477,
     "scripts/python/_b_route_reward_continue_recovery.py": 995,
     "scripts/python/_b_route_reward_core_commands.py": 1118,
     "scripts/python/_b_route_reward_dual_path_evidence.py": 1759,
@@ -273,7 +271,6 @@
     "scripts/python/_b_route_migration_closeout.py::verify_compensation_preservation_counterexamples": 202,
     "scripts/python/_b_route_migration_closeout.py::verify_migration_closeout": 110,
     "scripts/python/_b_route_migration_closeout.py::verify_selective_invalidation_and_reuse": 362,
-    "scripts/python/_b_route_partial_generation_recovery.py::prepare": 83,
     "scripts/python/_b_route_planning_input.py::prepare": 86,
     "scripts/python/_b_route_planning_runtime.py::bound_materials": 87,
     "scripts/python/_b_route_planning_runtime.py::generate_append": 150,
@@ -305,7 +302,6 @@
     "scripts/python/_b_route_record_owners.py::resolve_owned_ref": 82,
     "scripts/python/_b_route_records.py::_Bytes._contained": 118,
     "scripts/python/_b_route_records.py::_PublishedBundle._verify_superseded_task_projections": 153,
-    "scripts/python/_b_route_review_recovery.py::prepare_known_review_retry": 112,
     "scripts/python/_b_route_reward_continue_recovery.py::_parse_optional_test_report": 246,
     "scripts/python/_b_route_reward_continue_recovery.py::_verify_ac1": 115,
     "scripts/python/_b_route_reward_continue_recovery.py::_verify_ac4": 93,
@@ -840,11 +836,11 @@
   },
   "schema_version": 1,
   "tool_identity_closure_max": {
-    "codex_runner": 1024,
-    "gemini_runner": 1024,
-    "openai_runner": 1024,
-    "planning_input": 1024,
-    "union": 1024
+    "codex_runner": 1027,
+    "gemini_runner": 1027,
+    "openai_runner": 1027,
+    "planning_input": 1027,
+    "union": 1027
   },
   "tool_identity_logical_owners": [
     "scripts/python/_b_route_3b_segmented_input.py",
