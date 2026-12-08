@@ -45,8 +45,6 @@
     "scripts/python/_b_route_reward_scope_inventory.py": 2080,
     "scripts/python/_b_route_reward_thin_adapter.py": 901,
     "scripts/python/_b_route_segmented_candidates.py": 650,
-    "scripts/python/_b_route_segmented_journal.py": 850,
-    "scripts/python/_b_route_segmented_requests.py": 814,
     "scripts/python/_b_route_source_audit.py": 1472,
     "scripts/python/_b_route_sources.py": 711,
     "scripts/python/_capability_task_evidence.py": 498,
@@ -353,9 +351,6 @@
     "scripts/python/_b_route_segmented_candidates.py::derive_review_domains": 82,
     "scripts/python/_b_route_segmented_candidates.py::materials_for_node": 98,
     "scripts/python/_b_route_segmented_fiscal_prefix.py::validate_prefix": 146,
-    "scripts/python/_b_route_segmented_journal.py::inspect_native_history": 94,
-    "scripts/python/_b_route_segmented_requests.py::_archive_observation": 95,
-    "scripts/python/_b_route_segmented_requests.py::_envelope": 90,
     "scripts/python/_b_route_source_audit.py::audit": 100,
     "scripts/python/_b_route_source_audit.py::execute": 90,
     "scripts/python/_b_route_source_audit.py::tool_identity": 206,
@@ -849,11 +844,11 @@
   },
   "schema_version": 1,
   "tool_identity_closure_max": {
-    "codex_runner": 981,
-    "gemini_runner": 981,
-    "openai_runner": 981,
-    "planning_input": 981,
-    "union": 981
+    "codex_runner": 1003,
+    "gemini_runner": 1003,
+    "openai_runner": 1003,
+    "planning_input": 1003,
+    "union": 1003
   },
   "tool_identity_logical_owners": [
     "scripts/python/_b_route_3b_segmented_input.py",
