@@ -138,6 +138,7 @@ on:
       - 'scripts/python/tests/js/test_knowledge_planning.cjs'
       - 'scripts/python/tests/js/test_topology_node_kinds.cjs'
       - 'scripts/python/_semantic_topology.py'
+      - 'scripts/python/_semantic_topology_*.py'
       - 'scripts/python/milestone_incremental_handoff.py'
       - 'scripts/python/run_mvg_acceptance.py'
       - 'scripts/python/_mvg_execution.py'

@@ -148,7 +148,7 @@ def policy_observations():
         '_b_route_adoption_projection.py',
         '_b_route_operation_scope.py',
         '_b_route_operation_leases.py',
-        '_planning_apply_journal.py',
+        '_planning_apply_journal.py', '_planning_apply_journal_inventory.py', '_planning_apply_journal_paths.py', '_planning_apply_journal_replay.py', '_planning_apply_journal_request.py', '_planning_apply_journal_state.py', '_planning_apply_journal_storage.py', '_planning_apply_journal_validation.py',
         '_b_route_codec.py',
         '_b_route_records.py',
         '_b_route_record_owners.py',
