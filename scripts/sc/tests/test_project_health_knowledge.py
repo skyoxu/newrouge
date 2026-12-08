@@ -316,7 +316,7 @@ class TasksTests(unittest.TestCase):
             self.assertIn('changed', result['tasks'][0]['reason'])
 
     @mock.patch('project_health_runtime.prepare_snapshot', return_value={'source_revision': 'a' * 40, 'files': {}})
-    @mock.patch('project_health_runtime.time.monotonic', side_effect=[0, 32])
+    @mock.patch('project_health_runtime.time', **{'monotonic.side_effect': [0, 32]})
     @mock.patch('project_health_runtime._scan_revision', return_value='a' * 40)
     @mock.patch('project_health_runtime._main_revision', return_value='a' * 40)
     def test_runtime_global_timeout_records_unverified_evidence(self, _, __, ___, ____):
