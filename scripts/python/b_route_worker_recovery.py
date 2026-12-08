@@ -16,8 +16,7 @@ from pathlib import Path
 import re
 import sys
 
-# A standalone support-worktree entry may inspect an original run only with the
-# original repository's owners. Do not load relocated copies and relabel them.
+# Load the original owners even when the CLI runs from a support worktree.
 if __name__ == "__main__":
     bootstrap = argparse.ArgumentParser(add_help=False)
     bootstrap.add_argument("--repo-root", type=Path, required=True)
@@ -31,7 +30,6 @@ import _mvg_capability_selection as selection
 from _planning_skill_common import atomic_json, canonical_sha, file_sha
 
 SCHEMA = "newrouge.b-route-completed-worker-recovery.v1"
-
 
 def _check_owners(root):
     directory = root / "scripts/python"
@@ -64,10 +62,8 @@ def manifest(run):
                 raise ValueError("worker_recovery_protected_or_reparse_path")
         for name in files:
             path = Path(directory) / name
-            # Windows denies byte reads even through a second handle in the
-            # owning process while the native mutex is held. This one-byte OS
-            # synchronization file is not evidence; apply validates it before
-            # acquiring its original lock. All other files remain raw-bound.
+            # The one-byte native lock is inaccessible while held and is not evidence.
+            # Apply validates it before acquiring it. Other files remain raw-bound.
             if path == run / "capability-coordinator.lock":
                 if path.stat().st_size != 1:
                     raise ValueError("worker_recovery_native_lock_shape_changed")
@@ -166,9 +162,6 @@ def completed_outcome(run, row, worker):
     if not isinstance(outcome, dict) or outcome.get("status") != "completed":
         return None  # An error message alone is not proof of an undispatched request.
     proposed = {**deepcopy(row), "outcome": deepcopy(outcome)}
-    # This is the existing complete protocol/input/output/schema/high/host binding
-    # verifier. It also requires an already persisted canonical draft. No output,
-    # projection, canonical draft, receipt or completion is manufactured here.
     runtime.verify_reserved_call(run, proposed)
     return deepcopy(outcome)
 
@@ -191,6 +184,49 @@ def budget_invariants(original, proposed):
                      (original.get("candidate_admissions", {}), proposed.get("candidate_admissions", {}))):
         if any(new.get(k) != value for k, value in old.items()):
             raise ValueError("worker_recovery_existing_admission_changed")
+
+
+def _recover_admissions(root, run, proposed, scopes, seed, current, workers, blocked):
+    admissions = []
+    if not blocked:
+        selection.verified_prefix(root, run, proposed, recover_counters=False)
+        for label, worker in workers.items():
+            if label in current["admissions"]:
+                selection.candidate_artifacts(root, run, proposed, scopes, 0, seed, [], current["admissions"][label])
+                continue
+            path = worker["lifecycle"] / "result.json"
+            if not path.exists():
+                blocked.append({"candidate": label, "reason": "original_worker_result_missing"})
+                continue
+            result = _load(path)
+            if (result.get("schema_version") != worker["job"]["schema_version"]
+                    or result.get("identity") != worker["job"]["identity"]
+                    or result.get("pid") != worker["process"]["pid"]):
+                raise ValueError("worker_recovery_result_identity_changed")
+            if result.get("status") != "admitted":
+                blocked.append({"candidate": label, "reason": "original_worker_not_admitted"})
+                continue
+            workspace = worker["workspace"]
+            artifacts = {name: file_sha(workspace / name) for name in (
+                "proposal.json", "admission-review.json", "admission-execution.json")}
+            if result.get("artifacts") != artifacts:
+                raise ValueError("worker_recovery_result_artifacts_changed")
+            admission = {"candidate": label, "status": "admitted", "lineage": label + "-r1", "generation": 1,
+                "execution": current.get("execution", 1), "workspace": workspace.relative_to(run).as_posix(),
+                "errors": result.get("errors", []), "append_terminal": False, "retryable": False,
+                "total_invocations": result["total_invocations"]}
+            for key, name in (("proposal", "proposal.json"), ("proof", "admission-review.json"), ("execution", "admission-execution.json")):
+                admission[key + "_path"] = (workspace / name).relative_to(run).as_posix()
+                admission[key + "_sha256"] = artifacts[name]
+            proposal, _, _ = selection.candidate_artifacts(root, run, proposed, scopes, 0, seed, [], admission)
+            import plan_mvg as pm
+            validation = pm.validate_proposal(root, proposed, proposal, append_requirement_ids=set(scopes[0]["cumulative_requirement_ids"]))
+            current["admissions"][label] = admission
+            proposed.setdefault("candidate_admissions", {})[label] = deepcopy(admission)
+            proposed.setdefault("candidate_attempts", {})[label] = {"status": "valid", "validation": validation,
+                "attempt_count": admission["total_invocations"], "proposal_sha256": admission["proposal_sha256"]}
+            admissions.append(label)
+    return admissions
 
 
 def plan(root, *, run_id, planner="mvg"):
@@ -235,8 +271,7 @@ def plan(root, *, run_id, planner="mvg"):
         if row.get("outcome") is not None:
             runtime.verify_reserved_call(run, row)
             continue
-        # Unknown request integrity still fails closed before missing evidence is
-        # classified. The current verifier is allowed to report only unknown.
+        # Only unknown dispatch outcome is recoverable from original evidence.
         try:
             runtime.verify_reserved_call(run, row)
         except ValueError as exc:
@@ -256,51 +291,10 @@ def plan(root, *, run_id, planner="mvg"):
         else:
             row["outcome"] = outcome
             recovered.append(row["reservation_id"])
-    admissions = []
-    if not blocked:
-        # No historical counter recovery or selected-checkpoint diagnostics are
-        # needed in this explicitly bounded first-scope/generation contract.
-        selection.verified_prefix(root, run, proposed, recover_counters=False)
-        for label, worker in workers.items():
-            if label in current["admissions"]:
-                selection.candidate_artifacts(root, run, proposed, scopes, 0, seed, [], current["admissions"][label])
-                continue
-            path = worker["lifecycle"] / "result.json"
-            if not path.exists():
-                blocked.append({"candidate": label, "reason": "original_worker_result_missing"})
-                continue
-            result = _load(path)
-            if (result.get("schema_version") != worker["job"]["schema_version"]
-                    or result.get("identity") != worker["job"]["identity"]
-                    or result.get("pid") != worker["process"]["pid"]):
-                raise ValueError("worker_recovery_result_identity_changed")
-            if result.get("status") != "admitted":
-                blocked.append({"candidate": label, "reason": "original_worker_not_admitted"})
-                continue
-            workspace = worker["workspace"]
-            artifacts = {name: file_sha(workspace / name) for name in (
-                "proposal.json", "admission-review.json", "admission-execution.json")}
-            if result.get("artifacts") != artifacts:
-                raise ValueError("worker_recovery_result_artifacts_changed")
-            admission = {"candidate": label, "status": "admitted", "lineage": label + "-r1", "generation": 1,
-                "execution": current.get("execution", 1), "workspace": workspace.relative_to(run).as_posix(),
-                "errors": result.get("errors", []), "append_terminal": False, "retryable": False,
-                "total_invocations": result["total_invocations"]}
-            for key, name in (("proposal", "proposal.json"), ("proof", "admission-review.json"), ("execution", "admission-execution.json")):
-                admission[key + "_path"] = (workspace / name).relative_to(run).as_posix()
-                admission[key + "_sha256"] = artifacts[name]
-            proposal, _, _ = selection.candidate_artifacts(root, run, proposed, scopes, 0, seed, [], admission)
-            import plan_mvg as pm
-            validation = pm.validate_proposal(root, proposed, proposal, append_requirement_ids=set(scopes[0]["cumulative_requirement_ids"]))
-            current["admissions"][label] = admission
-            proposed.setdefault("candidate_admissions", {})[label] = deepcopy(admission)
-            proposed.setdefault("candidate_attempts", {})[label] = {"status": "valid", "validation": validation,
-                "attempt_count": admission["total_invocations"], "proposal_sha256": admission["proposal_sha256"]}
-            admissions.append(label)
+    admissions = _recover_admissions(root, run, proposed, scopes, seed, current, workers, blocked)
     if manifest(run) != before:
         raise ValueError("worker_recovery_snapshot_changed")
     budget_invariants(state, proposed)
-    # Even a recoverable completion is not published while any worker is blocked.
     changed = proposed != state
     result = {"schema_version": SCHEMA, "run_id": run_id, "runtime_identity": state["runtime_identity"],
         "status": "blocked" if blocked else "ready" if changed else "no-op", "blockers": blocked,
@@ -331,8 +325,7 @@ def apply(root, *, run_id, expected_plan, planner="mvg"):
             raise ValueError("worker_recovery_blocked_no_publication")
         if report["status"] == "no-op":
             return report
-        # The immutable intent is written first; run.json remains the sole
-        # authoritative commit. Existing outputs/mailboxes/sidecars are untouched.
+        # Seal the intent first. run.json remains the only authoritative commit.
         target = _path(run, "worker-recovery/" + expected_plan.split(":")[-1] + ".json")
         if target.exists():
             raise ValueError("worker_recovery_prior_publication_requires_reinspection")
