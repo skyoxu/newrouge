@@ -92,10 +92,8 @@
     "scripts/python/b_route_worker_recovery.py": 407,
     "scripts/python/bind_b_route_stage5_obligations.py": 409,
     "scripts/python/build_source_ledger.py": 716,
-    "scripts/python/build_taskmaster_tasks.py": 608,
     "scripts/python/chapter7_ui_gdd_writer.py": 618,
     "scripts/python/check_cross_repo_migration.py": 499,
-    "scripts/python/create_chapter7_tasks_from_ui_candidates.py": 602,
     "scripts/python/impact_analysis_index.py": 1566,
     "scripts/python/impact_analyzer.py": 1111,
     "scripts/python/migrate_task_optional_hints_to_views.py": 474,
@@ -639,7 +637,6 @@
     "scripts/python/build_impact_index.py::main": 97,
     "scripts/python/build_source_ledger.py::parse_json": 81,
     "scripts/python/build_source_ledger.py::parse_markdown": 85,
-    "scripts/python/build_taskmaster_tasks.py::build_taskmaster_tasks": 290,
     "scripts/python/chapter7_ui_gdd_writer.py::_slice_lines": 96,
     "scripts/python/chapter7_ui_gdd_writer.py::render_ui_gdd_flow": 128,
     "scripts/python/check_acceptance_stability_template.py::main": 164,
@@ -656,7 +653,6 @@
     "scripts/python/compile_task_triplet.py::main": 110,
     "scripts/python/config_contract_sync_check.py::main": 84,
     "scripts/python/copilot_isolated_model_runner.py::run": 113,
-    "scripts/python/create_chapter7_tasks_from_ui_candidates.py::create_tasks": 182,
     "scripts/python/enrich_task_candidates.py::enrich": 98,
     "scripts/python/ensure_tests_godot_junction.py::ensure_tests_godot_junction": 119,
     "scripts/python/forbid_manual_sc_triplet_examples.py::main": 99,
@@ -1097,11 +1093,11 @@
   },
   "schema_version": 1,
   "tool_identity_closure_max": {
-    "codex_runner": 325,
-    "gemini_runner": 325,
-    "openai_runner": 325,
-    "planning_input": 325,
-    "union": 325
+    "codex_runner": 328,
+    "gemini_runner": 328,
+    "openai_runner": 328,
+    "planning_input": 328,
+    "union": 328
   },
   "tool_identity_logical_owners": [
     "scripts/python/_b_route_3b_segmented_input.py",
