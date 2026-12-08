@@ -174,7 +174,7 @@ def policy_observations():
         '_mvg_lossless_context.py',
         '_mvg_evidence_transport.py',
         '_mvg_structured_context.py',
-        '_capability_input_integrity.py',
+        '_capability_input_integrity.py', '_capability_input_integrity_identity.py', '_capability_input_integrity_batches.py', '_capability_input_integrity_views.py', '_capability_input_integrity_measurement.py',
         '_chapter5_contract_bindings.py',
         '_b_route_reader_lifetime.py',
         '_mvg_worker_lifetime.py',

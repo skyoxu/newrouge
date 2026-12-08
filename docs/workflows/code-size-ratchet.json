@@ -75,7 +75,6 @@
     "scripts/python/_b_route_task_preview.py": 3629,
     "scripts/python/_b_route_task_resolver.py": 2405,
     "scripts/python/_b_route_verification_scope.py": 2058,
-    "scripts/python/_capability_input_integrity.py": 588,
     "scripts/python/_capability_task_evidence.py": 498,
     "scripts/python/_codex_app_server.py": 550,
     "scripts/python/_godot_scene_graph.py": 538,
@@ -100,7 +99,6 @@
     "scripts/python/normalize_task_intents.py": 880,
     "scripts/python/planning_acceptance_fixture.py": 491,
     "scripts/python/prepare_knowledge_context.py": 508,
-    "scripts/python/project_health_runtime.py": 563,
     "scripts/python/project_semantics_from_sources.py": 811,
     "scripts/python/quality_gates.py": 610,
     "scripts/python/refine_b_route_chapter4_binding.py": 419,
@@ -593,7 +591,6 @@
     "scripts/python/_b_route_verification_scope.py::_build_scope": 138,
     "scripts/python/_b_route_verification_scope.py::_index_records": 84,
     "scripts/python/_b_route_verification_scope.py::revalidate_verification_scope": 124,
-    "scripts/python/_capability_input_integrity.py::task_view_batch_rows": 101,
     "scripts/python/_codex_app_server.py::_replay": 164,
     "scripts/python/_codex_app_server.py::run_request": 193,
     "scripts/python/_csharp_test_conventions.py::validate_csharp_test_file": 85,
@@ -677,7 +674,6 @@
     "scripts/python/preflight.py::main": 94,
     "scripts/python/prepare_knowledge_context.py::prepare": 124,
     "scripts/python/preview_b_route_task_changes.py::main": 86,
-    "scripts/python/project_health_runtime.py::_verify": 152,
     "scripts/python/project_semantics_from_sources.py::build_batches": 119,
     "scripts/python/project_semantics_from_sources.py::compile_projection": 334,
     "scripts/python/project_semantics_from_sources.py::prepare": 119,
@@ -1093,11 +1089,11 @@
   },
   "schema_version": 1,
   "tool_identity_closure_max": {
-    "codex_runner": 328,
-    "gemini_runner": 328,
-    "openai_runner": 328,
-    "planning_input": 328,
-    "union": 328
+    "codex_runner": 332,
+    "gemini_runner": 332,
+    "openai_runner": 332,
+    "planning_input": 332,
+    "union": 332
   },
   "tool_identity_logical_owners": [
     "scripts/python/_b_route_3b_segmented_input.py",
