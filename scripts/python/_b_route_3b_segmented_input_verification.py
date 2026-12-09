@@ -61,9 +61,9 @@ def validate_segmented_frozen(m, frozen: dict) -> dict:
 
 def _verify_segmented_transport_reports(m, inputs: dict, transport: dict) -> bool:
     common_header, units, host_frames = m.decompose_inputs(inputs)
-    norm_common = m.json.loads(m.json.dumps(common_header, ensure_ascii=False))
-    norm_host = m.json.loads(m.json.dumps(host_frames, ensure_ascii=False))
-    norm_units = m.json.loads(m.json.dumps(units, ensure_ascii=False))
+    norm_common = m.codec.strict_json_loads(m.json.dumps(common_header, ensure_ascii=False))
+    norm_host = m.codec.strict_json_loads(m.json.dumps(host_frames, ensure_ascii=False))
+    norm_units = m.codec.strict_json_loads(m.json.dumps(units, ensure_ascii=False))
     if (
         norm_common != transport.get("common_header")
         or norm_host != transport.get("host_frames")
