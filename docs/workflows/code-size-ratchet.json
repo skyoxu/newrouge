@@ -6,7 +6,6 @@
     "scripts/python/_b_route_codec.py": 501,
     "scripts/python/_b_route_compact_literal.py": 2284,
     "scripts/python/_b_route_compensation_review_repair.py": 451,
-    "scripts/python/_b_route_compensation_segmented_execution.py": 453,
     "scripts/python/_b_route_execution_transition.py": 1331,
     "scripts/python/_b_route_frozen_native_reader.py": 1241,
     "scripts/python/_b_route_initial_legacy.py": 671,
@@ -15,7 +14,6 @@
     "scripts/python/_b_route_planning_input.py": 808,
     "scripts/python/_b_route_planning_runtime.py": 2583,
     "scripts/python/_b_route_planning_wire.py": 443,
-    "scripts/python/_b_route_qualified_compensation_review.py": 631,
     "scripts/python/_b_route_qualified_historical_auth_v3.py": 417,
     "scripts/python/_b_route_qualified_origin.py": 429,
     "scripts/python/_b_route_qualified_public_history_v2.py": 431,
@@ -188,7 +186,6 @@
     "scripts/python/_b_route_compact_literal.py::_share": 111,
     "scripts/python/_b_route_compact_literal.py::_syntax_preflight": 95,
     "scripts/python/_b_route_compensation_partition.py::_prepare_data": 138,
-    "scripts/python/_b_route_compensation_segmented_execution.py::execute": 84,
     "scripts/python/_b_route_flow_graph.py::check_graph": 107,
     "scripts/python/_b_route_frozen_native_reader.py::_native_witness": 85,
     "scripts/python/_b_route_initial_legacy.py::_derive": 82,
@@ -707,11 +704,11 @@
   },
   "schema_version": 1,
   "tool_identity_closure_max": {
-    "codex_runner": 1153,
-    "gemini_runner": 1153,
-    "openai_runner": 1153,
-    "planning_input": 1153,
-    "union": 1153
+    "codex_runner": 1173,
+    "gemini_runner": 1173,
+    "openai_runner": 1173,
+    "planning_input": 1173,
+    "union": 1173
   },
   "tool_identity_logical_owners": [
     "scripts/python/_b_route_3b_segmented_input.py",
