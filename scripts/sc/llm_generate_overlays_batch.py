@@ -20,6 +20,10 @@ from _overlay_generator_batch import (
     resolve_target_pages,
 )
 from _overlay_generator_support import infer_prd_id, load_task_payloads, normalize_relpath, write_json, write_text
+from _overlay_generator_support import discover_companion_docs, parse_prd_docs_csv, validate_required_prd_docs
+from _overlay_candidate_store import build_candidate_inputs, write_candidate_bundle
+from _overlay_candidate_apply import run_candidate_apply
+from _overlay_generator_runtime import _guard_active_b_route_direct_write, reserve_output_dir
 from _util import ci_dir, repo_root
 
 
@@ -42,8 +46,10 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Single-page generation mode passed through to the child runner.",
     )
     parser.add_argument("--timeout-sec", type=int, default=1200, help="Per-page child timeout in seconds.")
-    parser.add_argument("--dry-run", action="store_true", help="Run child generator in dry-run mode.")
-    parser.add_argument("--apply", action="store_true", help="Run child generator in apply mode.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="Run child generator in dry-run mode.")
+    mode.add_argument("--apply", action="store_true", help="Apply saved simulate candidates without running the model.")
+    parser.add_argument("--candidate-from", default="", help="Optional simulate run/batch directory; recorded candidate pointers are the default.")
     parser.add_argument("--batch-suffix", default="", help="Optional batch output suffix. If omitted, generate a unique suffix.")
     return parser
 
@@ -59,47 +65,92 @@ def _find_page_diff(summary: dict[str, object], page: str) -> dict[str, object]:
     return {}
 
 
-def _has_active_b_route_presence(repo_root_path: Path) -> bool:
-    for rel in (
-        "docs/planning/b-route/catalog.v1.json",
-        "docs/planning/b-route/policy.v1.json",
-        "docs/planning/b-route/task-origins.v1.json",
-        "docs/planning/b-route/origins/origins.json",
-    ):
-        if (repo_root_path / rel).exists():
-            return True
-    ops_dir = repo_root_path / "logs/ci/b-route-operations"
-    if ops_dir.is_dir():
-        for item in ops_dir.rglob("*.json"):
-            if not item.name.endswith(".lock.json"):
-                return True
-    return False
+def _run_page(
+    *, args: argparse.Namespace, root: Path, prd_path: Path, prd_id: str, page: str,
+    run_tag: str, page_logs_dir: Path,
+) -> dict[str, object]:
+    child_suffix = build_page_run_suffix(run_tag, page)
+    child_out_dir = ci_dir(single_run._build_output_dir_name(prd_id, child_suffix))
+    cmd = [
+        "py",
+        "-3",
+        "scripts/sc/llm_generate_overlays_from_prd.py",
+        "--prd",
+        str(prd_path),
+        "--prd-id",
+        prd_id,
+        "--prd-docs",
+        str(args.prd_docs or ""),
+        "--page-filter",
+        page,
+        "--page-mode",
+        args.page_mode,
+        "--timeout-sec",
+        str(args.timeout_sec),
+        "--run-suffix",
+        child_suffix,
+    ]
+    if args.dry_run:
+        cmd.append("--dry-run")
 
+    proc = subprocess.run(
+        cmd,
+        cwd=str(root),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="ignore",
+    )
+    write_text(page_logs_dir / f"{page.replace('/', '_').replace(':', '_')}.log", proc.stdout or "")
 
-def _guard_active_b_route_direct_write(repo_root_path: Path) -> None:
-    """Fail-closed guard blocking direct overlay batch --apply when B-route governance is active."""
-    if not _has_active_b_route_presence(repo_root_path):
-        return
-    scripts_py = str(Path(__file__).resolve().parents[1] / "python")
-    if scripts_py not in sys.path:
-        sys.path.insert(0, scripts_py)
-    try:
-        import _b_route_chapter6_gate as _ch6_gate
-    except ImportError as exc:
-        raise SystemExit(
-            f"active B-route governance blocks direct llm_generate_overlays_batch --apply; "
-            f"use dev_cli.py b-route-chapter4-binding ({exc})"
-        ) from exc
-    presence = _ch6_gate.detect_b_route_presence(repo_root_path)
-    if presence.get("b_route_present") or _has_active_b_route_presence(repo_root_path):
-        raise SystemExit(
-            "active B-route governance blocks direct llm_generate_overlays_batch --apply; "
-            "use dev_cli.py b-route-chapter4-binding"
-        )
+    for line in reversed((proc.stdout or "").splitlines()):
+        if line.startswith("SC_LLM_OVERLAY_GEN ") and " out=" in line:
+            actual = Path(line.rsplit(" out=", 1)[1].strip()).resolve()
+            if actual.is_relative_to((root / "logs/ci").resolve()) and actual.is_dir():
+                child_out_dir = actual
+            break
+
+    child_summary_path = child_out_dir / "summary.json"
+    child_summary = _read_json(child_summary_path) if child_summary_path.exists() else {}
+    child_status = str(child_summary.get("status") or ("ok" if proc.returncode == 0 else "fail"))
+    failure_info = classify_child_failure(
+        rc=proc.returncode,
+        child_status=child_status,
+        child_summary=child_summary,
+    )
+
+    diff_status = ""
+    similarity_ratio = None
+    diff_summary_path = child_out_dir / "diff-summary.json"
+    if diff_summary_path.exists():
+        diff_summary = _read_json(diff_summary_path)
+        file_entry = _find_page_diff(diff_summary, page)
+        diff_status = str(file_entry.get("status") or "")
+        similarity_ratio = file_entry.get("similarity_ratio")
+
+    record = {
+        "page": page,
+        "rc": proc.returncode,
+        "child_status": child_status,
+        "failure_type": failure_info["failure_type"],
+        "child_error": failure_info["child_error"],
+        "child_mode": str(child_summary.get("mode") or ("dry-run" if args.dry_run else "simulate")),
+        "diff_status": diff_status,
+        "similarity_ratio": similarity_ratio,
+        "child_out_dir": normalize_relpath(child_out_dir, root=root),
+        "child_summary_path": normalize_relpath(child_summary_path, root=root) if child_summary_path.exists() else "",
+    }
+    if proc.returncode == 0 and child_status == "ok" and child_summary.get("mode") == "simulate":
+        record.update({key: child_summary[key] for key in ("candidate_manifest_path", "candidate_manifest_sha256") if key in child_summary})
+    return record
 
 
 def main() -> int:
     args = _build_parser().parse_args()
+    if args.candidate_from and not args.apply:
+        print("SC_LLM_OVERLAY_BATCH status=fail error=candidate_from_requires_apply")
+        return 2
     root = repo_root()
     if args.apply:
         _guard_active_b_route_direct_write(root)
@@ -113,7 +164,22 @@ def main() -> int:
     tasks_json, tasks_back, tasks_gameplay = load_task_payloads(root)
     prd_id = infer_prd_id(args.prd_id, tasks_json, tasks_back, tasks_gameplay)
     batch_suffix = args.batch_suffix or default_batch_suffix()
-    batch_out_dir = ci_dir(build_batch_run_name(prd_id, batch_suffix))
+    batch_out_dir = reserve_output_dir(ci_dir(build_batch_run_name(prd_id, batch_suffix)))
+    batch_run_id = (batch_out_dir / "run_id.txt").read_text(encoding="utf-8").strip()
+    if args.apply:
+        companions = discover_companion_docs(prd_path, repo_root=root, explicit_paths=parse_prd_docs_csv(args.prd_docs))
+        missing = validate_required_prd_docs(prd_id=prd_id, companion_paths=companions, expected_doc_names=parse_prd_docs_csv(args.prd_docs))
+        if missing:
+            write_json(batch_out_dir / "summary.json", {"status": "fail", "error": "missing_required_prd_docs", "missing_required_prd_docs": missing})
+            print(f"SC_LLM_OVERLAY_BATCH status=fail error=missing_required_prd_docs out={batch_out_dir}")
+            return 2
+        return run_candidate_apply(
+            repo_root=root, out_dir=batch_out_dir,
+            context=build_candidate_inputs(repo_root=root, prd_path=prd_path, companion_paths=companions, prd_id=prd_id, page_mode=args.page_mode),
+            pages=parse_prd_docs_csv(args.pages) if args.pages.strip() else None,
+            candidate_from=args.candidate_from, page_family=args.page_family, label="SC_LLM_OVERLAY_BATCH",
+        )
+
     pages = resolve_target_pages(repo_root=root, prd_id=prd_id, page_family=args.page_family, pages_csv=args.pages)
     if not pages:
         write_json(
@@ -129,74 +195,11 @@ def main() -> int:
     failure_count = 0
 
     for page in pages:
-        child_suffix = build_page_run_suffix(batch_suffix, page)
-        child_out_dir = ci_dir(single_run._build_output_dir_name(prd_id, child_suffix))
-        cmd = [
-            "py",
-            "-3",
-            "scripts/sc/llm_generate_overlays_from_prd.py",
-            "--prd",
-            str(prd_path),
-            "--prd-id",
-            prd_id,
-            "--prd-docs",
-            str(args.prd_docs or ""),
-            "--page-filter",
-            page,
-            "--page-mode",
-            args.page_mode,
-            "--timeout-sec",
-            str(args.timeout_sec),
-            "--run-suffix",
-            child_suffix,
-        ]
-        if args.dry_run:
-            cmd.append("--dry-run")
-        if args.apply:
-            cmd.append("--apply")
-
-        proc = subprocess.run(
-            cmd,
-            cwd=str(root),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="ignore",
+        record = _run_page(
+            args=args, root=root, prd_path=prd_path, prd_id=prd_id, page=page,
+            run_tag=f"{batch_suffix}--{batch_run_id[:12]}", page_logs_dir=page_logs_dir,
         )
-        write_text(page_logs_dir / f"{page.replace('/', '_').replace(':', '_')}.log", proc.stdout or "")
-
-        child_summary_path = child_out_dir / "summary.json"
-        child_summary = _read_json(child_summary_path) if child_summary_path.exists() else {}
-        child_status = str(child_summary.get("status") or ("ok" if proc.returncode == 0 else "fail"))
-        failure_info = classify_child_failure(
-            rc=proc.returncode,
-            child_status=child_status,
-            child_summary=child_summary,
-        )
-
-        diff_status = ""
-        similarity_ratio = None
-        diff_summary_path = child_out_dir / "diff-summary.json"
-        if diff_summary_path.exists():
-            diff_summary = _read_json(diff_summary_path)
-            file_entry = _find_page_diff(diff_summary, page)
-            diff_status = str(file_entry.get("status") or "")
-            similarity_ratio = file_entry.get("similarity_ratio")
-
-        record = {
-            "page": page,
-            "rc": proc.returncode,
-            "child_status": child_status,
-            "failure_type": failure_info["failure_type"],
-            "child_error": failure_info["child_error"],
-            "child_mode": str(child_summary.get("mode") or ("dry-run" if args.dry_run else "simulate")),
-            "diff_status": diff_status,
-            "similarity_ratio": similarity_ratio,
-            "child_out_dir": normalize_relpath(child_out_dir, root=root),
-            "child_summary_path": normalize_relpath(child_summary_path, root=root) if child_summary_path.exists() else "",
-        }
-        if proc.returncode != 0 or child_status != "ok":
+        if record["rc"] != 0 or record["child_status"] != "ok":
             failure_count += 1
         results.append(record)
 
@@ -209,6 +212,9 @@ def main() -> int:
         "batch_out_dir": normalize_relpath(batch_out_dir, root=root),
         "results": results,
     }
+    if not args.dry_run:
+        write_candidate_bundle(repo_root=root, out_dir=batch_out_dir, results=results)
+        summary["candidate_bundle_path"] = normalize_relpath(batch_out_dir / "candidate-bundle.json", root=root)
     write_json(batch_out_dir / "summary.json", summary)
     write_text(batch_out_dir / "report.md", render_batch_report_markdown(summary))
     print(
