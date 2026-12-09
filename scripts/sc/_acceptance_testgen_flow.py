@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import uuid
 from pathlib import Path
 from typing import Any, Callable
 
@@ -106,6 +107,11 @@ def run_verify(
         # Red-first verify should stay lightweight even when no new files were created.
         if strict_red or red_first:
             cmd += ["--no-coverage-gate", "--no-coverage-report", "--skip-csharp-test-conventions"]
+    step: dict[str, Any] = {"cmd": cmd}
+    if strict_red:
+        run_id = uuid.uuid4().hex
+        cmd += ["--run-id", run_id]
+        step["run_id"] = run_id
     # In strict red-first mode with Godot tests, enforce raw gdUnit exit code
     # so red failures cannot be normalized to success.
     original_gdunit_strict = os.environ.get("GDUNIT_STRICT_EXIT_CODE")
@@ -120,4 +126,4 @@ def run_verify(
             else:
                 os.environ["GDUNIT_STRICT_EXIT_CODE"] = original_gdunit_strict
     write_text_fn(out_dir / f"verify-{task_id}.log", out)
-    return mode, {"status": "ok" if rc == 0 else "fail", "rc": rc, "cmd": cmd}
+    return mode, {**step, "status": "ok" if rc == 0 else "fail", "rc": rc}

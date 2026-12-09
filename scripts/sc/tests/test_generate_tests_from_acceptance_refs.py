@@ -393,7 +393,7 @@ class GenerateTestsFromAcceptanceRefsTests(unittest.TestCase):
                     return 0, "sync ok\n"
                 if cmd[:4] == ["py", "-3", "scripts/sc/test.py", "--type"]:
                     seen_test_cmds.append(cmd)
-                    run_id = "red-run-11"
+                    run_id = cmd[cmd.index("--run-id") + 1]
                     sc_dir = root / "logs" / "ci" / "2026-03-20" / "sc-test"
                     unit_dir = root / "logs" / "unit" / "2026-03-20"
                     sc_dir.mkdir(parents=True, exist_ok=True)

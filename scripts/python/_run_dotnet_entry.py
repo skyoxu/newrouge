@@ -1,5 +1,9 @@
 """Execute restore, test, artifact and coverage gate phases."""
 
+import tempfile
+import uuid
+from pathlib import Path
+
 
 def main(m, argv):
     ap = m.argparse.ArgumentParser()
@@ -7,6 +11,7 @@ def main(m, argv):
     ap.add_argument('--configuration', default='Debug')
     ap.add_argument('--filter', default=None, help='Optional dotnet test filter expression.')
     ap.add_argument('--out-dir', default=None)
+    ap.add_argument('--isolate-results', action='store_true', help='Keep test results private to this invocation.')
     args = ap.parse_args(argv)
     normalized_solution = m._normalize_solution_arg(args.solution)
     resolved_solution = normalized_solution or m._resolve_default_solution()
@@ -17,6 +22,8 @@ def main(m, argv):
     date = m.dt.date.today().strftime('%Y-%m-%d')
     out_dir = args.out_dir or m.os.path.join(root, 'logs', 'unit', date)
     m.ensure_dir(out_dir)
+    if args.isolate_results and args.out_dir is None:
+        out_dir = tempfile.mkdtemp(prefix='dotnet-', dir=out_dir)
 
     try:
         test_timeout_ms = int(m.os.environ.get('DOTNET_TEST_TIMEOUT_MS', '1800000') or '1800000')
@@ -45,7 +52,7 @@ def main(m, argv):
         return 1
 
     rc, out, exhausted_retryable_post_run_abort, attempts_log = _test_run(m, args, root, out_dir, resolved_solution, test_timeout_ms, summary)
-    coverage = _archive_artifacts(m, root, out_dir, out, summary)
+    coverage = _archive_artifacts(m, out_dir, out, summary)
     return _write_gate_summary(m, out_dir, coverage, rc, out, summary, exhausted_retryable_post_run_abort, attempts_log)
 
 
@@ -62,12 +69,20 @@ def _test_run(m, args, root, out_dir, resolved_solution, test_timeout_ms, summar
     rc = 1
     out = ''
     attempts_log = []
+    results_root = (
+        tempfile.mkdtemp(prefix='results-', dir=out_dir)
+        if args.isolate_results else m.os.path.join(root, 'Game.Core.Tests', 'TestResults', uuid.uuid4().hex)
+    )
     while test_attempt <= retry_on_fail:
         test_attempt += 1
-        m._best_effort_cleanup_testhosts(root)
-        if test_attempt > 1:
-            m._clean_retry_test_outputs(root, args.configuration)
-        attempt_results_dir = m.os.path.join(root, "Game.Core.Tests", "TestResults", f"attempt-{test_attempt}")
+        if not args.isolate_results:
+            m._best_effort_cleanup_testhosts(root)
+            if test_attempt > 1:
+                m._clean_retry_test_outputs(root, args.configuration)
+        attempt_results_dir = m.os.path.join(results_root, f"attempt-{test_attempt}")
+        summary['test_results_dir'] = attempt_results_dir
+        if args.isolate_results:
+            summary['isolated_results_dir'] = attempt_results_dir
         test_cmd = ['dotnet', 'test', resolved_solution,
                     f'-c', args.configuration,
                     '--results-directory', attempt_results_dir,
@@ -104,56 +119,47 @@ def _test_run(m, args, root, out_dir, resolved_solution, test_timeout_ms, summar
 
 
 
-def _archive_artifacts(m, root, out_dir, out, summary):
-    # Copy artifacts using paths emitted by dotnet test output (preferred).
-    artifacts = m.parse_paths_from_test_output(out)
-    summary['artifacts_detected'] = artifacts
+def _reported_in_attempt(artifacts, attempt_dir):
+    directory = Path(attempt_dir).resolve()
+    return {
+        name: [value for value in paths if Path(value).resolve().is_relative_to(directory)]
+        for name, paths in artifacts.items()
+    }
 
+
+def _archive_artifacts(m, out_dir, out, summary):
+    attempt_dir = Path(summary['test_results_dir'])
+    artifacts = m.parse_paths_from_test_output(out)
+    if 'isolated_results_dir' in summary:
+        artifacts = _reported_in_attempt(artifacts, attempt_dir)
+    summary['artifacts_detected'] = artifacts
     trx_src = m.pick_latest_existing(artifacts.get('trx_paths') or [])
     cov_src = m.pick_latest_existing(artifacts.get('coverage_paths') or [])
 
-    # Fallback: search inside Game.Core.Tests/TestResults only (avoid logs/**).
-    if not trx_src:
-        fallback_trx_root = m.os.path.join(root, 'Game.Core.Tests', 'TestResults')
-        if m.os.path.isdir(fallback_trx_root):
-            candidates = []
-            for cur_root, _, files in m.os.walk(fallback_trx_root):
-                for name in files:
-                    if name.lower().endswith('.trx'):
-                        candidates.append(m.os.path.join(cur_root, name))
-            trx_src = m.pick_latest_existing(candidates)
-
-    if not cov_src:
-        fallback_cov_root = m.os.path.join(root, 'Game.Core.Tests', 'TestResults')
-        if m.os.path.isdir(fallback_cov_root):
-            candidates = []
-            for cur_root, _, files in m.os.walk(fallback_cov_root):
-                for name in files:
-                    if name == 'coverage.cobertura.xml':
-                        candidates.append(m.os.path.join(cur_root, name))
-            cov_src = m.pick_latest_existing(candidates)
-
+    if 'isolated_results_dir' not in summary:
+        # Older adapters can omit attachment paths. Only this invocation's final attempt is eligible.
+        if not trx_src:
+            trx_src = m.pick_latest_existing([str(path) for path in attempt_dir.rglob('*.trx')])
+        if not cov_src:
+            cov_src = m.pick_latest_existing([str(path) for path in attempt_dir.rglob('coverage.cobertura.xml')])
     summary['artifacts_selected'] = {'trx': trx_src, 'coverage': cov_src}
 
-    if trx_src:
-        try:
-            m.shutil.copyfile(trx_src, m.os.path.join(out_dir, 'tests.trx'))
-        except Exception:
-            pass
+    for source, name in ((trx_src, 'tests.trx'), (cov_src, 'coverage.cobertura.xml')):
+        if source:
+            try:
+                m.shutil.copyfile(source, m.os.path.join(out_dir, name))
+            except OSError:
+                pass
 
-    if cov_src:
-        try:
-            m.shutil.copyfile(cov_src, m.os.path.join(out_dir, 'coverage.cobertura.xml'))
-        except Exception:
-            pass
-
-    coverage = None
-    cov_path = m.os.path.join(out_dir, 'coverage.cobertura.xml')
-    if m.os.path.exists(cov_path):
-        coverage = m.parse_cobertura(cov_path)
-        summary['coverage'] = coverage
+    if not cov_src:
+        return None
+    # A reused destination may still contain another run's report, even after a failed copy.
+    coverage = m.parse_cobertura(cov_src)
+    if 'error' in coverage:
+        summary['coverage_error'] = coverage['error']
+        return None
+    summary['coverage'] = coverage
     return coverage
-
 
 
 def _write_gate_summary(m, out_dir, coverage, rc, out, summary, exhausted_retryable_post_run_abort, attempts_log):
@@ -171,23 +177,26 @@ def _write_gate_summary(m, out_dir, coverage, rc, out, summary, exhausted_retrya
 
     measured_line = float((coverage or {}).get('line_pct', 0.0) or 0.0)
     measured_branch = float((coverage or {}).get('branch_pct', 0.0) or 0.0)
-    threshold_ok = measured_line >= lines_threshold and measured_branch >= branches_threshold
-    coverage_gate_pass = threshold_ok or gate_mode == 'soft' or exhausted_retryable_post_run_abort
+    measured = coverage is not None
+    threshold_ok = measured and measured_line >= lines_threshold and measured_branch >= branches_threshold
+    coverage_gate_pass = threshold_ok or gate_mode == 'soft' or (measured and exhausted_retryable_post_run_abort)
 
     warnings = []
     if exhausted_retryable_post_run_abort:
         warnings.append(
             f"retry budget exhausted after {len(attempts_log)} retryable post-run abort attempt(s); "
-            "treating all-green test body as success and bypassing coverage gate for the final aborted attempt"
+            "treating the all-green test body as successful"
         )
-    if not threshold_ok and gate_mode == 'soft':
+    if not measured:
+        warnings.append("no valid coverage report from the final test attempt")
+    elif not threshold_ok and gate_mode == 'soft':
         warnings.append(
             f"coverage below effective thresholds (line={measured_line:.2f} branch={measured_branch:.2f} "
             f"< lines>={lines_threshold:.2f} branches>={branches_threshold:.2f})"
         )
 
-    summary['measured_line_coverage'] = measured_line
-    summary['measured_branch_coverage'] = measured_branch
+    summary['measured_line_coverage'] = measured_line if measured else None
+    summary['measured_branch_coverage'] = measured_branch if measured else None
     summary['effective_thresholds'] = {
         'lines_min': lines_threshold,
         'branches_min': branches_threshold,
