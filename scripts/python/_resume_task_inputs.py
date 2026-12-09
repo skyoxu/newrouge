@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from validate_recovery_docs import extract_repo_paths, is_readme, is_template, parse_fields
+
 
 def _repo_rel(m, root: Path, path: Path | None) -> str:
     if path is None:
@@ -32,47 +34,54 @@ def _default_output_paths(m, root: Path, task_id: str) -> tuple[Path, Path]:
     return base / f"{slug}-resume-summary.json", base / f"{slug}-resume-summary.md"
 
 
-def _extract_scalar_tokens(m, value: str) -> list[str]:
-    text = str(value or "").strip()
-    if not text or text.lower().startswith("n/a"):
+def _tokens(value: str) -> list[str]:
+    text = str(value or '').strip()
+    if not text or text.lower().startswith(('n/a', 'none')):
         return []
-    tokens: list[str] = []
-    for chunk in text.split(","):
-        item = chunk.strip().strip("`").strip()
-        if item:
-            tokens.append(item)
-    return tokens
+    return [token.strip().strip('`').strip() for token in text.split(',') if token.strip().strip('`').strip()]
 
 
-def _doc_match_score(m, *, fields: dict[str, str], task_id: str, run_id: str, latest_rel: str) -> int:
-    score = 0
-    task_tokens = m._extract_scalar_tokens(fields.get("Related task id(s)", ""))
-    run_tokens = m._extract_scalar_tokens(fields.get("Related run id", ""))
-    latest_tokens = [item.replace("\\", "/").lstrip("./") for item in m.extract_repo_paths(fields.get("Related latest.json", ""))]
-    if task_id and task_id in task_tokens:
-        score += 100
-    if run_id and run_id in run_tokens:
-        score += 10
-    if latest_rel and latest_rel in latest_tokens:
-        score += 1
-    return score
+def _normalized_path(value: str) -> str:
+    text = str(value or '').strip().replace('\\', '/')
+    while text.startswith('./'):
+        text = text[2:]
+    return text
 
 
-def _find_related_docs(m, root: Path, dir_name: str, *, task_id: str, run_id: str, latest_rel: str) -> list[str]:
-    doc_dir = root / dir_name
-    if not doc_dir.exists():
-        return []
-    matches: list[tuple[int, float, str]] = []
-    for path in doc_dir.glob("*.md"):
-        if m.is_readme(path) or m.is_template(path):
+def _match_score(fields: dict[str, str], *, task_id: str, run_id: str, latest_rel: str) -> int:
+    tasks = _tokens(fields.get('Related task id(s)', ''))
+    runs = _tokens(fields.get('Related run id', ''))
+    task_match = bool(task_id and task_id in tasks)
+    run_match = bool(run_id and run_id in runs)
+    # A copied run/pointer link cannot override an explicit different task.
+    if task_id and tasks and not task_match:
+        return 0
+    if run_id and runs and not run_match and not task_match:
+        return 0
+    pointers = [_normalized_path(item) for item in extract_repo_paths(fields.get('Related latest.json', ''))]
+    pointer_match = bool(latest_rel and _normalized_path(latest_rel) in pointers)
+    return 100 * task_match + 10 * run_match + int(pointer_match)
+
+
+def find_related_docs(root: Path, dir_name: str, *, task_id: str, run_id: str, latest_rel: str) -> list[str]:
+    """Rank exact task/run bindings first; retain task history as related evidence.
+
+    Equal bindings use the versioned filename for reproducible ordering across
+    checkouts. Filesystem modification times carry no recovery authority.
+    """
+    matches: list[tuple[int, str]] = []
+    for path in (root / dir_name).glob('*.md'):
+        if is_readme(path) or is_template(path):
             continue
-        fields = m.parse_fields(path)
-        score = m._doc_match_score(fields=fields, task_id=task_id, run_id=run_id, latest_rel=latest_rel)
-        if score <= 0:
+        try:
+            relative = path.resolve().relative_to(root.resolve()).as_posix()
+            fields = parse_fields(path)
+        except (OSError, UnicodeError, ValueError):
             continue
-        matches.append((score, path.stat().st_mtime, m._repo_rel(root, path)))
-    matches.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
-    return [item[2] for item in matches]
+        score = _match_score(fields, task_id=task_id, run_id=run_id, latest_rel=latest_rel)
+        if score:
+            matches.append((score, relative))
+    return [relative for _score, relative in sorted(matches, reverse=True)]
 
 
 def _load_optional_agent_review(m, root: Path, out_dir_rel: str) -> dict[str, Any]:
