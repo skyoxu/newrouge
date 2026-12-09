@@ -16,7 +16,7 @@ if str(REPO_ROOT / "scripts" / "sc") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts" / "sc"))
 
 from inspect_run import inspect_run_artifacts  # noqa: E402
-from validate_recovery_docs import extract_repo_paths, is_readme, is_template, parse_fields  # noqa: E402
+from _recovery_doc_binding import find_related_docs as _find_related_docs  # noqa: E402
 from _active_task_sidecar import write_active_task_sidecar  # noqa: E402
 import _b_route_chapter6_recovery as _ch6_recovery  # noqa: E402
 from _chapter6_recovery_common import (  # noqa: E402
@@ -54,9 +54,6 @@ def _read_json(path: Path) -> dict[str, Any]:
     return payload
 
 
-_extract_scalar_tokens = _bind_resume(_resume_inputs._extract_scalar_tokens, _M)
-_doc_match_score = _bind_resume(_resume_inputs._doc_match_score, _M)
-_find_related_docs = _bind_resume(_resume_inputs._find_related_docs, _M)
 _load_optional_agent_review = _bind_resume(_resume_inputs._load_optional_agent_review, _M)
 _active_task_json_path = _bind_resume(_resume_inputs._active_task_json_path, _M)
 _resolve_latest_out_dir = _bind_resume(_resume_inputs._resolve_latest_out_dir, _M)

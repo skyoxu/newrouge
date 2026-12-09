@@ -1,5 +1,8 @@
 """Execute restore, test, artifact and coverage gate phases."""
 
+import tempfile
+from pathlib import Path
+
 
 def main(m, argv):
     ap = m.argparse.ArgumentParser()
@@ -7,6 +10,7 @@ def main(m, argv):
     ap.add_argument('--configuration', default='Debug')
     ap.add_argument('--filter', default=None, help='Optional dotnet test filter expression.')
     ap.add_argument('--out-dir', default=None)
+    ap.add_argument('--isolate-results', action='store_true', help='Keep test results private to this invocation.')
     args = ap.parse_args(argv)
     normalized_solution = m._normalize_solution_arg(args.solution)
     resolved_solution = normalized_solution or m._resolve_default_solution()
@@ -17,6 +21,8 @@ def main(m, argv):
     date = m.dt.date.today().strftime('%Y-%m-%d')
     out_dir = args.out_dir or m.os.path.join(root, 'logs', 'unit', date)
     m.ensure_dir(out_dir)
+    if args.isolate_results and args.out_dir is None:
+        out_dir = tempfile.mkdtemp(prefix='dotnet-', dir=out_dir)
 
     try:
         test_timeout_ms = int(m.os.environ.get('DOTNET_TEST_TIMEOUT_MS', '1800000') or '1800000')
@@ -62,12 +68,19 @@ def _test_run(m, args, root, out_dir, resolved_solution, test_timeout_ms, summar
     rc = 1
     out = ''
     attempts_log = []
+    results_root = (
+        tempfile.mkdtemp(prefix='results-', dir=out_dir)
+        if args.isolate_results else m.os.path.join(root, 'Game.Core.Tests', 'TestResults')
+    )
     while test_attempt <= retry_on_fail:
         test_attempt += 1
-        m._best_effort_cleanup_testhosts(root)
-        if test_attempt > 1:
-            m._clean_retry_test_outputs(root, args.configuration)
-        attempt_results_dir = m.os.path.join(root, "Game.Core.Tests", "TestResults", f"attempt-{test_attempt}")
+        if not args.isolate_results:
+            m._best_effort_cleanup_testhosts(root)
+            if test_attempt > 1:
+                m._clean_retry_test_outputs(root, args.configuration)
+        attempt_results_dir = m.os.path.join(results_root, f"attempt-{test_attempt}")
+        if args.isolate_results:
+            summary['isolated_results_dir'] = attempt_results_dir
         test_cmd = ['dotnet', 'test', resolved_solution,
                     f'-c', args.configuration,
                     '--results-directory', attempt_results_dir,
@@ -104,16 +117,27 @@ def _test_run(m, args, root, out_dir, resolved_solution, test_timeout_ms, summar
 
 
 
+def _reported_in_attempt(artifacts, attempt_dir):
+    directory = Path(attempt_dir).resolve()
+    return {
+        name: [value for value in paths if Path(value).resolve().is_relative_to(directory)]
+        for name, paths in artifacts.items()
+    }
+
+
 def _archive_artifacts(m, root, out_dir, out, summary):
-    # Copy artifacts using paths emitted by dotnet test output (preferred).
+    # An isolated run only owns files emitted inside its final attempt.
     artifacts = m.parse_paths_from_test_output(out)
+    attempt_dir = summary.get('isolated_results_dir')
+    if attempt_dir is not None:
+        artifacts = _reported_in_attempt(artifacts, attempt_dir)
     summary['artifacts_detected'] = artifacts
 
     trx_src = m.pick_latest_existing(artifacts.get('trx_paths') or [])
     cov_src = m.pick_latest_existing(artifacts.get('coverage_paths') or [])
 
     # Fallback: search inside Game.Core.Tests/TestResults only (avoid logs/**).
-    if not trx_src:
+    if not trx_src and attempt_dir is None:
         fallback_trx_root = m.os.path.join(root, 'Game.Core.Tests', 'TestResults')
         if m.os.path.isdir(fallback_trx_root):
             candidates = []
@@ -123,7 +147,7 @@ def _archive_artifacts(m, root, out_dir, out, summary):
                         candidates.append(m.os.path.join(cur_root, name))
             trx_src = m.pick_latest_existing(candidates)
 
-    if not cov_src:
+    if not cov_src and attempt_dir is None:
         fallback_cov_root = m.os.path.join(root, 'Game.Core.Tests', 'TestResults')
         if m.os.path.isdir(fallback_cov_root):
             candidates = []
@@ -172,6 +196,8 @@ def _write_gate_summary(m, out_dir, coverage, rc, out, summary, exhausted_retrya
     measured_line = float((coverage or {}).get('line_pct', 0.0) or 0.0)
     measured_branch = float((coverage or {}).get('branch_pct', 0.0) or 0.0)
     threshold_ok = measured_line >= lines_threshold and measured_branch >= branches_threshold
+    measured = bool(coverage) or 'isolated_results_dir' not in summary
+    threshold_ok = measured and threshold_ok
     coverage_gate_pass = threshold_ok or gate_mode == 'soft' or exhausted_retryable_post_run_abort
 
     warnings = []
@@ -186,8 +212,8 @@ def _write_gate_summary(m, out_dir, coverage, rc, out, summary, exhausted_retrya
             f"< lines>={lines_threshold:.2f} branches>={branches_threshold:.2f})"
         )
 
-    summary['measured_line_coverage'] = measured_line
-    summary['measured_branch_coverage'] = measured_branch
+    summary['measured_line_coverage'] = measured_line if measured else None
+    summary['measured_branch_coverage'] = measured_branch if measured else None
     summary['effective_thresholds'] = {
         'lines_min': lines_threshold,
         'branches_min': branches_threshold,

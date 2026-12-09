@@ -32,49 +32,6 @@ def _default_output_paths(m, root: Path, task_id: str) -> tuple[Path, Path]:
     return base / f"{slug}-resume-summary.json", base / f"{slug}-resume-summary.md"
 
 
-def _extract_scalar_tokens(m, value: str) -> list[str]:
-    text = str(value or "").strip()
-    if not text or text.lower().startswith("n/a"):
-        return []
-    tokens: list[str] = []
-    for chunk in text.split(","):
-        item = chunk.strip().strip("`").strip()
-        if item:
-            tokens.append(item)
-    return tokens
-
-
-def _doc_match_score(m, *, fields: dict[str, str], task_id: str, run_id: str, latest_rel: str) -> int:
-    score = 0
-    task_tokens = m._extract_scalar_tokens(fields.get("Related task id(s)", ""))
-    run_tokens = m._extract_scalar_tokens(fields.get("Related run id", ""))
-    latest_tokens = [item.replace("\\", "/").lstrip("./") for item in m.extract_repo_paths(fields.get("Related latest.json", ""))]
-    if task_id and task_id in task_tokens:
-        score += 100
-    if run_id and run_id in run_tokens:
-        score += 10
-    if latest_rel and latest_rel in latest_tokens:
-        score += 1
-    return score
-
-
-def _find_related_docs(m, root: Path, dir_name: str, *, task_id: str, run_id: str, latest_rel: str) -> list[str]:
-    doc_dir = root / dir_name
-    if not doc_dir.exists():
-        return []
-    matches: list[tuple[int, float, str]] = []
-    for path in doc_dir.glob("*.md"):
-        if m.is_readme(path) or m.is_template(path):
-            continue
-        fields = m.parse_fields(path)
-        score = m._doc_match_score(fields=fields, task_id=task_id, run_id=run_id, latest_rel=latest_rel)
-        if score <= 0:
-            continue
-        matches.append((score, path.stat().st_mtime, m._repo_rel(root, path)))
-    matches.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
-    return [item[2] for item in matches]
-
-
 def _load_optional_agent_review(m, root: Path, out_dir_rel: str) -> dict[str, Any]:
     if not out_dir_rel:
         return {}

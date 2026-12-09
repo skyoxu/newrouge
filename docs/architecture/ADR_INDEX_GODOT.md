@@ -44,6 +44,7 @@
 - ADR-0063: 双平面多模型路由架构与 Gemini CLI 物理无工具隔离运行器契约 — [ADR-0063](../adr/ADR-0063-multi-model-routing-and-gemini-isolated-runner.md)。Accepted 治理与隔离运行器契约；确立平面 A/B 路由边界、物理无工具 `gemini_isolated_model_runner.py` 沙盒与 `.gemini-stream.jsonl` 冷启动重放，100% 保留 Codex 链路与付费 API `--allow-paid-api` 门禁。
 - ADR-0064: B 路线 3A 工具身份闭包跨层纯叶解耦与逻辑所有者门禁契约 — [ADR-0064](../adr/ADR-0064-b-route-audit-closure-leaf-decoupling.md)。Accepted 治理与门禁契约；剥离 3 条跨层逆向导入使 `plan_capabilities.py` 移出 3A `tool_identity` 闭包，记录 Lock Set 1 静态地板并增设 `tool_identity_logical_owners` 逻辑所有者白名单门禁。
 - ADR-0065: B-Route Host Fault Source Boundaries v4 — [ADR-0065](../adr/ADR-0065-b-route-host-fault-source-boundaries-v4.md). Accepted governance policy; advances `_HOST_FAULT_POLICY` from `v3` to `v4` with exact AST pinning for merged Lock Set 1 `atomic_json` (`e568f1ff`) and `run_isolated_model` (`7c820200`) slots while keeping `_planning_skill_common.py` untouched and retaining `v3` observability compatibility.
+- ADR-0066: Overlay Candidate Promotion and Review Risk Inputs — [ADR-0066](../adr/ADR-0066-overlay-promotion-and-review-risk-inputs.md).
 
 ---
 

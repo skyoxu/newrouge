@@ -3,8 +3,10 @@ from __future__ import annotations
 import datetime as dt
 import re
 import shutil
+import sys
 import os
 import tempfile
+import uuid
 from pathlib import Path
 
 from _overlay_generator_model import parse_existing_page_markdown
@@ -12,30 +14,47 @@ from _overlay_generator_scaffold import build_scaffold_base_page
 from _overlay_generator_support import parse_prd_docs_csv
 
 
-def copy_generated_to_target(generated_dir: Path, target_dir: Path, expected_texts: dict[str, str] | None = None) -> None:
+def reserve_output_dir(base: Path) -> Path:
+    """Keep named runs immutable; reused labels receive another directory."""
+    target = base
+    while True:
+        target.mkdir(parents=True, exist_ok=True)
+        if not any(target.iterdir()):
+            try:
+                with (target / "run_id.txt").open("x", encoding="utf-8") as marker:
+                    marker.write(uuid.uuid4().hex + "\n")
+                return target
+            except FileExistsError:
+                pass
+        target = base.with_name(base.name + "--" + uuid.uuid4().hex[:12])
+
+
+def write_verified_pages(target_dir: Path, contents: dict[str, bytes], expected: dict[str, bytes | None]) -> None:
     target_dir.mkdir(parents=True, exist_ok=True)
     staged: list[tuple[Path, Path]] = []
-    originals: dict[Path, bytes | None] = {}
     replaced: list[Path] = []
     try:
-        for source in generated_dir.glob("*.md"):
-            target = target_dir / source.name
-            originals[target] = target.read_bytes() if target.exists() else None
-            fd, name = tempfile.mkstemp(prefix=source.name + ".", suffix=".tmp", dir=target_dir)
+        for name, content in contents.items():
+            target = target_dir / name
+            current = target.read_bytes() if target.exists() else None
+            if current != expected[name]:
+                raise ValueError(f"Overlay source changed before apply: {name}")
+            if current == content:
+                continue
+            fd, name_tmp = tempfile.mkstemp(prefix=name + ".", suffix=".tmp", dir=target_dir)
             os.close(fd)
-            temporary = Path(name)
+            temporary = Path(name_tmp)
             staged.append((target, temporary))
-            shutil.copyfile(source, temporary)
+            temporary.write_bytes(content)
         for target, temporary in staged:
-            if expected_texts is not None and target.name in expected_texts:
-                current = target.read_text(encoding="utf-8") if target.exists() else ""
-                if current != expected_texts[target.name]:
-                    raise ValueError(f"overlay source changed before apply: {target.name}")
+            current = target.read_bytes() if target.exists() else None
+            if current != expected[target.name]:
+                raise ValueError(f"Overlay source changed before apply: {target.name}")
             os.replace(temporary, target)
             replaced.append(target)
     except Exception:
         for target in reversed(replaced):
-            original = originals[target]
+            original = expected[target.name]
             if original is None:
                 target.unlink(missing_ok=True)
             else:
@@ -44,6 +63,45 @@ def copy_generated_to_target(generated_dir: Path, target_dir: Path, expected_tex
     finally:
         for _, temporary in staged:
             temporary.unlink(missing_ok=True)
+
+
+def _has_active_b_route_presence(repo_root_path: Path) -> bool:
+    for rel in (
+        "docs/planning/b-route/catalog.v1.json",
+        "docs/planning/b-route/policy.v1.json",
+        "docs/planning/b-route/task-origins.v1.json",
+        "docs/planning/b-route/origins/origins.json",
+    ):
+        if (repo_root_path / rel).exists():
+            return True
+    ops_dir = repo_root_path / "logs/ci/b-route-operations"
+    if ops_dir.is_dir():
+        for item in ops_dir.rglob("*.json"):
+            if not item.name.endswith(".lock.json"):
+                return True
+    return False
+
+
+def _guard_active_b_route_direct_write(repo_root_path: Path) -> None:
+    """Fail-closed guard blocking direct overlay batch --apply when B-route governance is active."""
+    if not _has_active_b_route_presence(repo_root_path):
+        return
+    scripts_py = str(Path(__file__).resolve().parents[1] / "python")
+    if scripts_py not in sys.path:
+        sys.path.insert(0, scripts_py)
+    try:
+        import _b_route_chapter6_gate as _ch6_gate
+    except ImportError as exc:
+        raise SystemExit(
+            f"active B-route governance blocks direct Overlay --apply; "
+            f"use dev_cli.py b-route-chapter4-binding ({exc})"
+        ) from exc
+    presence = _ch6_gate.detect_b_route_presence(repo_root_path)
+    if presence.get("b_route_present") or _has_active_b_route_presence(repo_root_path):
+        raise SystemExit(
+            "active B-route governance blocks direct Overlay --apply; "
+            "use dev_cli.py b-route-chapter4-binding"
+        )
 
 
 def reset_dir(path: Path) -> None:
