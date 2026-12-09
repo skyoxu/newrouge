@@ -38,128 +38,70 @@ from _security_profile import resolve_security_profile
 from _summary_schema import SummarySchemaError, validate_sc_test_summary
 from _util import ci_dir, repo_root, today_str, write_json, write_text
 
+if __package__:
+    from . import _test_settings as _settings
+    from . import _test_steps as _steps
+    from . import _test_entry as _entry
+    from . import _test_lanes as _lanes
+else:
+    import _test_settings as _settings
+    import _test_steps as _steps
+    import _test_entry as _entry
+    import _test_lanes as _lanes
+
+import sys
+_PYTHON_ROOT = str(Path(__file__).resolve().parents[1] / "python")
+if _PYTHON_ROOT not in sys.path:
+    sys.path.insert(0, _PYTHON_ROOT)
+from _plan_mvg_runtime import _LiveModuleProxy
+
+_M = _LiveModuleProxy()
+_M.bind(globals())
+
 
 DELIVERY_PROFILE_CHOICES = tuple(sorted(known_delivery_profiles()))
 
 
 def resolve_test_runtime(*, delivery_profile: str | None, security_profile: str | None, no_coverage_gate: bool) -> dict[str, Any]:
-    resolved_delivery_profile = resolve_delivery_profile(delivery_profile)
-    resolved_security_profile = resolve_security_profile(
-        security_profile or default_security_profile_for_delivery(resolved_delivery_profile)
+    return _settings.resolve_test_runtime(
+        _M, delivery_profile=delivery_profile, security_profile=security_profile, no_coverage_gate=no_coverage_gate,
     )
-    defaults = profile_test_defaults(resolved_delivery_profile)
-    return {
-        "delivery_profile": resolved_delivery_profile,
-        "security_profile": resolved_security_profile,
-        "coverage_gate": bool(defaults.get("coverage_gate", True)) and not bool(no_coverage_gate),
-        "coverage_lines_min": max(0, int(defaults.get("coverage_lines_min", 90) or 0)),
-        "coverage_branches_min": max(0, int(defaults.get("coverage_branches_min", 85) or 0)),
-        "smoke_strict": bool(defaults.get("smoke_strict", True)),
-        "allow_full_unit_fallback": bool(defaults.get("allow_full_unit_fallback", False)),
-    }
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="sc-test (test shim)")
-    ap.add_argument("--self-check", action="store_true", help="Validate parser/runtime wiring and summary contract without running tests.")
-    ap.add_argument("--type", choices=["unit", "integration", "e2e", "all"], default="all")
-    ap.add_argument("--task-id", default=None, help="Optional task id for smoke evidence file logs/ci/<date>/task-<id>.json")
-    ap.add_argument("--solution", default="auto")
-    ap.add_argument("--configuration", default="Debug")
-    ap.add_argument("--delivery-profile", default=None, choices=DELIVERY_PROFILE_CHOICES, help="Delivery profile (default: env DELIVERY_PROFILE or fast-ship).")
-    ap.add_argument("--security-profile", default=None, choices=["strict", "host-safe"], help="Security profile override (default derives from delivery profile).")
-    ap.add_argument("--godot-bin", default=None, help="Godot mono console binary (required for e2e/all)")
-    ap.add_argument("--run-id", default=None, help="Optional run identifier for evidence binding (default: auto-generate).")
-    ap.add_argument("--smoke-scene", default="res://Game.Godot/Scenes/Main.tscn", help="Main scene for smoke test")
-    ap.add_argument("--timeout-sec", type=int, default=600)
-    ap.add_argument("--skip-smoke", action="store_true")
-    ap.add_argument("--skip-csharp-test-conventions", action="store_true", help="skip csharp test naming gate (used by strict red-first preflight)")
-    ap.add_argument("--no-coverage-gate", action="store_true", help="do not enforce default coverage thresholds")
-    ap.add_argument("--no-coverage-report", action="store_true", help="skip HTML coverage report generation")
-    ap.add_argument(
-        "--allow-full-unit-fallback",
-        action="store_true",
-        help="when task-scoped unit coverage reports 0.0%%, retry once without the task filter",
-    )
-    return ap
+    return _settings.build_parser(_M)
 
 
 def _planned_steps(*, test_type: str, include_coverage_report: bool, skip_smoke: bool) -> list[dict[str, Any]]:
-    planned: list[dict[str, Any]] = []
-    if test_type in ("unit", "all"):
-        planned.append({"name": "unit", "status": "skipped", "reason": "planned"})
-        planned.append({"name": "csharp-test-conventions", "status": "skipped", "reason": "planned"})
-        if include_coverage_report:
-            planned.append({"name": "coverage-report", "status": "skipped", "reason": "planned"})
-    if test_type in ("integration", "e2e", "all"):
-        planned.append({"name": "gdunit-hard", "status": "skipped", "reason": "planned"})
-        if not skip_smoke:
-            planned.append({"name": "smoke", "status": "skipped", "reason": "planned"})
-    return planned
+    return _settings._planned_steps(
+        _M, test_type=test_type, include_coverage_report=include_coverage_report, skip_smoke=skip_smoke,
+    )
 
 
 def _validate_planned_runtime_summary(*, run_id: str, args: argparse.Namespace, task_root_id: str | None, include_coverage_report: bool) -> None:
-    summary: dict[str, Any] = {
-        "cmd": "sc-test",
-        "run_id": run_id,
-        "type": args.type,
-        "solution": args.solution,
-        "configuration": args.configuration,
-        "status": "fail",
-        "steps": _planned_steps(test_type=args.type, include_coverage_report=include_coverage_report, skip_smoke=bool(args.skip_smoke)),
-    }
-    if task_root_id:
-        summary["task_id"] = task_root_id
-    validate_sc_test_summary(summary)
+    return _settings._validate_planned_runtime_summary(
+        _M, run_id=run_id, args=args, task_root_id=task_root_id, include_coverage_report=include_coverage_report,
+    )
 
 
 def _run_self_check(args: argparse.Namespace) -> int:
-    out_dir = ci_dir("sc-test-self-check")
-    run_id = str(args.run_id or "").strip() or uuid.uuid4().hex
-    task_root_id = _normalize_task_root_id(args.task_id)
-    errors: list[str] = []
-    try:
-        _validate_planned_runtime_summary(
-            run_id=run_id,
-            args=args,
-            task_root_id=task_root_id,
-            include_coverage_report=not bool(args.no_coverage_report),
-        )
-    except SummarySchemaError as exc:
-        errors.append(str(exc))
-    payload: dict[str, Any] = {
-        "cmd": "sc-test",
-        "mode": "self-check",
-        "status": "ok" if not errors else "fail",
-        "out_dir": str(out_dir),
-        "run_id": run_id,
-        "type": args.type,
-        "solution": args.solution,
-        "configuration": args.configuration,
-        "planned_steps": _planned_steps(test_type=args.type, include_coverage_report=not bool(args.no_coverage_report), skip_smoke=bool(args.skip_smoke)),
-        "arg_validation": {"valid": len(errors) == 0, "errors": errors},
-    }
-    if task_root_id:
-        payload["task_id"] = task_root_id
-    write_json(out_dir / "summary.json", payload)
-    print(f"SC_TEST_SELF_CHECK status={payload['status']} out={out_dir}")
-    return 0 if not errors else 2
+    return _steps._run_self_check(_M, args)
 
 
 def _normalize_task_root_id(task_id: str | None) -> str | None:
-    return _normalize_task_root_id_impl(task_id)
+    return _steps._normalize_task_root_id(_M, task_id)
 
 
 def _task_scoped_gdunit_refs(*, task_id: str | None, tests_project: Path) -> list[str]:
-    return _task_scoped_gdunit_refs_impl(task_id=task_id, tests_project=tests_project)
+    return _steps._task_scoped_gdunit_refs(_M, task_id=task_id, tests_project=tests_project)
 
 
 def _task_scoped_cs_refs(*, task_id: str | None) -> list[str]:
-    return _task_scoped_cs_refs_impl(task_id=task_id)
+    return _steps._task_scoped_cs_refs(_M, task_id=task_id)
 
 
 def _build_dotnet_filter_from_cs_refs(cs_refs: list[str]) -> str:
-    return _build_dotnet_filter_from_cs_refs_impl(cs_refs)
+    return _steps._build_dotnet_filter_from_cs_refs(_M, cs_refs)
 
 
 def run_unit(
@@ -171,22 +113,17 @@ def run_unit(
     task_id: str | None = None,
     allow_full_unit_fallback: bool = False,
 ) -> dict[str, Any]:
-    return _run_unit_impl(
-        out_dir,
-        solution,
-        configuration,
-        run_id=run_id,
-        task_id=task_id,
-        allow_full_unit_fallback=allow_full_unit_fallback,
+    return _steps.run_unit(
+        _M, out_dir, solution, configuration, run_id=run_id, task_id=task_id, allow_full_unit_fallback=allow_full_unit_fallback,
     )
 
 
 def run_coverage_report(out_dir: Path, unit_artifacts_dir: Path) -> dict[str, Any]:
-    return _run_coverage_report_impl(out_dir, unit_artifacts_dir)
+    return _steps.run_coverage_report(_M, out_dir, unit_artifacts_dir)
 
 
 def run_csharp_test_conventions(out_dir: Path, *, task_id: str | None = None) -> dict[str, Any]:
-    return _run_csharp_test_conventions_impl(out_dir, task_id=task_id)
+    return _steps.run_csharp_test_conventions(_M, out_dir, task_id=task_id)
 
 
 def run_gdunit_hard(
@@ -198,276 +135,21 @@ def run_gdunit_hard(
     task_id: str | None = None,
     require_task_scoped_refs: bool = False,
 ) -> dict[str, Any]:
-    return _run_gdunit_hard_impl(
-        out_dir,
-        godot_bin,
-        timeout_sec,
-        run_id=run_id,
-        task_id=task_id,
-        require_task_scoped_refs=require_task_scoped_refs,
+    return _steps.run_gdunit_hard(
+        _M, out_dir, godot_bin, timeout_sec, run_id=run_id, task_id=task_id, require_task_scoped_refs=require_task_scoped_refs,
     )
 
 
 def run_smoke(out_dir: Path, godot_bin: str, scene: str, task_id: str | None = None, *, strict: bool = True) -> dict[str, Any]:
-    return _run_smoke_impl(out_dir, godot_bin, scene, task_id=task_id, strict=strict)
+    return _steps.run_smoke(_M, out_dir, godot_bin, scene, task_id, strict=strict)
 
 
 def _skipped_step(*, name: str, reason: str, cmd: list[str] | None = None) -> dict[str, Any]:
-    step: dict[str, Any] = {
-        "name": name,
-        "status": "skipped",
-        "reason": reason,
-    }
-    if cmd:
-        step["cmd"] = list(cmd)
-    return step
+    return _steps._skipped_step(_M, name=name, reason=reason, cmd=cmd)
 
 
 def main() -> int:
-    args = build_parser().parse_args()
-    if bool(args.self_check):
-        return _run_self_check(args)
-    if args.task_id is not None:
-        import re as _re
-        import sys
-
-        python_scripts_dir = str(Path(__file__).resolve().parents[1] / "python")
-        if python_scripts_dir not in sys.path:
-            sys.path.insert(0, python_scripts_dir)
-        import _b_route_chapter6_gate as _ch6_gate
-
-        raw_arg_tid = str(args.task_id)
-        if _re.fullmatch(r"^[1-9][0-9]*(\.[1-9][0-9]*)?$", raw_arg_tid, _re.ASCII) is None:
-            print("[sc-test] ERROR: --task-id must be an ASCII positive integer.")
-            return 2
-        raw_tid = raw_arg_tid.split(".", 1)[0]
-        gate_res = _ch6_gate.enforce_internal_script_gate(
-            repo_root(),
-            raw_tid,
-            consumer="sc_test",
-        )
-        if not gate_res.get("ok"):
-            print(_ch6_gate.format_gate_block_message("sc-test", gate_res))
-            return 2
-    runtime = resolve_test_runtime(
-        delivery_profile=args.delivery_profile,
-        security_profile=args.security_profile,
-        no_coverage_gate=bool(args.no_coverage_gate),
-    )
-    os.environ["DELIVERY_PROFILE"] = str(runtime["delivery_profile"])
-    os.environ["SECURITY_PROFILE"] = str(runtime["security_profile"])
-    out_dir = ci_dir("sc-test")
-    run_id = str(args.run_id or "").strip() or uuid.uuid4().hex
-    run_date = today_str()
-    write_text(out_dir / "run_id.txt", run_id + "\n")
-    os.environ["SC_TEST_RUN_ID"] = run_id
-    os.environ["SC_TEST_DATE"] = run_date
-    godot_bin = args.godot_bin or os.environ.get("GODOT_BIN")
-
-    summary: dict[str, Any] = {
-        "cmd": "sc-test",
-        "run_id": run_id,
-        "type": args.type,
-        "solution": args.solution,
-        "configuration": args.configuration,
-        "status": "fail",
-        "steps": [],
-    }
-    task_root_id = _normalize_task_root_id(args.task_id)
-    if task_root_id:
-        summary["task_id"] = task_root_id
-    schema_error_log = out_dir / "summary-schema-validation-error.log"
-
-    try:
-        _validate_planned_runtime_summary(
-            run_id=run_id,
-            args=args,
-            task_root_id=task_root_id,
-            include_coverage_report=not bool(args.no_coverage_report),
-        )
-    except SummarySchemaError as exc:
-        write_text(schema_error_log, f"{exc}\n")
-        write_json(out_dir / "summary.invalid.json", summary)
-        print(f"[sc-test] ERROR: planned summary schema validation failed. details={schema_error_log}")
-        return 2
-
-    def _persist_summary() -> bool:
-        try:
-            validate_sc_test_summary(summary)
-        except SummarySchemaError as exc:
-            write_text(schema_error_log, f"{exc}\n")
-            write_json(out_dir / "summary.invalid.json", summary)
-            print(f"[sc-test] ERROR: summary schema validation failed. details={schema_error_log}")
-            return False
-        invalid_summary_path = out_dir / "summary.invalid.json"
-        if schema_error_log.exists():
-            schema_error_log.unlink(missing_ok=True)
-        if invalid_summary_path.exists():
-            invalid_summary_path.unlink(missing_ok=True)
-        write_json(out_dir / "summary.json", summary)
-        return True
-
-    hard_fail = False
-    if not _persist_summary():
-        return 2
-
-    task_cs_refs = _task_scoped_cs_refs(task_id=args.task_id) if args.task_id else []
-    task_gd_refs = _task_scoped_gdunit_refs(task_id=args.task_id, tests_project=repo_root() / "Tests.Godot") if args.task_id else []
-    task_scoped_engine_only = bool(args.task_id and args.type == "all" and not task_cs_refs and bool(task_gd_refs))
-
-    if args.type in ("unit", "all"):
-        if task_scoped_engine_only:
-            summary["steps"].append(
-                _skipped_step(
-                    name="unit",
-                    reason="task_scoped_no_cs_refs_engine_only",
-                    cmd=["py", "-3", "scripts/python/run_dotnet.py"],
-                )
-            )
-            if not _persist_summary():
-                return 2
-            summary["steps"].append(
-                _skipped_step(
-                    name="csharp-test-conventions",
-                    reason="task_scoped_no_cs_refs_engine_only",
-                    cmd=["py", "-3", "scripts/python/check_csharp_test_conventions.py"],
-                )
-            )
-            if not _persist_summary():
-                return 2
-            if not args.no_coverage_report:
-                summary["steps"].append(
-                    _skipped_step(
-                        name="coverage-report",
-                        reason="task_scoped_no_cs_refs_engine_only",
-                        cmd=["reportgenerator"],
-                    )
-                )
-                if not _persist_summary():
-                    return 2
-        else:
-            if bool(runtime["coverage_gate"]):
-                os.environ["COVERAGE_LINES_MIN"] = str(runtime["coverage_lines_min"])
-                os.environ["COVERAGE_BRANCHES_MIN"] = str(runtime["coverage_branches_min"])
-                os.environ["COVERAGE_GATE_MODE"] = "hard"
-            else:
-                os.environ.pop("COVERAGE_LINES_MIN", None)
-                os.environ.pop("COVERAGE_BRANCHES_MIN", None)
-                # Keep run_dotnet in soft mode so --no-coverage-gate truly disables hard coverage failure.
-                os.environ["COVERAGE_GATE_MODE"] = "soft"
-            step = run_unit(
-                out_dir,
-                args.solution,
-                args.configuration,
-                run_id=run_id,
-                task_id=args.task_id,
-                allow_full_unit_fallback=bool(runtime["allow_full_unit_fallback"]) or bool(args.allow_full_unit_fallback),
-            )
-            summary["steps"].append(step)
-            if not _persist_summary():
-                return 2
-            if step["rc"] != 0:
-                hard_fail = True
-            else:
-                if bool(args.skip_csharp_test_conventions):
-                    summary["steps"].append(
-                        _skipped_step(
-                            name="csharp-test-conventions",
-                            reason="disabled_by_flag",
-                            cmd=["py", "-3", "scripts/python/check_csharp_test_conventions.py"],
-                        )
-                    )
-                    if not _persist_summary():
-                        return 2
-                else:
-                    conventions = run_csharp_test_conventions(out_dir, task_id=args.task_id)
-                    summary["steps"].append(conventions)
-                    if not _persist_summary():
-                        return 2
-                    if conventions["rc"] != 0:
-                        hard_fail = True
-            if not hard_fail and not args.no_coverage_report:
-                cov = run_coverage_report(out_dir, Path(step["artifacts_dir"]))
-                summary["steps"].append(cov)
-                if not _persist_summary():
-                    return 2
-                if cov.get("status") == "fail":
-                    hard_fail = True
-
-    explicit_engine_lane = args.type in ("integration", "e2e")
-    should_run_engine_lane = args.type in ("integration", "e2e") or (args.type == "all" and (not args.task_id or bool(task_gd_refs)))
-
-    if args.type in ("integration", "e2e", "all"):
-        if args.type == "all" and args.task_id and not task_gd_refs:
-            summary["steps"].append(
-                _skipped_step(
-                    name="gdunit-hard",
-                    reason="task_scoped_no_gd_refs_unit_only",
-                    cmd=["py", "-3", "scripts/python/run_gdunit.py"],
-                )
-            )
-            if not _persist_summary():
-                return 2
-            if not args.skip_smoke:
-                summary["steps"].append(
-                    _skipped_step(
-                        name="smoke",
-                        reason="task_scoped_no_gd_refs_unit_only",
-                        cmd=["py", "-3", "scripts/python/smoke_headless.py"],
-                    )
-                )
-                if not _persist_summary():
-                    return 2
-        elif args.type == "all" and hard_fail:
-            summary["steps"].append(
-                _skipped_step(
-                    name="gdunit-hard",
-                    reason="unit_failed_prevents_engine_lane",
-                    cmd=["py", "-3", "scripts/python/run_gdunit.py"],
-                )
-            )
-            if not _persist_summary():
-                return 2
-            if not args.skip_smoke:
-                summary["steps"].append(
-                    _skipped_step(
-                        name="smoke",
-                        reason="unit_failed_prevents_engine_lane",
-                        cmd=["py", "-3", "scripts/python/smoke_headless.py"],
-                    )
-                )
-                if not _persist_summary():
-                    return 2
-        elif should_run_engine_lane:
-            if not godot_bin:
-                print("[sc-test] ERROR: --godot-bin (or env GODOT_BIN) is required for e2e/integration tests.")
-                return 2
-            step = run_gdunit_hard(
-                out_dir,
-                godot_bin,
-                args.timeout_sec,
-                run_id=run_id,
-                task_id=args.task_id,
-                require_task_scoped_refs=bool(args.task_id and (explicit_engine_lane or bool(task_gd_refs))),
-            )
-            summary["steps"].append(step)
-            if not _persist_summary():
-                return 2
-            if step["rc"] != 0:
-                hard_fail = True
-            if not args.skip_smoke:
-                smoke = run_smoke(out_dir, godot_bin, args.smoke_scene, task_id=args.task_id, strict=bool(runtime["smoke_strict"]))
-                summary["steps"].append(smoke)
-                if not _persist_summary():
-                    return 2
-                if smoke["rc"] != 0:
-                    hard_fail = True
-
-    summary["status"] = "ok" if not hard_fail else "fail"
-    if not _persist_summary():
-        return 2
-    print(f"SC_TEST status={summary['status']} out={out_dir}")
-    return 0 if not hard_fail else 1
+    return _entry.main(_M)
 
 
 if __name__ == "__main__":

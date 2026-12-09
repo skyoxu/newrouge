@@ -39,6 +39,31 @@ from _security_profile import build_security_profile_context, resolve_security_p
 from _taskmaster import resolve_triplet
 from _util import ci_dir, repo_rel, repo_root, write_json, write_text
 
+if __package__:
+    from . import _llm_review_engine_prompts as _prompts
+    from . import _llm_review_engine_deterministic as _deterministic
+    from . import _llm_review_engine_entry as _entry
+    from . import _llm_review_engine_prepare as _prepare
+    from . import _llm_review_engine_summary as _summary
+    from . import _llm_review_engine_review_agents as _review_agents
+else:
+    import _llm_review_engine_prompts as _prompts
+    import _llm_review_engine_deterministic as _deterministic
+    import _llm_review_engine_entry as _entry
+    import _llm_review_engine_prepare as _prepare
+    import _llm_review_engine_summary as _summary
+    import _llm_review_engine_review_agents as _review_agents
+
+import sys
+from pathlib import Path
+_PYTHON_ROOT = str(Path(__file__).resolve().parents[1] / "python")
+if _PYTHON_ROOT not in sys.path:
+    sys.path.insert(0, _PYTHON_ROOT)
+from _plan_mvg_runtime import _LiveModuleProxy
+
+_M = _LiveModuleProxy()
+_M.bind(globals())
+
 
 _REQUIRED_REVIEW_LENSES = ("Spec Compliance", "Edge Case", "Verification Gap")
 _REVIEW_LENSES_PROMPT = """## Required Review Lenses
@@ -78,22 +103,15 @@ def _prompt_shape_for_agent(
 ) -> dict[str, str]:
     # Required semantics are reviewer input, not a persona-specific privilege.
     # Compact mode may reduce prose but never removes Acceptance semantics.
-    return {
-        "task_context_mode": "compact",
-        "acceptance_semantic_profile": "compact",
-        "diff_position": "before_acceptance_semantic",
-    }
+    return _prompts._prompt_shape_for_agent(
+        _M, agent, delivery_profile=delivery_profile, resolved_agents=resolved_agents, semantic_gate=semantic_gate,
+    )
 
 
 def _compose_prompt(*, blocks: list[str], diff_ctx: str, acceptance_semantic_ctx: str, diff_position: str) -> str:
-    rendered = [*blocks]
-    if diff_position == "before_acceptance_semantic":
-        rendered.append(diff_ctx)
-    if acceptance_semantic_ctx:
-        rendered.append(acceptance_semantic_ctx)
-    if diff_position != "before_acceptance_semantic":
-        rendered.append(diff_ctx)
-    return "\n\n".join([b for b in rendered if str(b or "").strip()]).strip() + "\n"
+    return _prompts._compose_prompt(
+        _M, blocks=blocks, diff_ctx=diff_ctx, acceptance_semantic_ctx=acceptance_semantic_ctx, diff_position=diff_position,
+    )
 
 
 def _fit_prompt_context(
@@ -106,541 +124,26 @@ def _fit_prompt_context(
     max_chars: int,
     allow_drop_acceptance_semantic: bool,
 ) -> tuple[str, dict[str, Any]]:
-    prompt = _compose_prompt(
-        blocks=blocks,
-        diff_ctx=diff_ctx,
-        acceptance_semantic_ctx=acceptance_semantic_ctx,
-        diff_position=diff_position,
+    return _prompts._fit_prompt_context(
+        _M, blocks=blocks, diff_ctx=diff_ctx, diff_ctx_summary=diff_ctx_summary, acceptance_semantic_ctx=acceptance_semantic_ctx, diff_position=diff_position, max_chars=max_chars, allow_drop_acceptance_semantic=allow_drop_acceptance_semantic,
     )
-    meta: dict[str, Any] = {
-        "diff_mode_used": "full",
-        "acceptance_semantic_included": bool(acceptance_semantic_ctx),
-        "fallbacks_applied": [],
-        "pre_budget_chars": len(prompt),
-    }
-    if len(prompt) <= max_chars:
-        return prompt, meta
-
-    if diff_ctx_summary and diff_ctx_summary != diff_ctx:
-        summary_prompt = _compose_prompt(
-            blocks=blocks,
-            diff_ctx=diff_ctx_summary,
-            acceptance_semantic_ctx=acceptance_semantic_ctx,
-            diff_position=diff_position,
-        )
-        if len(summary_prompt) < len(prompt):
-            prompt = summary_prompt
-            meta["diff_mode_used"] = "summary"
-            meta["fallbacks_applied"].append("summary_diff")
-            meta["pre_budget_chars"] = len(prompt)
-
-    if len(prompt) > max_chars and allow_drop_acceptance_semantic and acceptance_semantic_ctx:
-        reduced_prompt = _compose_prompt(
-            blocks=blocks,
-            diff_ctx=diff_ctx_summary if meta["diff_mode_used"] == "summary" and diff_ctx_summary else diff_ctx,
-            acceptance_semantic_ctx="",
-            diff_position=diff_position,
-        )
-        if len(reduced_prompt) < len(prompt):
-            prompt = reduced_prompt
-            meta["acceptance_semantic_included"] = False
-            meta["fallbacks_applied"].append("drop_acceptance_semantic")
-            meta["pre_budget_chars"] = len(prompt)
-
-    return prompt, meta
 
 
 def _review_result_is_clean(result: ReviewResult | dict[str, Any]) -> bool:
-    if isinstance(result, ReviewResult):
-        status = str(result.status or "").strip().lower()
-        rc = int(result.rc or 0)
-        details = result.details if isinstance(result.details, dict) else {}
-    else:
-        status = str(result.get("status") or "").strip().lower()
-        rc = int(result.get("rc") or 0)
-        details = result.get("details") if isinstance(result.get("details"), dict) else {}
-    verdict = str(details.get("verdict") or "").strip().upper()
-    if status != "ok" or rc != 0:
-        return False
-    return verdict in {"", "OK"}
+    return _deterministic._review_result_is_clean(_M, result)
 
 
 def _build_agent_execution_plan(agents: list[str]) -> dict[str, Any]:
-    ordered_agents = [str(agent).strip() for agent in agents if str(agent).strip()]
-    llm_agents = [agent for agent in ordered_agents if agent not in DETERMINISTIC_AGENTS]
-    return {
-        "ordered_agents": ordered_agents,
-        "primary_agents": ordered_agents,
-        "deferred_agents": [],
-        "primary_llm_agents": llm_agents,
-        "stages": {agent: "primary" for agent in ordered_agents},
-        "semantic_deferred": False,
-        "review_lenses": list(_REQUIRED_REVIEW_LENSES),
-    }
+    return _deterministic._build_agent_execution_plan(_M, agents)
 
 
 def _run_self_check(args: argparse.Namespace) -> int:
-    out_dir = ci_dir("sc-llm-review-self-check")
-    security_profile = resolve_security_profile(args.security_profile)
-    errors = validate_args(args)
-    summary = summary_base(mode="self-check", out_dir=out_dir, args=args, security_profile=security_profile, status="fail" if errors else "ok")
-    summary["arg_validation"] = {"valid": len(errors) == 0, "errors": errors}
-    write_json(out_dir / "summary.json", summary)
-    for e in errors:
-        print(f"[sc-llm-review] ERROR: {e}")
-    print(f"SC_LLM_REVIEW_SELF_CHECK status={summary['status']} out={repo_rel(out_dir)}")
-    return 0 if not errors else 2
+    return _deterministic._run_self_check(_M, args)
 
 
 def _run_dry_plan(args: argparse.Namespace) -> int:
-    security_profile = resolve_security_profile(args.security_profile)
-    errors = validate_args(args)
-    if errors:
-        for e in errors:
-            print(f"[sc-llm-review] ERROR: {e}")
-        return 2
-
-    import sys
-    from pathlib import Path
-
-    python_scripts_dir = str(Path(__file__).resolve().parents[1] / "python")
-    if python_scripts_dir not in sys.path:
-        sys.path.insert(0, python_scripts_dir)
-    import _b_route_chapter6_gate as _ch6_gate
-
-    expected_b_digest: str | None = None
-    gate_task_id: str | None = None
-    if args.task_id is not None:
-        import re as _re
-
-        raw_arg_tid = str(args.task_id)
-        if _re.fullmatch(r"^[1-9][0-9]*(\.[1-9][0-9]*)?$", raw_arg_tid, _re.ASCII) is None:
-            print("[sc-llm-review] ERROR: --task-id must be an ASCII positive integer.")
-            return 2
-        gate_task_id = raw_arg_tid.split(".", 1)[0]
-        gate_res = _ch6_gate.enforce_internal_script_gate(
-            repo_root(),
-            gate_task_id,
-            consumer="sc_llm_review",
-        )
-        if not gate_res.get("ok"):
-            print(_ch6_gate.format_gate_block_message("sc-llm-review", gate_res))
-            return 2
-        expected_b_digest = gate_res.get("input_set_digest")
-
-    triplet = None
-    if args.task_id:
-        try:
-            triplet = resolve_triplet(task_id=str(args.task_id).split(".", 1)[0])
-        except Exception as exc:  # noqa: BLE001
-            print(f"[sc-llm-review] ERROR: failed to resolve task: {exc}")
-            return 2
-
-    requested_agents = resolve_agents(args.agents, str(args.semantic_gate))
-    execution_plan = _build_agent_execution_plan(requested_agents)
-    agents = list(execution_plan["ordered_agents"])
-    overrides = parse_agent_timeout_overrides(args.agent_timeouts)
-    per_agent_timeout_sec = int(args.agent_timeout_sec)
-    out_dir = ci_dir(f"sc-llm-review-dry-plan-task-{triplet.task_id}") if triplet else ci_dir("sc-llm-review-dry-plan")
-    plan = []
-    for agent in agents:
-        plan.append(
-            {
-                "agent": agent,
-                "deterministic": agent in DETERMINISTIC_AGENTS,
-                "timeout_sec": overrides.get(agent, per_agent_timeout_sec),
-                "will_execute_llm": (not bool(args.prompts_only)) and agent not in DETERMINISTIC_AGENTS,
-                "execution_stage": str(execution_plan["stages"].get(agent) or "primary"),
-                "activation_condition": "all_prior_reviewers_clean" if agent in set(execution_plan["deferred_agents"]) else "always",
-                "prompt_budget_gate": str(args.prompt_budget_gate),
-                "prompt_max_chars": int(args.prompt_max_chars),
-            }
-        )
-    summary = summary_base(mode="dry-run-plan", out_dir=out_dir, args=args, security_profile=security_profile, status="ok")
-    summary["task_id"] = triplet.task_id if triplet else None
-    summary["agents"] = agents
-    summary["requested_agents"] = requested_agents
-    summary["execution_plan"] = execution_plan
-    summary["plan"] = plan
-    write_json(out_dir / "summary.json", summary)
-    print(f"SC_LLM_REVIEW_DRY_RUN_PLAN status={summary['status']} out={repo_rel(out_dir)}")
-    return 0
+    return _deterministic._run_dry_plan(_M, args)
 
 
 def main() -> int:
-    args = apply_delivery_profile_defaults(build_parser().parse_args())
-    if bool(args.self_check):
-        return _run_self_check(args)
-    if bool(args.dry_run_plan):
-        return _run_dry_plan(args)
-
-    errors = validate_args(args)
-    if errors:
-        for e in errors:
-            print(f"[sc-llm-review] ERROR: {e}")
-        return 2
-
-    import sys
-    from pathlib import Path
-
-    python_scripts_dir = str(Path(__file__).resolve().parents[1] / "python")
-    if python_scripts_dir not in sys.path:
-        sys.path.insert(0, python_scripts_dir)
-    import _b_route_chapter6_gate as _ch6_gate
-
-    expected_b_digest: str | None = None
-    gate_task_id: str | None = None
-    if args.task_id is not None:
-        import re as _re
-
-        raw_arg_tid = str(args.task_id)
-        if _re.fullmatch(r"^[1-9][0-9]*(\.[1-9][0-9]*)?$", raw_arg_tid, _re.ASCII) is None:
-            print("[sc-llm-review] ERROR: --task-id must be an ASCII positive integer.")
-            return 2
-        gate_task_id = raw_arg_tid.split(".", 1)[0]
-        gate_res = _ch6_gate.enforce_internal_script_gate(
-            repo_root(),
-            gate_task_id,
-            consumer="sc_llm_review",
-        )
-        if not gate_res.get("ok"):
-            print(_ch6_gate.format_gate_block_message("sc-llm-review", gate_res))
-            return 2
-        expected_b_digest = gate_res.get("input_set_digest")
-
-    triplet = None
-    if args.task_id:
-        try:
-            triplet = resolve_triplet(task_id=str(args.task_id).split(".", 1)[0])
-        except Exception as exc:  # noqa: BLE001
-            print(f"[sc-llm-review] ERROR: failed to resolve task: {exc}")
-            return 2
-
-    if args.auto_commit:
-        sha = auto_resolve_commit_for_task(triplet.task_id if triplet else "")
-        if not sha:
-            print("[sc-llm-review] ERROR: failed to auto-resolve commit. Use --commit <sha>.")
-            return 2
-        args.commit = sha
-
-    codex_configs: list[str] = []
-    if str(args.model_reasoning_effort or "").strip():
-        codex_configs.append(f'model_reasoning_effort="{str(args.model_reasoning_effort).strip()}"')
-
-    out_dir = ci_dir(f"sc-llm-review-task-{triplet.task_id}") if triplet else ci_dir("sc-llm-review")
-    claude_agents_root = resolve_claude_agents_root(args.claude_agents_root)
-    security_profile = resolve_security_profile(args.security_profile)
-    requested_agents = resolve_agents(args.agents, str(args.semantic_gate or "skip").strip().lower())
-    execution_plan = _build_agent_execution_plan(requested_agents)
-    agents = list(execution_plan["ordered_agents"])
-    per_agent_overrides = parse_agent_timeout_overrides(args.agent_timeouts)
-    total_timeout_sec = int(args.timeout_sec)
-    per_agent_timeout_sec = int(args.agent_timeout_sec)
-
-    threat_model = resolve_threat_model(args.threat_model)
-    threat_ctx = build_threat_model_context(threat_model)
-    security_ctx = build_security_profile_context(security_profile)
-    acceptance_ctx = ""
-    acceptance_meta: dict[str, Any] | None = None
-    if triplet:
-        acceptance_ctx, acceptance_meta = build_acceptance_evidence(task_id=triplet.task_id)
-
-    review_template = ""
-    template_meta: dict[str, Any] = {"review_profile": str(args.review_profile)}
-    template_path_arg = str(args.review_template or "").strip()
-    if template_path_arg:
-        p = repo_root() / template_path_arg
-        if p.is_file():
-            review_template = truncate(strip_emoji(read_text(p)), max_chars=8_000)
-            template_meta["review_template_source"] = template_path_arg.replace("\\", "/")
-        else:
-            template_meta["review_template_source"] = None
-            template_meta["review_template_error"] = f"missing:{template_path_arg}"
-    elif str(args.review_profile).strip().lower() == "bmad-godot":
-        p = repo_root() / "scripts/sc/templates/llm_review/bmad-godot-review-template.txt"
-        if p.is_file():
-            review_template = truncate(strip_emoji(read_text(p)), max_chars=8_000)
-            template_meta["review_template_source"] = str(p.relative_to(repo_root())).replace("\\", "/")
-        else:
-            template_meta["review_template_source"] = None
-            template_meta["review_template_error"] = "missing:built_in_bmad_godot_template"
-
-    if str(args.semantic_gate).lower() == "require":
-        acc_status = str((acceptance_meta or {}).get("acceptance_status") or "").strip().lower()
-        if acc_status and acc_status != "ok":
-            print("[sc-llm-review] ERROR: --semantic-gate require needs sc-acceptance-check status=ok.")
-            return 1
-
-    acceptance_semantic_cache: dict[str, tuple[str, dict[str, Any] | None]] = {}
-    changed_paths = build_changed_paths(args)
-    surface_focus = derive_surface_focus(changed_paths)
-    surface_focus_prompt = render_surface_focus_prompt(surface_focus)
-    diff_ctx = build_diff_context(args)
-    diff_ctx_summary: str | None = None
-
-    results: list[ReviewResult] = []
-    hard_fail = False
-    had_warnings = False
-    prompt_truncated_agents: list[str] = []
-    review_incomplete = False
-    review_failed = False
-    deadline_ts = time.monotonic() + total_timeout_sec
-
-    for agent in agents:
-        execution_stage = str(execution_plan["stages"].get(agent) or "primary")
-        remaining = int(deadline_ts - time.monotonic())
-        if remaining <= 0:
-            status = "fail" if args.strict else "skipped"
-            review_incomplete = True
-            if status == "fail":
-                review_failed = True
-            had_warnings = True
-            if status == "fail":
-                hard_fail = True
-            results.append(
-                ReviewResult(
-                    agent=agent,
-                    status=status,
-                    rc=124,
-                    details={"execution_stage": execution_stage, "note": "Skipped due to total timeout budget exhausted.", "total_timeout_sec": total_timeout_sec, "agent_timeout_sec": per_agent_overrides.get(agent, per_agent_timeout_sec)},
-                )
-            )
-            continue
-
-        if agent in DETERMINISTIC_AGENTS:
-            det = build_deterministic_review(agent=agent, out_dir=out_dir, task_id=triplet.task_id if triplet else None)
-            verdict = (det.get("details") or {}).get("verdict")
-            if det.get("status") != "ok" or verdict not in {None, "OK"}:
-                had_warnings = True
-            if det.get("status") == "fail":
-                hard_fail = True
-            results.append(
-                ReviewResult(
-                    agent=agent,
-                    status=str(det.get("status")),
-                    rc=det.get("rc"),
-                    cmd=det.get("cmd"),
-                    prompt_path=det.get("prompt_path"),
-                    output_path=det.get("output_path"),
-                    details={"execution_stage": execution_stage, "claude_agents_root": str(claude_agents_root), "agent_prompt_source": agent_prompt(agent, claude_agents_root=claude_agents_root, skip_agent_files=bool(args.skip_agent_prompts))[1].get("agent_prompt_source"), "security_profile": security_profile_payload(security_profile), **(det.get("details") or {}), "note": "Deterministic mapping: generated from sc-acceptance-check artifacts."},
-                )
-            )
-            continue
-
-        base_prompt, prompt_meta = agent_prompt(agent, claude_agents_root=claude_agents_root, skip_agent_files=bool(args.skip_agent_prompts))
-        prompt_shape = _prompt_shape_for_agent(
-            agent,
-            delivery_profile=str(getattr(args, "delivery_profile", "") or ""),
-            resolved_agents=list(execution_plan["primary_llm_agents"]),
-            semantic_gate=str(args.semantic_gate or "skip").strip().lower(),
-        )
-        ctx = build_task_context(triplet, mode=prompt_shape["task_context_mode"])
-        acceptance_semantic_ctx = ""
-        acceptance_semantic_meta: dict[str, Any] | None = None
-        acceptance_semantic_profile = prompt_shape["acceptance_semantic_profile"]
-        if triplet and acceptance_semantic_profile != "none" and not bool(args.no_acceptance_semantic):
-            if acceptance_semantic_profile not in acceptance_semantic_cache:
-                try:
-                    acceptance_semantic_cache[acceptance_semantic_profile] = build_acceptance_semantic_context(
-                        triplet,
-                        profile=acceptance_semantic_profile,
-                    )
-                except Exception:  # noqa: BLE001
-                    acceptance_semantic_cache[acceptance_semantic_profile] = ("", {"status": "error", "profile": acceptance_semantic_profile})
-            acceptance_semantic_ctx, acceptance_semantic_meta = acceptance_semantic_cache[acceptance_semantic_profile]
-        task_requirements_blob = "\n".join([ctx, acceptance_ctx, acceptance_semantic_ctx, review_template])
-        fix_through = str(getattr(args, "fix_through", "P1") or "P1").strip().upper()
-        fix_through_prompt = (
-            "## Active must-fix threshold\n"
-            f"- fix-through: {fix_through}\n"
-            f"- Findings at {fix_through} or higher severity are must-fix and cannot use disposition.action=defer.\n"
-        )
-        blocks = [base_prompt, _REVIEW_LENSES_PROMPT]
-        if surface_focus_prompt:
-            blocks.append(surface_focus_prompt)
-        blocks.append(fix_through_prompt)
-        if review_template:
-            blocks.append("## Structured Review Template\n" + review_template.strip() + "\n")
-        if ctx:
-            blocks.append(ctx)
-        if threat_ctx:
-            blocks.append(threat_ctx)
-        if security_ctx:
-            blocks.append(security_ctx)
-        if acceptance_ctx:
-            blocks.append(acceptance_ctx)
-        if str(args.diff_mode or "").strip().lower() == "full" and diff_ctx_summary is None:
-            diff_args = argparse.Namespace(**vars(args))
-            diff_args.diff_mode = "summary"
-            diff_ctx_summary = build_diff_context(diff_args)
-        prompt, prompt_fit_meta = _fit_prompt_context(
-            blocks=blocks,
-            diff_ctx=diff_ctx,
-            diff_ctx_summary=diff_ctx_summary,
-            acceptance_semantic_ctx=acceptance_semantic_ctx,
-            diff_position=prompt_shape["diff_position"],
-            max_chars=int(args.prompt_max_chars),
-            allow_drop_acceptance_semantic=False,
-        )
-        prompt_used, budget_meta = apply_prompt_budget(prompt, max_chars=int(args.prompt_max_chars))
-        if bool(budget_meta.get("truncated")):
-            prompt_truncated_agents.append(agent)
-            review_incomplete = True
-            had_warnings = True
-            hard_fail = True
-
-        prompt_path = out_dir / f"prompt-{agent}.md"
-        output_path = out_dir / f"review-{agent}.md"
-        trace_path = out_dir / f"trace-{agent}.log"
-        write_text(prompt_path, prompt_used)
-        if output_path.exists():
-            try:
-                output_path.unlink()
-            except OSError:
-                pass
-
-        if bool(args.prompts_only):
-            review_incomplete = True
-            had_warnings = True
-            results.append(
-                ReviewResult(
-                    agent=agent,
-                    status="skipped",
-                    prompt_path=str(prompt_path.relative_to(repo_root())).replace("\\", "/"),
-                    details={"execution_stage": execution_stage, "trace": str(trace_path.relative_to(repo_root())).replace("\\", "/"), "claude_agents_root": str(claude_agents_root), "agent_prompt_source": prompt_meta.get("agent_prompt_source"), "security_profile": security_profile_payload(security_profile), "prompt_budget": budget_meta, "prompt_shape": {**prompt_shape, **prompt_fit_meta}, "acceptance_semantic_meta": acceptance_semantic_meta, "note": "--prompts-only: LLM execution skipped."},
-                )
-            )
-            write_text(trace_path, "--prompts-only: LLM execution skipped.\n")
-            continue
-
-        agent_cap = per_agent_overrides.get(agent, per_agent_timeout_sec)
-        remaining_before_sec = max(0, int(remaining))
-        effective_timeout = max(1, int(agent_cap))
-        if gate_task_id is not None and expected_b_digest is not None:
-            recheck_llm = _ch6_gate.evaluate_chapter6_gate(
-                repo_root(),
-                gate_task_id,
-                expected_input_set_digest=expected_b_digest,
-                consumer="sc_llm_review:before_llm_exec",
-            )
-            if not recheck_llm.get("ok"):
-                print(_ch6_gate.format_gate_block_message("sc-llm-review", recheck_llm))
-                return 2
-        rc, trace_out, cmd = run_codex_exec(
-            backend=str(args.llm_backend),
-            prompt=prompt_used,
-            output_last_message=output_path,
-            timeout_sec=effective_timeout,
-            codex_configs=codex_configs,
-        )
-        write_text(trace_path, trace_out)
-
-        last_msg = ""
-        if output_path.is_file():
-            last_msg = output_path.read_text(encoding="utf-8", errors="ignore")
-            write_text(output_path, last_msg)
-
-        status = "ok" if (rc == 0 and last_msg.strip()) else ("fail" if args.strict else "skipped")
-        if status != "ok":
-            review_incomplete = True
-            had_warnings = True
-        if status == "fail":
-            review_failed = True
-            hard_fail = True
-
-        semantic_gate = str(args.semantic_gate or "skip").strip().lower()
-        verdict = parse_verdict(last_msg)
-        verdict_normalization: dict[str, Any] | None = None
-        if last_msg:
-            normalized_msg, normalized_verdict, verdict_normalization = normalize_host_safe_needs_fix(
-                agent=agent,
-                text=last_msg,
-                security_profile=security_profile,
-                task_requirements_blob=task_requirements_blob,
-            )
-            if normalized_msg != last_msg:
-                last_msg = normalized_msg
-                write_text(output_path, last_msg)
-            if normalized_verdict:
-                verdict = normalized_verdict
-
-        review_contract, review_contract_errors = parse_review_contract(
-            last_msg,
-            fix_through=str(getattr(args, "fix_through", "P1") or "P1"),
-        )
-        if review_contract_errors:
-            review_incomplete = True
-            had_warnings = True
-            if bool(args.strict):
-                hard_fail = True
-        elif isinstance(review_contract, dict):
-            contract_completion = str(review_contract.get("completion_status") or "").strip()
-            if contract_completion == "failed":
-                review_failed = True
-                hard_fail = True
-                had_warnings = True
-            elif contract_completion != "completed":
-                review_incomplete = True
-                had_warnings = True
-                if bool(args.strict):
-                    hard_fail = True
-        if semantic_gate == "warn" and verdict != "OK":
-            had_warnings = True
-        if semantic_gate == "require" and verdict != "OK":
-            had_warnings = True
-            hard_fail = True
-
-        results.append(
-            ReviewResult(
-                agent=agent,
-                status=status,
-                rc=rc,
-                cmd=cmd,
-                prompt_path=str(prompt_path.relative_to(repo_root())).replace("\\", "/"),
-                output_path=str(output_path.relative_to(repo_root())).replace("\\", "/"),
-                details={"execution_stage": execution_stage, "trace": str(trace_path.relative_to(repo_root())).replace("\\", "/"), "claude_agents_root": str(claude_agents_root), "agent_prompt_source": prompt_meta.get("agent_prompt_source"), "security_profile": security_profile_payload(security_profile), "total_timeout_sec": total_timeout_sec, "agent_timeout_sec": effective_timeout, "remaining_before_sec": remaining_before_sec, "prompt_budget": budget_meta, "prompt_shape": {**prompt_shape, **prompt_fit_meta}, "acceptance_semantic_meta": acceptance_semantic_meta, "surface_focus": surface_focus, "verdict": verdict, "verdict_normalization": verdict_normalization, "review_contract": review_contract, "review_contract_errors": review_contract_errors, "note": "This step is best-effort. Use --strict to make it a hard gate."},
-            )
-        )
-
-    summary = summary_base(
-        mode="uncommitted" if args.uncommitted else ("commit" if args.commit else "base"),
-        out_dir=out_dir,
-        args=args,
-        security_profile=security_profile,
-        status="fail" if hard_fail else ("warn" if had_warnings else "ok"),
-    )
-    summary.update(
-        {
-            "base": args.base,
-            "commit": args.commit,
-            "task_id": triplet.task_id if triplet else None,
-            "threat_model": threat_model,
-            "template_meta": template_meta,
-            "acceptance_meta": acceptance_meta,
-            "acceptance_semantic_meta": acceptance_semantic_meta,
-            "requested_agents": requested_agents,
-            "execution_plan": execution_plan,
-            "review_method": {
-                "reviewer_mode": "single-reviewer",
-                "required_lenses": list(_REQUIRED_REVIEW_LENSES),
-                "surface_focus": surface_focus,
-                "changed_paths": changed_paths,
-                "fix_through": str(getattr(args, "fix_through", "P1") or "P1"),
-            },
-            "completion_status": (
-                "failed" if review_failed
-                else "incomplete" if review_incomplete
-                else "completed"
-            ),
-            "results": [r.__dict__ for r in results],
-            "prompt_budget": {
-                "max_chars": int(args.prompt_max_chars),
-                "gate": str(args.prompt_budget_gate),
-                "truncated_count": len(prompt_truncated_agents),
-                "truncated_agents": prompt_truncated_agents,
-            },
-        }
-    )
-    write_json(out_dir / "summary.json", summary)
-    print(f"SC_LLM_REVIEW status={summary['status']} out={repo_rel(out_dir)}")
-    return 0 if summary["completion_status"] == "completed" and summary["status"] in ("ok", "warn") else 1
+    return _entry.main(_M)

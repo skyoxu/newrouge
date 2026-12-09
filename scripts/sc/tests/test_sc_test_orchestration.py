@@ -143,6 +143,7 @@ class ScTestOrchestrationTests(unittest.TestCase):
                 "status": "fail",
             }
             with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(sc_test, "repo_root", return_value=Path(tmpdir)), \
                 mock.patch.object(sc_test, "ci_dir", return_value=out_dir), \
                 mock.patch.object(sc_test, "run_unit", return_value=unit_step), \
                 mock.patch.object(sc_test, "run_csharp_test_conventions", return_value=conventions_step) as conventions_mock, \
@@ -236,6 +237,7 @@ class ScTestOrchestrationTests(unittest.TestCase):
                 "status": "ok",
             }
             with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(sc_test, "repo_root", return_value=Path(tmpdir)), \
                 mock.patch.object(sc_test, "ci_dir", return_value=out_dir), \
                 mock.patch.object(sc_test, "run_unit", return_value=unit_step), \
                 mock.patch.object(sc_test, "run_csharp_test_conventions", return_value=conventions_step), \
@@ -279,6 +281,7 @@ class ScTestOrchestrationTests(unittest.TestCase):
                 "status": "ok",
             }
             with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(sc_test, "repo_root", return_value=Path(tmpdir)), \
                 mock.patch.object(sc_test, "ci_dir", return_value=out_dir), \
                 mock.patch.object(sc_test, "_task_scoped_gdunit_refs", return_value=[]), \
                 mock.patch.object(sc_test, "run_gdunit_hard", return_value=gdunit_step) as gdunit_mock, \
@@ -304,6 +307,7 @@ class ScTestOrchestrationTests(unittest.TestCase):
                 "status": "fail",
             }
             with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(sc_test, "repo_root", return_value=Path(tmpdir)), \
                 mock.patch.object(sc_test, "ci_dir", return_value=out_dir), \
                 mock.patch.object(sc_test, "run_unit", return_value=unit_step), \
                 mock.patch.object(sc_test, "_task_scoped_gdunit_refs", return_value=["Tests.Godot/tests/Integration/test_task_21_flow.gd"]), \

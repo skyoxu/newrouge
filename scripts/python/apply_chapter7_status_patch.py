@@ -11,74 +11,49 @@ import re
 from pathlib import Path
 from typing import Any
 
+import sys
+_MODULE_DIR = str(Path(__file__).resolve().parent)
+if _MODULE_DIR not in sys.path:
+    sys.path.insert(0, _MODULE_DIR)
+
+import _apply_chapter7_status_patch_artifacts as _artifacts
+import _apply_chapter7_status_patch_governed as _governed
+import _apply_chapter7_status_patch_mutate as _mutate
+from _plan_mvg_runtime import _LiveModuleProxy
+
+_M = _LiveModuleProxy()
+_M.bind(globals())
+
 _STRICT_TASK_ID_RE = re.compile(r'^[1-9][0-9]*$', re.ASCII)
 _MATURE_DONE_STATUSES = frozenset({'done', 'completed', 'complete'})
 
 
 def _today() -> str:
-    return dt.date.today().strftime('%Y-%m-%d')
+    return _artifacts._today(_M)
 
 
 def _load_json(path: Path) -> Any:
-    return json.loads(path.read_text(encoding='utf-8'))
+    return _artifacts._load_json(_M, path)
 
 
 def _write_json(path: Path, payload: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+    return _artifacts._write_json(_M, path, payload)
 
 
 def _apply_master_status(data: dict[str, Any], *, task_id: int, to_status: str) -> bool:
-    for item in data.get('master', {}).get('tasks', []):
-        if isinstance(item, dict) and item.get('id') == task_id:
-            item['status'] = to_status
-            return True
-    return False
+    return _artifacts._apply_master_status(_M, data, task_id=task_id, to_status=to_status)
 
 
 def _apply_view_status(data: list[dict[str, Any]], *, task_id: int, to_status: str) -> bool:
-    for item in data:
-        if isinstance(item, dict) and item.get('taskmaster_id') == task_id:
-            item['status'] = to_status
-            return True
-    return False
+    return _artifacts._apply_view_status(_M, data, task_id=task_id, to_status=to_status)
 
 
 def _infer_repo_root_for_task_file(path: Path, *, explicit_repo_root: Path | None = None) -> Path | None:
-    if explicit_repo_root is not None:
-        return explicit_repo_root.resolve()
-    resolved = path.resolve()
-    parts = [p.lower() for p in resolved.parts]
-    for idx in range(len(parts) - 2):
-        if parts[idx] == '.taskmaster' and parts[idx + 1] == 'tasks':
-            return Path(*resolved.parts[:idx])
-    for parent in resolved.parents:
-        if (
-            (parent / 'docs' / 'planning' / 'b-route').exists()
-            or (parent / '.taskmaster' / 'tasks').exists()
-            or (parent / '.git').exists()
-        ):
-            return parent
-    return None
+    return _artifacts._infer_repo_root_for_task_file(_M, path, explicit_repo_root=explicit_repo_root)
 
 
 def _extract_status_from_doc(doc: Any, *, is_master: bool, task_id: int) -> str:
-    if is_master:
-        if not isinstance(doc, dict):
-            raise ValueError('master tasks.json must be a JSON object')
-        tasks = doc.get('master', {}).get('tasks', [])
-        if not isinstance(tasks, list):
-            raise ValueError('master.tasks must be a list')
-        for mrow in tasks:
-            if isinstance(mrow, dict) and mrow.get('id') == task_id:
-                return str(mrow.get('status') or '').strip().lower()
-        return ''
-    if not isinstance(doc, list):
-        raise ValueError('task view JSON must be a list')
-    for vrow in doc:
-        if isinstance(vrow, dict) and vrow.get('taskmaster_id') == task_id:
-            return str(vrow.get('status') or '').strip().lower()
-    return ''
+    return _artifacts._extract_status_from_doc(_M, doc, is_master=is_master, task_id=task_id)
 
 
 def _check_all_triplet_mature_done(
@@ -90,29 +65,9 @@ def _check_all_triplet_mature_done(
     to_status: str,
 ) -> tuple[bool, str | None, str | None]:
     """Fail-closed check across all three triplet files plus target_path for mature done status."""
-    import _b_route_codec as codec
-    import _b_route_inventory as inventory
-    import _b_route_task_resolver as task_resolver
-
-    to_norm = to_status.strip().lower()
-    candidates: list[tuple[str, Path, bool]] = [
-        ('tasks_json', inventory.safe_input(root_path, task_resolver.TRIPLET['master'], allow_logs=False), True),
-        ('tasks_back', inventory.safe_input(root_path, task_resolver.TRIPLET['back'], allow_logs=False), False),
-        ('tasks_gameplay', inventory.safe_input(root_path, task_resolver.TRIPLET['gameplay'], allow_logs=False), False),
-    ]
-    seen_resolved = {p.resolve() for _v, p, _m in candidates}
-    if target_path.exists() and target_path.resolve() not in seen_resolved:
-        candidates.append((view or 'target', target_path.resolve(), view == 'tasks_json'))
-
-    for view_label, fpath, is_master in candidates:
-        if not fpath.is_file():
-            continue
-        inventory.no_reparse(fpath)
-        doc = codec.strict_json_loads(fpath.read_bytes())
-        live_status = _extract_status_from_doc(doc, is_master=is_master, task_id=task_id)
-        if live_status in _MATURE_DONE_STATUSES and to_norm not in _MATURE_DONE_STATUSES:
-            return True, live_status, view_label
-    return False, None, None
+    return _artifacts._check_all_triplet_mature_done(
+        _M, root_path, task_id=task_id, target_path=target_path, view=view, to_status=to_status,
+    )
 
 
 def _apply_operation(
@@ -157,253 +112,9 @@ def _apply_operation(
             or presence.get('pending_journals')
             or presence.get('na_labels')
         ):
-            if view == 'tasks_json':
-                sync_views = False
-                target_views: tuple[str, ...] = ('back', 'gameplay')
-            elif view == 'tasks_back':
-                sync_views = True
-                target_views = ('back',)
-            elif view == 'tasks_gameplay':
-                sync_views = True
-                target_views = ('gameplay',)
-            else:
-                sync_views = True
-                target_views = ('back', 'gameplay')
 
-            def _mature_done_blocked(found_status: str, found_view: str) -> dict[str, Any]:
-                diag = codec.Diagnostic(
-                    codec.ReasonCode.CONFLICT,
-                    codec.Stage.CONTENT,
-                    str(task_id),
-                    {'mature_done_status_preserved': True, 'return_stage': '3C'},
-                    {
-                        'current_status': found_status,
-                        'attempted_to_status': to_status,
-                        'view': found_view,
-                        'return_stage': '3C',
-                    },
-                    '.taskmaster/tasks/tasks.json',
-                ).to_dict()
-                return {
-                    'path': str(path.resolve()).replace('\\', '/'),
-                    'view': view,
-                    'task_id': task_id,
-                    'task_ref': op.get('task_ref', ''),
-                    'from_status': op.get('from_status', found_status),
-                    'to_status': to_status,
-                    'applied': False,
-                    'dry_run': dry_run,
-                    'guarded_write': True,
-                    'done_status_preserved': True,
-                    'error': 'cannot_clear_mature_done_status',
-                    'reason_code': codec.ReasonCode.CONFLICT.value,
-                    'diagnostics': [diag],
-                    'runtime_verified': False,
-                    'default_b_enabled': False,
-                }
-
-            try:
-                # Validate status/view/B-route guards and compute scopes covering all 3 triplet views.
-                root_path, tid, selected_views, base_scopes = ch6_gate.validate_taskmaster_status_write_guard(
-                    inferred_root,
-                    task_id,
-                    to_status,
-                    sync_views=sync_views,
-                    target_views=target_views,
-                )
-                all_triplet_paths = [
-                    task_resolver.TRIPLET['master'],
-                    task_resolver.TRIPLET['back'],
-                    task_resolver.TRIPLET['gameplay'],
-                ]
-                scopes = op_scope.resource_scopes(target_paths=all_triplet_paths, task_ids=[tid])
-                env_path = os.environ.get(ch6_gate.ENV_LEASE_PATH)
-                env_secret = os.environ.get(ch6_gate.ENV_LEASE_SECRET)
-                has_lease_env = env_path is not None or env_secret is not None
-
-                def _prepare_checked_update() -> dict[str, Any]:
-                    is_mature, found_status, found_view = _check_all_triplet_mature_done(
-                        root_path,
-                        task_id=tid,
-                        target_path=path,
-                        view=view,
-                        to_status=to_status,
-                    )
-                    if is_mature and found_status is not None and found_view is not None:
-                        return {'blocked': _mature_done_blocked(found_status, found_view)}
-
-                    master_rel = task_resolver.TRIPLET['master']
-                    master_path = inventory.safe_input(root_path, master_rel, allow_logs=False)
-                    inventory.no_reparse(master_path)
-                    master_doc = codec.strict_json_loads(master_path.read_bytes())
-                    tasks_list = ((master_doc.get('master') or {}).get('tasks')) if type(master_doc) is dict else None
-                    if type(tasks_list) is not list:
-                        raise codec.CodecError(
-                            codec.Diagnostic(
-                                codec.ReasonCode.INVALID_TYPE,
-                                codec.Stage.CONTENT,
-                                str(tid),
-                                'master.tasks list in tasks.json',
-                                type(tasks_list).__name__,
-                                master_rel,
-                            )
-                        )
-                    target_row = next((row for row in tasks_list if type(row) is dict and row.get('id') == tid), None)
-                    if target_row is None:
-                        raise codec.CodecError(
-                            codec.Diagnostic(
-                                codec.ReasonCode.UNKNOWN_ENTITY,
-                                codec.Stage.CONTENT,
-                                str(tid),
-                                f'master task id {tid} in {master_rel}',
-                                'not found',
-                                master_rel,
-                            )
-                        )
-                    before_proj = protection.task_definition_projection(target_row)
-                    updated_master = deepcopy(master_doc)
-                    updated_row = next(row for row in updated_master['master']['tasks'] if row.get('id') == tid)
-                    updated_row['status'] = to_status
-                    after_proj = protection.task_definition_projection(updated_row)
-                    if codec.canonical_digest(before_proj) != codec.canonical_digest(after_proj):
-                        raise codec.CodecError(
-                            codec.Diagnostic(
-                                codec.ReasonCode.CONFLICT,
-                                codec.Stage.CONTENT,
-                                str(tid),
-                                'invariant task_definition_projection across status write',
-                                'definition projection changed',
-                                master_rel,
-                            )
-                        )
-                    view_updates: list[tuple[Path, Any]] = []
-                    if sync_views:
-                        for view_name in selected_views:
-                            vrel = task_resolver.TRIPLET[view_name]
-                            vpath = inventory.safe_input(root_path, vrel, allow_logs=False)
-                            if not vpath.is_file():
-                                continue
-                            inventory.no_reparse(vpath)
-                            vdoc = codec.strict_json_loads(vpath.read_bytes())
-                            if type(vdoc) is not list:
-                                raise codec.CodecError(
-                                    codec.Diagnostic(
-                                        codec.ReasonCode.INVALID_TYPE,
-                                        codec.Stage.CONTENT,
-                                        str(tid),
-                                        f'list in {vrel}',
-                                        type(vdoc).__name__,
-                                        vrel,
-                                    )
-                                )
-                            v_updated = deepcopy(vdoc)
-                            changed_v = False
-                            for vrow in v_updated:
-                                if type(vrow) is dict and vrow.get('taskmaster_id') == tid:
-                                    vb = protection.task_definition_projection(vrow)
-                                    vrow['status'] = to_status
-                                    va = protection.task_definition_projection(vrow)
-                                    if codec.canonical_digest(vb) != codec.canonical_digest(va):
-                                        raise codec.CodecError(
-                                            codec.Diagnostic(
-                                                codec.ReasonCode.CONFLICT,
-                                                codec.Stage.CONTENT,
-                                                str(tid),
-                                                'invariant view task_definition_projection',
-                                                'view definition projection changed',
-                                                vrel,
-                                            )
-                                        )
-                                    changed_v = True
-                            if changed_v:
-                                view_updates.append((vpath, v_updated))
-                    return {
-                        'blocked': None,
-                        'master_path': master_path,
-                        'updated_master': updated_master,
-                        'view_updates': view_updates,
-                        'updated': True,
-                    }
-
-                def _commit_if_live(prepared: dict[str, Any]) -> None:
-                    if dry_run or prepared.get('blocked') is not None:
-                        return
-                    ch6_gate._atomic_write_json(prepared['master_path'], prepared['updated_master'])
-                    for vpath, vdoc in prepared['view_updates']:
-                        ch6_gate._atomic_write_json(vpath, vdoc)
-
-                if has_lease_env:
-                    receipt = ch6_gate._verify_inherited_lease_receipt(
-                        root_path,
-                        tid,
-                        str(env_path or ''),
-                        str(env_secret or ''),
-                    )
-                    held_scopes = set(receipt['scope_ids'])
-                    unheld_scopes = tuple(s for s in scopes if s not in held_scopes)
-                    if not unheld_scopes:
-                        prepared = _prepare_checked_update()
-                        _commit_if_live(prepared)
-                    else:
-                        with op_scope.scope_guard(
-                            root_path, unheld_scopes, prepare_under_lease=_prepare_checked_update
-                        ) as prepared:
-                            _commit_if_live(prepared)
-                else:
-                    with op_scope.scope_guard(
-                        root_path, scopes, prepare_under_lease=_prepare_checked_update
-                    ) as prepared:
-                        _commit_if_live(prepared)
-
-                if prepared.get('blocked') is not None:
-                    return prepared['blocked']
-
-                return {
-                    'path': str(path.resolve()).replace('\\', '/'),
-                    'view': view,
-                    'task_id': task_id,
-                    'task_ref': op.get('task_ref', ''),
-                    'from_status': op.get('from_status', ''),
-                    'to_status': to_status,
-                    'applied': bool(prepared.get('updated')),
-                    'dry_run': dry_run,
-                    'guarded_write': True,
-                    'definition_projection_preserved': True,
-                    'runtime_verified': False,
-                    'default_b_enabled': False,
-                }
-            except (ch6_gate.Chapter6GateBlockedError, codec.CodecError, ValueError, OSError, json.JSONDecodeError) as exc:
-                if isinstance(exc, ch6_gate.Chapter6GateBlockedError):
-                    reason_code = str(exc.gate_result.get('reason_code') or 'conflict')
-                    diagnostics = list(exc.gate_result.get('diagnostics') or [])
-                elif isinstance(exc, codec.CodecError):
-                    diag = exc.diagnostic.to_dict()
-                    reason_code = str(diag.get('reason_code') or 'conflict')
-                    diagnostics = [diag]
-                elif isinstance(exc, json.JSONDecodeError):
-                    reason_code = codec.ReasonCode.INVALID_JSON.value
-                    diagnostics = [{'reason_code': reason_code, 'actual': str(exc)}]
-                elif isinstance(exc, OSError):
-                    reason_code = codec.ReasonCode.READ_ERROR.value
-                    diagnostics = [{'reason_code': reason_code, 'actual': str(exc)}]
-                else:
-                    reason_code = codec.ReasonCode.INVALID_ARGUMENT.value
-                    diagnostics = [{'reason_code': reason_code, 'actual': str(exc)}]
-                return {
-                    'path': str(path.resolve()).replace('\\', '/'),
-                    'view': view,
-                    'task_id': task_id,
-                    'task_ref': op.get('task_ref', ''),
-                    'from_status': op.get('from_status', ''),
-                    'to_status': to_status,
-                    'applied': False,
-                    'dry_run': dry_run,
-                    'guarded_write': True,
-                    'reason_code': reason_code,
-                    'diagnostics': diagnostics,
-                    'runtime_verified': False,
-                    'default_b_enabled': False,
-                }
+            modules = (ch6_gate, codec, inventory, op_scope, protection, task_resolver)
+            return _governed.apply(_M, op, path, view, task_id, to_status, dry_run, inferred_root, modules)
     payload = _load_json(path)
     if view == 'tasks_json':
         updated = _apply_master_status(payload, task_id=task_id, to_status=to_status)

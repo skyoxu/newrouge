@@ -19,10 +19,10 @@ class CheckpointReplayTests(unittest.TestCase):
     def test_public_legacy_prefix_recovery_uses_verified_prefix_without_accounting_upgrade(self):
         original = selection.verified_prefix
         observed = []
-        def verify(root, run, state):
+        def verify(root, run, state, **kwargs):
             paths = list(run.glob('candidates/*/scope-*/proposal.json'))
             before = {path: file_sha(path) for path in paths}
-            result = original(root, run, state)
+            result = original(root, run, state, **kwargs)
             if result[2]:
                 from _mvg_requirement_accounting import project_accounting, accounting_summary
                 from _mvg_requirement_routes import project_routes

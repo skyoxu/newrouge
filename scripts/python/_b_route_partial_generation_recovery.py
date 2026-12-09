@@ -19,6 +19,13 @@ import _b_route_sources as sources
 import _b_route_compact_literal as compact
 from _planning_skill_common import canonical_sha
 from _mvg_capability_append import issue_key
+import _b_route_partial_generation_recovery_successor_proof as _successor_proof
+import _b_route_partial_generation_recovery_preparation as _preparation
+from _plan_mvg_runtime import _LiveModuleProxy
+
+_OWNER = _LiveModuleProxy()
+_OWNER.bind(globals())
+
 
 SCHEMA = "newrouge.b-route-partial-repair-recovery.v1"
 PRIOR_COMMIT = "f828d861fab8e879c9069adfeb218d81c0d8b43c"
@@ -253,92 +260,15 @@ def _claimed(root, state, record):
 
 
 def _replacement_authorized(owner, local, current, original):
-    context = current.get("context")
-    if (type(context) is not int or context <= 1 or current.get("proposal") is not None
-            or current.get("issue") is not None or current.get("delta") is not None
-            or current.get("issue_attempts") != {} or current.get("capability_id") != original["capability_id"]):
-        return False
-    ledger = owner["capability_selection"]
-    events = ledger.get("replacement_events", [])
-    for event in events:
-        if (event.get("candidate") != "candidate-2" or event.get("context") != context
-                or event.get("scope_id") != original["capability_id"] or type(event.get("round")) is not int
-                or not 1 <= event["round"] <= 3 or type(event.get("event_number")) is not int
-                or not 1 <= event["event_number"] <= len(events) or not same(events[event["event_number"] - 1], event)
-                or ledger.get("replacement_depths", {}).get("candidate-2") != event["round"]):
-            continue
-        if (sum(same(row, event) for row in local.get("replacement_reservations", [])) == 1
-                and any(row.get("capability_id") == original["capability_id"] and row.get("context") == context - 1
-                        and row.get("issue_id") == event.get("issue_id") and row.get("repair_attempts") == 3
-                        for row in local.get("restarts", []))):
-            return True
-    return False
+    return _successor_proof._replacement_authorized(_OWNER, owner, local, current, original)
 
 
 def _retained_machine_rejection(root, runtime, owner, local, current, record, row, materials, proposal):
-    original = record["original_current"]
-    if (not same(current.get("proposal"), original["proposal"]) or not same(current.get("delta"), original["delta"])
-            or not same(current.get("issue"), original["issue"])
-            or not same(materials.get("prior_candidate"), current["proposal"])
-            or not same(materials.get("repair_issue"), current["issue"])):
-        return False
-    entries = [entry for entry in local.get("rejected_repairs", [])
-               if entry.get("capability_id") == current["capability_id"]
-               and entry.get("context") == current["context"]
-               and entry.get("invocations") == row["request_identity"]["attempt"]
-               and "repair_new_machine_issue" in entry.get("errors", [])]
-    if len(entries) != 1:
-        return False
-    before = runtime.preservation(local["accepted"], current["proposal"]) + runtime.machine(root, owner, current["proposal"])
-    after = runtime.preservation(local["accepted"], proposal) + runtime.machine(root, owner, proposal)
-    return bool({issue_key(item) for item in after} - {issue_key(item) for item in before})
+    return _successor_proof._retained_machine_rejection(_OWNER, root, runtime, owner, local, current, record, row, materials, proposal)
 
 
 def _known_successor(root, state, record, owner, current):
-    """Authenticate later progress from the owner, never a stale worker copy."""
-    later = owner["capability_selection"]["calls"][8:]
-    if not later or any(row.get("outcome", {}).get("status") != "completed" for row in later):
-        return False
-    _claimed(root, state, record)
-    run = sources.checked_path(root, record["run_ref"])
-    local = read(run, WORKSPACE + "/capability-append/append-ledger.json")
-    if not same(local.get("current"), current):
-        return False
-    previous_append = codec.strict_json_loads(image_bytes(record["previous_append"]))
-    require(same(local["accepted"], previous_append["accepted"]), "successor_accepted_seed_changed")
-    frozen = read(run, "analysis-input/b-route-prepared.json")
-    require(canonical_sha(frozen) == owner["planning_runtime"]["frozen_sha256"]
-            and frozen["input_identity"] == owner["planning_runtime"]["input_identity"], "successor_frozen_changed")
-    import _b_route_planning_runtime as runtime
-    replacement = _replacement_authorized(owner, local, current, record["original_current"])
-    for row in reversed(later):
-        if (row.get("candidate") != "candidate-2" or row.get("phase") not in {"generate", "repair"}
-                or row.get("request_identity", {}).get("synthesis") is not True):
-            continue
-        binding = runtime.verify_reserved_call(run, row)
-        require(type(binding) is dict, "successor_binding_missing")
-        materials = runtime.bound_materials(binding, owner, frozen)
-        draft = runtime.decode_generation_output(frozen, materials, runtime.verify_call(binding))
-        drafts = [item["value"] for item in materials["root_request"]["input"]["prior_drafts"]] + [draft]
-        expected = {"schema_version": runtime.candidate.SCHEMA, "input_stage": "3b", "input_identity": frozen["input_identity"],
-            "provenance": {"kind": "model_draft", "declaration": "Complete original model draft chain; execution separately replayed",
-                "upstream_model_history": "declared_model", "draft_chain": drafts, "final_draft_identity": canonical_sha(draft)},
-            "content": deepcopy(draft["content"])}
-        require(materials["phase"] == "generation" and materials["slot"] == "candidate-2"
-                and materials["generation"] == row["generation"] == 1
-                and materials["execution"] == row["execution"] == 1
-                and type(materials["lineage_context"]) is int
-                and same(materials["accepted_seed"], local["accepted"])
-                and materials["lineage_identity"] == runtime.lineage_identity(owner, local["accepted"], "candidate-2",
-                                                                            materials["lineage_context"], 1, 1),
-                "successor_request_or_lineage_changed")
-        runtime.planning.validate_draft_chain(frozen, drafts)
-        if replacement and materials["lineage_context"] == current["context"] - 1:
-            return True
-        if materials["lineage_context"] == current["context"] and (same(current.get("proposal"), expected)
-                or _retained_machine_rejection(root, runtime, owner, local, current, record, row, materials, expected)):
-            return True
-    return False
+    return _successor_proof._known_successor(_OWNER, root, state, record, owner, current)
 
 
 def resume_propose_attempt(root, state, workspace, current, ledger):
@@ -394,7 +324,7 @@ def resume_generation(root, state, workspace, frozen, accepted, prior, issue, co
     require(same(runtime.verify_reserved_call(run, state["capability_selection"]["calls"][7]), binding), "batch8_reservation_changed")
     require(same(runtime.decode_generation_carrier(runtime.verify_call(binding)), draft), "batch8_output_changed")
     materials = runtime.bound_materials(binding, state, frozen)
-    expected = json.loads(runtime.request_attempt(frozen, batch=1, drafts=[], delivery=runtime.wire_delivery(state))["payload"])
+    expected = codec.strict_json_loads(runtime.request_attempt(frozen, batch=1, drafts=[], delivery=runtime.wire_delivery(state))["payload"])
     require(materials["phase"] == "generation" and materials["slot"] == "candidate-2"
             and materials["generation"] == materials["execution"] == materials["lineage_context"] == context == 1
             and same(materials["root_request"], expected) and same(materials["accepted_seed"], accepted)
@@ -413,78 +343,7 @@ def prepare(root, run_dir, *, original_source_root, current_commit, prior_source
     root, run_dir = Path(root).resolve(), Path(run_dir).resolve()
     require(run_dir == sources.checked_path(root, "logs/ci/capability-planning/c4"), "explicit_run_required")
     with coordinator_lock(run_dir):
-        raw_run = codec.read_reference_bytes(run_dir, "run.json")
-        raw_append = codec.read_reference_bytes(run_dir, WORKSPACE + "/capability-append/append-ledger.json")
-        old, append = codec.strict_json_loads(raw_run), codec.strict_json_loads(raw_append)
-        retained_shape(old, append)
-        require(not old.get(REFERENCE) and prior_commit == PRIOR_COMMIT
-                and old["b_route_execution_transition"]["current_commit"] == prior_commit
-                and Path(old["b_route_execution_transition"]["current_source_root"]).resolve() == Path(prior_source_root).resolve(),
-                "already_prepared_or_prior_source_changed")
-        new_transition = transition.build_successor_transition(root, old, original_source_root, current_commit,
-                                                               prior_source_root, prior_commit)
-        history = deepcopy(old["b_route_execution_history"])
-        history[old["b_route_execution_transition"]["transition_digest"]] = deepcopy(old["b_route_execution_transition"])
-        next_state = deepcopy(old)
-        next_state.update(b_route_execution_transition=new_transition, b_route_execution_history=history,
-                          b_route_output_schema_policy=runtime.PROVIDER_SCHEMA_POLICY,
-                          b_route_input_compact_policy=compact.CURRENT_SCHEMA)
-        binding_ref = WORKSPACE + "/capability-append/c4/execution-binding-4-r.json"
-        draft_ref = WORKSPACE + "/capability-append/c4/canonical-draft.json"
-        binding, draft = read(run_dir, binding_ref), read(run_dir, draft_ref)
-        require(same(runtime.verify_reserved_call(run_dir, old["capability_selection"]["calls"][7]), binding), "batch8_reservation_unproven")
-        require(same(runtime.decode_generation_carrier(runtime.verify_call(binding)), draft), "batch8_output_unproven")
-        frozen = transition.load_prepared(root, next_state)
-        materials = runtime.bound_materials(binding, next_state, frozen)
-        current = append["current"]
-        accepted = runtime.seed(next_state, run_dir / "analysis-input")
-        expected = json.loads(runtime.request_attempt(frozen, batch=1, drafts=[], delivery=runtime.wire_delivery(next_state))["payload"])
-        require(materials["phase"] == "generation" and materials["slot"] == "candidate-2"
-                and materials["generation"] == materials["execution"] == materials["lineage_context"] == 1
-                and same(materials["root_request"], expected)
-                and same(materials["prior_candidate"], current["proposal"]) and same(materials["repair_issue"], current["issue"])
-                and same(materials["accepted_seed"], accepted)
-                and materials["lineage_identity"] == runtime.lineage_identity(next_state, accepted, "candidate-2", 1, 1, 1),
-                "batch8_partial_request_unproven")
-        runtime.planning.validate_draft_chain(frozen, [draft])
-        failed = sources.checked_path(run_dir, WORKSPACE + "/capability-append/c5")
-        failed_preparation = _files(failed)
-        require(bool(failed_preparation["files"]) and not any("execution-binding" in name or name.endswith("r.json")
-                                                            for name in failed_preparation["files"]), "c5_must_be_unreserved")
-        home = run_dir / "recovery" / NAMESPACE
-        mutable = {"run.json", "model-execution.json", "capability-coordinator.lock",
-                   "candidates/candidate-2/lineage-execution.json", WORKSPACE + "/capability-append/append-ledger.json"}
-        immutable = _immutable(run_dir, mutable)
-        record = {"schema_version": SCHEMA, "run_id": "c4", "run_ref": run_dir.relative_to(root).as_posix(),
-                  "previous_run": image(raw_run), "previous_append": image(raw_append), "immutable_files": immutable,
-                  "failed_preparation": failed_preparation, "transition": new_transition, "history": history,
-                  "output_schema_policy": runtime.PROVIDER_SCHEMA_POLICY, "input_compact_policy": compact.CURRENT_SCHEMA,
-                  "original_current": deepcopy(current),
-                  "original_local_calls": deepcopy(append["calls"]), "completed_binding_ref": binding_ref,
-                  "completed_draft_ref": draft_ref, "completed_binding_digest": canonical_sha(binding),
-                  "completed_draft_digest": canonical_sha(draft), "retained_slots": 8, "released": 0,
-                  "maximum_prefix_resumes": 1, "candidate_model_used": model_used(old),
-                  "candidate_model_remaining": 3900 - model_used(old), "global_active_elapsed_seconds": old["active_elapsed_seconds"],
-                  "prior_source_root": str(Path(prior_source_root).resolve()), "prior_commit": prior_commit}
-        record_raw = (json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
-        home.mkdir(parents=True, exist_ok=False)
-        _durable(home / "claim.json", {"schema_version": SCHEMA, "record_digest": codec.raw_digest(record_raw),
-                                      "retained_slots": 8}, exclusive=True)
-        _durable(home / "record.json", record, exclusive=True)
-        reference = {"schema_version": SCHEMA, "record_ref": (home / "record.json").relative_to(root).as_posix(),
-                     "record_digest": codec.raw_digest(record_raw), "artifact_root": str(root)}
-        next_state[REFERENCE] = reference
-        next_state["capability_selection"]["terminal"] = False
-        next_state["capability_selection"]["current"]["admissions"]["candidate-2"]["retryable"] = True
-        next_state.update(phase="partial-repair-recovery-prepared", selection_status="pending")
-        next_state.pop("selection_block_reason", None)
-        next_append = deepcopy(append)
-        next_append.setdefault("input_preparation_errors", []).append({"errors": deepcopy(append["errors"]), "recovery": reference})
-        next_append.update(status="generating", errors=[])
-        _durable(run_dir / WORKSPACE / "capability-append/append-ledger.json", next_append)
-        _durable(run_dir / "run.json", next_state)
-        _durable(home / "committed.json", {"record_digest": reference["record_digest"],
-                                           "transition_digest": new_transition["transition_digest"]}, exclusive=True)
-        validate_recovery(root, next_state)
-        return {"status": "partial-repair-recovery-prepared", "record": reference, "model_calls": 0,
-                "retained_logical_calls": 8, "next_native_dispatch": 9, "next_local_dispatch": 5, "released": 0}
+        return _preparation.prepare_locked(
+            _OWNER, root, run_dir, original_source_root, current_commit, prior_source_root, prior_commit,
+            runtime, transition,
+        )
