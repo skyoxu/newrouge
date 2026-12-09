@@ -15,9 +15,7 @@
     "scripts/python/_b_route_planning_input.py": 808,
     "scripts/python/_b_route_planning_runtime.py": 2583,
     "scripts/python/_b_route_planning_wire.py": 443,
-    "scripts/python/_b_route_qualified_compensation_materials.py": 737,
     "scripts/python/_b_route_qualified_compensation_review.py": 631,
-    "scripts/python/_b_route_qualified_compensation_review_v2.py": 718,
     "scripts/python/_b_route_qualified_historical_auth_v3.py": 417,
     "scripts/python/_b_route_qualified_origin.py": 429,
     "scripts/python/_b_route_qualified_public_history_v2.py": 431,
@@ -205,9 +203,6 @@
     "scripts/python/_b_route_planning_wire.py::_lossless_preflight": 123,
     "scripts/python/_b_route_published_history.py::_public_subject": 83,
     "scripts/python/_b_route_published_history.py::verify": 94,
-    "scripts/python/_b_route_qualified_compensation_materials.py::_validate": 177,
-    "scripts/python/_b_route_qualified_compensation_materials.py::derive": 314,
-    "scripts/python/_b_route_qualified_compensation_materials.py::derive.<locals>.visit": 203,
     "scripts/python/_b_route_qualified_historical_archive.py::load_historical_snapshot": 130,
     "scripts/python/_b_route_qualified_historical_auth.py::authenticate": 181,
     "scripts/python/_b_route_qualified_historical_auth_v3.py::_capsule_history": 83,
@@ -712,11 +707,11 @@
   },
   "schema_version": 1,
   "tool_identity_closure_max": {
-    "codex_runner": 1124,
-    "gemini_runner": 1124,
-    "openai_runner": 1124,
-    "planning_input": 1124,
-    "union": 1124
+    "codex_runner": 1153,
+    "gemini_runner": 1153,
+    "openai_runner": 1153,
+    "planning_input": 1153,
+    "union": 1153
   },
   "tool_identity_logical_owners": [
     "scripts/python/_b_route_3b_segmented_input.py",
