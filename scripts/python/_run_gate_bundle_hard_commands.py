@@ -28,6 +28,7 @@ _OBLIGATION_UNIT_TESTS = (
     "scripts.sc.tests.test_acceptance_check_runtime",
     "scripts.sc.tests.test_acceptance_check_cli_guards",
     "scripts.sc.tests.test_acceptance_testgen_red",
+    "scripts.sc.tests.test_unit_evidence_consumers",
     "scripts.sc.tests.test_generate_tests_from_acceptance_refs",
     "scripts.sc.tests.test_sc_test_refs",
     "scripts.sc.tests.test_build_tdd_orchestration",

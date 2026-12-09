@@ -3,12 +3,45 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import uuid
 from pathlib import Path
 from typing import Any
 
 from _util import write_text
+
+
+def sc_test_output_dir(log_text: str) -> Path | None:
+    for line in reversed(log_text.splitlines()):
+        match = re.fullmatch(r"SC_TEST\s+status=\w+\s+out=(.+)", line.strip())
+        if match:
+            return Path(match.group(1).strip())
+    return None
+
+
+def unit_artifacts_for_summary(sc_dir: Path, summary: dict[str, Any]) -> Path | None:
+    """Resolve the unit step relative to the SC snapshot that actually supplied it."""
+    steps = summary.get("steps")
+    if not isinstance(steps, list):
+        return None
+    step = next((item for item in steps if isinstance(item, dict) and item.get("name") == "unit"), None)
+    raw = step.get("artifacts_dir") if step else None
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    directory = Path(raw)
+    run_id = str(summary.get("run_id") or "").strip()
+    if directory.parent.name == "unit-artifacts":
+        if not run_id or directory.name == "..":
+            return None
+        directory = sc_dir / "unit-artifacts" / directory.name
+    if run_id:
+        try:
+            if (directory / "run_id.txt").read_text(encoding="utf-8").strip() != run_id:
+                return None
+        except (OSError, UnicodeError):
+            return None
+    return directory
 
 
 def _normalized_artifact_path(value: str) -> str:

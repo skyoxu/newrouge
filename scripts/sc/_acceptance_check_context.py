@@ -59,9 +59,13 @@ def _restore_task_triplet_from_head_if_needed(m) -> None:
 
 def _collect_metrics(m, steps: list[StepResult]) -> dict[str, Any]:
     metrics: dict[str, Any] = {}
-    tests_step = next((s for s in steps if s.name == "tests-all" and s.log), None)
+    tests_step = next((s for s in steps if s.name == "tests-all"), None)
     tests_log = Path(tests_step.log) if (tests_step and tests_step.log) else None
+    reuse = (tests_step.details or {}) if tests_step else {}
+    source = reuse.get("source_summary_file") if reuse.get("reused") else None
     unit = m.collect_unit_metrics(
+        source_summary=Path(source) if source else None,
+        source_run_id=str(reuse.get("source_run_id") or "") if source else "",
         tests_all_log=tests_log,
         fallback_unit_dir=(m.repo_root() / "logs" / "unit" / m.today_str()),
     )

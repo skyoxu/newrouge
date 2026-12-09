@@ -5,6 +5,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
+from _unit_test_evidence import emitted_trx_path, sc_test_output_dir, unit_artifacts_for_summary
+
 
 def _read_json(path: Path) -> dict[str, Any]:
     try:
@@ -70,6 +72,23 @@ def _contains_compile_error(*, verify_log_text: str, unit_summary: dict[str, Any
     return False
 
 
+def _unit_red_evidence(sc_dir: Path, legacy_dir: Path, run_id: str) -> tuple[dict[str, Any], str, Path | None]:
+    directory = legacy_dir
+    manifest = sc_dir / "summary.json"
+    if manifest.exists():
+        sc_summary = _read_json(manifest)
+        if not run_id or sc_summary.get("run_id") != run_id or _read_text(sc_dir / "run_id.txt") != run_id:
+            return {}, "", None
+        directory = unit_artifacts_for_summary(sc_dir, sc_summary)
+        if directory is None:
+            return {}, "", None
+    summary = _read_json(directory / "summary.json")
+    trx = directory / "tests.trx"
+    if directory.parent.name == "unit-artifacts" and emitted_trx_path(summary) is None:
+        trx = None
+    return summary, _read_text(directory / "run_id.txt"), trx
+
+
 def evaluate_red_verification(
     *,
     repo_root: Path,
@@ -102,15 +121,15 @@ def evaluate_red_verification(
         report["reason"] = "unexpected_green"
         return report
 
-    sc_test_dir = repo_root / "logs" / "ci" / date / "sc-test"
-    unit_dir = repo_root / "logs" / "unit" / date
+    sc_test_dir = repo_root / (sc_test_output_dir(verify_log_text) or Path("logs", "ci", date, "sc-test"))
+    observed_run_id = _read_text(sc_test_dir / "run_id.txt")
+    current_run_id = str(test_step.get("run_id") or observed_run_id)
+    unit_summary, unit_run_id, trx = _unit_red_evidence(sc_test_dir, repo_root / "logs" / "unit" / date, current_run_id)
     gdunit_dir = repo_root / "logs" / "e2e" / date / "sc-test" / "gdunit-hard"
-    unit_summary = _read_json(unit_dir / "summary.json")
     gdunit_summary = _read_json(gdunit_dir / "run-summary.json")
-    current_run_id = _read_text(sc_test_dir / "run_id.txt")
-    unit_run_id = _read_text(unit_dir / "run_id.txt")
     gdunit_run_id = _read_text(gdunit_dir / "run_id.txt")
-    report["sc_test_run_id"] = current_run_id
+    report["sc_test_run_id"] = observed_run_id
+    report["requested_run_id"] = test_step.get("run_id")
     report["unit_run_id"] = unit_run_id
     report["gdunit_run_id"] = gdunit_run_id
     report["unit_summary_status"] = unit_summary.get("status")
@@ -177,7 +196,7 @@ def evaluate_red_verification(
     if unit_status == "tests_failed":
         cs_expected = [ref for ref in expected_refs if ref.casefold().endswith(".cs")]
         unit_filter = str(unit_summary.get("filter") or "")
-        trx_failed = _failed_trx_results(unit_dir / "tests.trx")
+        trx_failed = _failed_trx_results(trx) if trx else []
         report["unit_filter"] = unit_filter
         report["unit_failed_tests"] = [item["test_name"] for item in trx_failed if item.get("test_name")]
         if not current_run_id or unit_run_id != current_run_id:
