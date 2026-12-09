@@ -1,10 +1,6 @@
-"""Task-only DRAFT. Historical authentication, never fresh admission.
+"""Historical authentication in the held, pinned R56 worker only.
 
-MUST run in a held, pinned original-owner worker: _b_route_* imports below
-must resolve to actual retained R56 files, without changing their __file__.
-Do not import this module into the integrated owner process's module cache.
-No network, model, native producer, mutation, fresh-empty or current-target
-source admission occurs here. Original verify_saved/verify_capsule remain intact.
+Keep original import paths and leave the integrated owner's module cache untouched.
 """
 from copy import deepcopy
 from pathlib import Path
@@ -35,12 +31,7 @@ def need(ok, expected, actual='historical authentication mismatch'):
 
 
 class HistoricalAuthentication:
-    """Opaque owned-worker result. No from_dict or caller-approved constructor.
-
-    The parent transport must mint its own opaque token only from an actual
-    completed held worker, bound to source pins, exact input and complete stdout;
-    decoding an arbitrary saved JSON object is not a minting operation.
-    """
+    """Opaque result of the actual checked worker, bound to source, input and stdout."""
     __slots__ = ('_value', '_files', '_roles', '_public', '_capsule', '_operation', '_root')
 
     def __init__(self, key, value, files, roles, public, capsule, operation, root):
@@ -64,12 +55,7 @@ class HistoricalAuthentication:
 
 
 def _owner(authority):
-    """Authority is an INSTALLED policy resource, never a caller argument.
-
-    authenticate() loads it from this module's fixed adjacent resource. Final
-    installation must pin it in new consumer policy_observations. The Task
-    observed descriptor is a draft of that resource, not a completed old ticket.
-    """
+    """Use only the installed adjacent authority, pinned in consumer policy."""
     directory = origin.TASK / 'r56' / 'scripts' / 'python'
     need(Path(review.__file__).absolute() == directory / '_b_route_adoption_review.py'
          and Path(origin.__file__).absolute() == directory / '_b_route_qualified_origin.py',
@@ -119,11 +105,7 @@ def _owner(authority):
 
 
 def _semantic_buffers(root, subject, buffers):
-    """Original semantic verifier's exact prompt/schema/runtime on checked bytes.
-
-    validate_execution is the real ORIGINAL owner function, not a caller receipt
-    verifier. workspace is the real original path, and no runner is dispatched.
-    """
+    """Verify original prompt, schema and runtime on checked bytes, without dispatch."""
     home = review.location(subject['operation_id'])
     need(buffers['w/prompt.txt'] == review.prompt(subject).encode('utf-8')
          and buffers['w/schema.json'] == review.raw(review.verdict_schema(subject))
@@ -148,11 +130,8 @@ def _semantic_buffers(root, subject, buffers):
 
 
 def _capsule_history(root, subject, snapshot, archived, read):
-    """Real original native archive plus authenticated historical target bytes.
-
-    Deliberately does not call target_source or verify_capsule: those APIs make
-    a fresh-empty/current-source assertion, which is not historical authority.
-    No fake Snapshot, root, __file__, supplied native dictionary or fresh capture.
+    """Check original archives and target bytes without fresh-source admission.
+    Do not call target_source or verify_capsule, or accept a supplied native object.
     """
     cap = subject['origin_capsule']
     need(set(cap) == {'schema_version', 'operation_id', 'profile', 'origin_identity',
@@ -172,8 +151,7 @@ def _capsule_history(root, subject, snapshot, archived, read):
         retained = origin.TASK / name
         need(not root.is_relative_to(retained) and not retained.is_relative_to(root),
              'historical target separate from retained source roots')
-    # The archive loader authenticates report collection identity and old Git
-    # boundary. Match that report to the actual target, never to a fake root.
+    # The archive loader already authenticated the collection identity and old Git boundary.
     need(cap['source_set_digest'] == codec.raw_digest(archived[origin.SOURCE_SET]),
          'original archived SourceSet raw identity')
     need(codec.strict_json_loads(archived[origin.SOURCE_SET]) == {
@@ -193,8 +171,7 @@ def _capsule_history(root, subject, snapshot, archived, read):
     handoff = codec.strict_json_loads(handoff_raw)
     prepared_raw = read(origin.ORIGIN / handoff['original_prepared_ref'])
     prepared = codec.strict_json_loads(prepared_raw)
-    # Reconstruct only from actual original bytes and the saved original capsule.
-    # The ORIGINAL reader revalidates all capture/source/run/file closure.
+    # The original reader revalidates capture, source, run and file closure.
     native = {**deepcopy(cap['native_capture']), 'handoff': handoff, 'prepared': prepared}
     import _b_route_retained_execution as retained
     token = retained.authenticate_execution(root, operation_id=subject['operation_id'],
@@ -203,8 +180,7 @@ def _capsule_history(root, subject, snapshot, archived, read):
     need(codec.canonical_digest(real_native)==codec.canonical_digest(native),
          'whole capsule reconstructed native equals authentic original archived native')
     retained.verify_producer_capture(root, native, operation_id=subject['operation_id'], execution_token=token)
-    # Private accessor consumes a genuine same-owner opaque token, never caller data.
-    # This returns facts only, not a fresh consumer Action or admission decision.
+    # Inspect a genuine same-owner token for facts without granting admission.
     issued = retained._execution_token03(root, token, subject['operation_id'], replay=False)
     need(issued['consumer']==retained._consumer03(), 'same real R56 v3 consumer epoch')
     need(cap['proposal'] == {'content': handoff['proposal']['content']}
@@ -217,9 +193,7 @@ def _capsule_history(root, subject, snapshot, archived, read):
             'canonical_digest': codec.canonical_digest(prepared)}, 'actual complete original selected semantics')
     need(cap['source_support'] == origin.SOURCE_SUPPORT, 'original finite synthetic source provenance')
     for name, expected in origin.SOURCE_SUPPORT.items():
-        # Current retained originals are acceptable ONLY when exact original raw
-        # pins match; changed/lost bytes need actual archived originals, not text
-        # summaries. These exact two retained bytes exist in observed native02.
+        # Use retained support only if its bytes still match the original pins.
         data = archived.get(name)
         if data is None:
             try:data=read(review.path(root,name))
@@ -232,29 +206,7 @@ def _capsule_history(root, subject, snapshot, archived, read):
     return native, deepcopy(issued['execution'])
 
 
-def authenticate(root, operation_id):
-    """Private worker entry, input is only actual root + operation ID.
-
-    The current consumer MUST separately validate its full journal/index pair
-    with its installed mixed-family journal and bind this raw operation under
-    the existing business/current-before locks. Old journal.inventory is not run
-    over new compensation families; original _operation_validate validates just
-    its own exact v2 row without requiring mutable authority digest freshness.
-    """
-    root = Path(root).absolute()
-    authority_path = Path(__file__).with_name('qualified-historical-owner-authority.v2.json')
-    authority_raw = authority_path.read_bytes()
-    authority = codec.strict_json_loads(authority_raw)
-    pins = _owner(authority)
-    observed = {}
-    from _b_route_frozen_native_reader import _safe
-    def read(name):
-        name = _safe(Path(name).absolute())
-        key = str(name)
-        data = name.read_bytes()
-        need(key not in observed or observed[key] == data, 'unchanged same-read historical buffer', key)
-        observed[key] = data
-        return data
+def _read_original_review(root, operation_id, read):
     operation_path = journal._operation_ref(operation_id)
     operation_raw = read(review.path(root, operation_path))
     operation = codec.strict_json_loads(operation_raw)
@@ -287,6 +239,10 @@ def authenticate(root, operation_id):
     need(type(subject['target_dependencies']) is dict, 'original immutable target dependency map')
     for name in subject['target_dependencies']:
         codec.validate_reference_path(name)
+    return operation_raw, operation, request, home, ref, proof_raw, proof, buffers, subject
+
+
+def _verify_original_proof(root, operation_id, request, subject, read, operation, home, ref, proof, buffers):
     material = request['material']
     cap_ref, protection_ref = material['handoff_ref'], material['protection_ref']
     need(material['origin_profile'] == origin.PROFILE and material['planner'] == 'mvg'
@@ -335,11 +291,12 @@ def authenticate(root, operation_id):
          'original complete frozen effects and review support binding')
     need(snapshot.get('capture_complete') is True and report.get('adoptable') is True,
          'original complete admissible protection capture')
-    # Close original owner-observed body dependencies using historical bytes.
-    # This map was part of the exact private subject bound by original runtime,
-    # schema and frozen proof above; it is NOT a caller native proof dictionary.
-    # Current Task/catalog/source changes cannot turn recorded old absences or
-    # old bytes into a fresh admission predicate.
+    return cap_raw, protection_raw, archived, native, producer_execution, public, evidence
+
+
+def _authenticate_target_dependencies(root, operation_id, subject, buffers, archived,
+                                      protection_raw, read, authority, request, producer_execution):
+    # Close the original private subject against archived bytes or unchanged retained support.
     target_dependencies = {}
     for name, expected_digest in subject['target_dependencies'].items():
         if expected_digest is None:
@@ -352,10 +309,7 @@ def authenticate(root, operation_id):
                 'historical_observation': 'authenticated_protection_raw_archive',
                 'protection_raw_digest': codec.raw_digest(protection_raw)}
             continue
-        # Immutable support not in protection (e.g. the two SOURCE_SUPPORT files
-        # and operation-owned retained execution support) may remain as their
-        # exact original raw file. Pin actual original bytes, never invoke the
-        # retained action's fresh-target admission verifier after Task changes.
+        # An unchanged retained file may supply exact original support outside the archive.
         try:data=read(review.path(root,name))
         except FileNotFoundError:
             need(False,{'required_original_path':name,'expected_original_raw_digest':expected_digest},'missing')
@@ -388,8 +342,37 @@ def authenticate(root, operation_id):
         request_ref=retained.REQUEST03, request_raw_digest=codec.raw_digest(original_request_raw),
         request=original_request, subject=subject, consumer_root=str(origin.TASK/'r56'),
         consumer_rule=expected_source, execution=producer_execution)
-    # The old private byte identities remain mandatory host evidence. Public
-    # history makes a different, explicit claim: complete positive public view.
+    return target_dependencies
+
+
+def authenticate(root, operation_id):
+    """Authenticate exact historical evidence in the held original-owner worker.
+    The current consumer separately binds its full journal/index under business locks.
+    The original validator checks only this v2 operation, without testing live freshness.
+    """
+    root = Path(root).absolute()
+    authority_path = Path(__file__).with_name('qualified-historical-owner-authority.v2.json')
+    authority_raw = authority_path.read_bytes()
+    authority = codec.strict_json_loads(authority_raw)
+    pins = _owner(authority)
+    observed = {}
+    from _b_route_frozen_native_reader import _safe
+    def read(name):
+        name = _safe(Path(name).absolute())
+        key = str(name)
+        data = name.read_bytes()
+        need(key not in observed or observed[key] == data, 'unchanged same-read historical buffer', key)
+        observed[key] = data
+        return data
+    operation_raw, operation, request, home, ref, proof_raw, proof, buffers, subject = (
+        _read_original_review(root, operation_id, read))
+    cap_raw, protection_raw, archived, native, producer_execution, public, evidence = (
+        _verify_original_proof(root, operation_id, request, subject, read,
+                               operation, home, ref, proof, buffers))
+    target_dependencies = _authenticate_target_dependencies(
+        root, operation_id, subject, buffers, archived, protection_raw,
+        read, authority, request, producer_execution)
+    # Retain private byte pins while presenting the complete original public view.
     files = {home + '/' + name: data for name, data in buffers.items()}
     files[ref['path']] = proof_raw
     labels = {'subject.json': 'host:subject', 'w/prompt.txt': 'host:prompt', 'request.txt': 'host:request',
